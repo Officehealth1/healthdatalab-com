@@ -1,0 +1,426 @@
+{
+  "status": "ready",
+  "type": "draft",
+  "client_name": "Ada Example",
+  "practitioner_name": "Pat Sample",
+  "practitioner_logo_url": "",
+  "partner_line": "Powered by HealthDataLab · a partnership focused on longevity",
+  "stage3_completed_at": "2026-11-20 09:14:00",
+  "calc": {
+    "chronoAge": 52,
+    "bioAge": 56.1,
+    "rate": 1.08,
+    "bmi": 26.4,
+    "whr": 0.83,
+    "whtr": 0.52,
+    "scores": {
+      "bmiScore": 4,
+      "whrScore": 3,
+      "whtrScore": 4,
+      "bloodPressureScore": 3,
+      "heartRateScore": 4,
+      "skinElasticity": 3,
+      "physicalActivity": 2,
+      "sleepDuration": 2,
+      "sleepQuality": 2,
+      "stressLevels": 2,
+      "socialConnections": 4,
+      "dietQuality": 3,
+      "alcoholConsumption": 2,
+      "smokingStatus": 5,
+      "cognitiveActivity": 4,
+      "sunlightExposure": 3,
+      "supplementIntake": 1,
+      "dailyHydration": 3,
+      "sitToStand": 3,
+      "breathHold": 4,
+      "balance": 2
+    },
+    "metabolic": {
+      "show": true,
+      "score": 3.2,
+      "score_display": "3.2",
+      "band": "watch",
+      "band_label": "Watch",
+      "marker_pct": 36,
+      "present_count": 6,
+      "driver": {
+        "key": "physicalActivity",
+        "label": "Activity",
+        "value": "2/5"
+      },
+      "driver_note": "Moderate — activity 2/5 is the single drag pulling this down.",
+      "chips": [
+        {
+          "label": "Waist-to-height",
+          "score": 4
+        },
+        {
+          "label": "Waist-to-hip",
+          "score": 3
+        },
+        {
+          "label": "BMI",
+          "score": 4
+        },
+        {
+          "label": "Blood pressure",
+          "score": 3
+        },
+        {
+          "label": "Diet",
+          "score": 3
+        },
+        {
+          "label": "Activity",
+          "score": 2
+        }
+      ]
+    }
+  },
+  "ai_narrative": {
+    "opening": "Your pace of ageing is <strong>1.08x</strong>, which puts your biological age at 56.1 against 52 on the calendar. The gap is small and it comes from everyday habits you can change.",
+    "trajectory_commentary": [
+      "At 1.08x your curve sits just inside the 'Accelerated' band, about four years ahead of your calendar age.",
+      "Physical Activity (2/5) and Sleep Quality (2/5) are the two scores doing most to steepen the slope.",
+      "If those two move from 2/5 to 4/5 over the coming months, the green 'With Changes' curve shows the decline starting later. If they stay where they are, the 'Without Changes' curve keeps the gap widening slowly."
+    ],
+    "radar_commentary": {
+      "strengths": [
+        {
+          "metric": "Smoking Status",
+          "score": 5,
+          "note": "Not smoking is the biggest single thing working in your favour."
+        },
+        {
+          "metric": "Social Connections",
+          "score": 4,
+          "note": "You see people you care about most weeks, and that steadies everything else."
+        },
+        {
+          "metric": "Cognitive Activity",
+          "score": 4,
+          "note": "Reading and learning keep your mind busy on most days."
+        }
+      ],
+      "focus_areas": [
+        {
+          "metric": "Physical Activity",
+          "score": 2,
+          "note": "Two short walks a week is a start; a third walk and a little more pace would move this."
+        },
+        {
+          "metric": "Sleep Quality",
+          "score": 2,
+          "note": "You wake on most nights, so a calmer hour before bed is worth trying first."
+        },
+        {
+          "metric": "Balance",
+          "score": 2,
+          "note": "Standing on one leg while the kettle boils is enough practice to begin with."
+        }
+      ]
+    },
+    "goals_linkage": [
+      {
+        "goal_quote": "I want to be down on the floor playing with my grandchildren, not watching from the sofa.",
+        "insight": "Getting down and back up leans on Sit to Stand (3/5) and Balance (2/5). Both respond well to a few minutes of practice on most days.",
+        "mapped_metrics": [
+          "sitToStand",
+          "balance"
+        ]
+      },
+      {
+        "goal_quote": "I would love to keep hiking the hills with my friends.",
+        "insight": "Long walks ask most of your stamina, and Physical Activity sits at 2/5 today. Building up your weekly walking is the most direct way there.",
+        "mapped_metrics": [
+          "physicalActivity"
+        ]
+      }
+    ],
+    "recs_preview": [
+      {
+        "title": "Walk briskly three times a week",
+        "body": "Your Physical Activity is 2/5. Three 30-minute walks at a pace that leaves you a little out of breath is a realistic first step."
+      },
+      {
+        "title": "Keep one bedtime",
+        "body": "Sleep Quality and Sleep Duration are both 2/5. Going to bed at the same time each night, with the phone in another room, is worth a four-week trial."
+      },
+      {
+        "title": "Practise balance every day",
+        "body": "Balance is 2/5. Stand on one leg for 30 seconds each side while you brush your teeth."
+      },
+      {
+        "title": "Keep three evenings alcohol-free",
+        "body": "Alcohol Consumption is 2/5. Three dry evenings a week usually helps sleep as well."
+      }
+    ],
+    "generated_at": "2026-11-20T09:15:42+00:00",
+    "model": "fixture"
+  },
+  "awaken_content": "<p>Ada, your body is ageing a little faster than the calendar: about 1.08 years for every year that passes. Not smoking, a steady weight and good friendships are all working for you.</p><p>Activity, sleep and balance are where the gap comes from, and all three can be improved.</p>",
+  "lift_content": "<p>Start with movement: three brisk 30-minute walks a week. Add one regular bedtime and a few minutes of balance practice each day.</p><p>Small steps done on most days count for more than a big effort once a month.</p>",
+  "thrive_content": "<p>Picture yourself at 70, getting down on the floor with your grandchildren and up again without thinking about it. At 80 you are still walking the hills with friends.</p><p>The habits you begin this year are what keep those days open.</p>",
+  "milestones": {
+    "six_months": [
+      {
+        "milestone": "If you stay on track, three brisk 30-minute walks a week could feel routine.",
+        "category": "habit",
+        "measurable": true
+      },
+      {
+        "milestone": "You could be standing on one leg for 20 seconds on each side.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "Seven hours of sleep on five nights a week may be within reach.",
+        "category": "habit",
+        "measurable": true
+      }
+    ],
+    "two_years": [
+      {
+        "milestone": "You might walk 8 km on a hill path without needing a long rest.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "Rising from a chair 15 times in 30 seconds is a fair aim.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "A resting heart rate near 62 beats a minute could be realistic.",
+        "category": "marker",
+        "measurable": true
+      }
+    ],
+    "five_years": [
+      {
+        "milestone": "If the habits hold, your pace of ageing could sit at or below 1.00.",
+        "category": "marker",
+        "measurable": true
+      },
+      {
+        "milestone": "You could still get down to the floor and up again 5 times in a row.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "A waist of about 80 cm is a reasonable target.",
+        "category": "marker",
+        "measurable": true
+      }
+    ],
+    "ten_plus_years": [
+      {
+        "milestone": "At 65, a full day in the garden followed by a normal next day is the aim.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "You could be walking 10 km with friends once a month.",
+        "category": "capability",
+        "measurable": true
+      },
+      {
+        "milestone": "Balance on one leg for 30 seconds each side may still be yours.",
+        "category": "capability",
+        "measurable": true
+      }
+    ]
+  },
+  "practitioner_notes": null,
+  "why_abilities": {
+    "rows": [
+      {
+        "id": "strength",
+        "label": "Strength",
+        "count": 4,
+        "need": 1.9,
+        "score": 3,
+        "measures": [
+          {
+            "label": "Chair stand (30 seconds)",
+            "score": 3,
+            "source": "stage3"
+          },
+          {
+            "label": "Getting up from the floor",
+            "score": 3,
+            "source": "stage1"
+          }
+        ],
+        "focus": false,
+        "at_90": 1.9,
+        "need_now": 3,
+        "need_now_capped": false
+      },
+      {
+        "id": "mobility",
+        "label": "Mobility and flexibility",
+        "count": 4,
+        "need": 2.5,
+        "score": 3,
+        "measures": [
+          {
+            "label": "Getting up from the floor",
+            "score": 3,
+            "source": "stage1"
+          }
+        ],
+        "focus": true,
+        "at_90": 1.4,
+        "need_now": 5,
+        "need_now_capped": true
+      },
+      {
+        "id": "balance",
+        "label": "Balance",
+        "count": 4,
+        "need": 1.9,
+        "score": 2,
+        "measures": [
+          {
+            "label": "Standing on one leg",
+            "score": 2,
+            "source": "stage3"
+          }
+        ],
+        "focus": true,
+        "at_90": 0.6,
+        "need_now": 5,
+        "need_now_capped": true
+      },
+      {
+        "id": "stamina",
+        "label": "Stamina and energy",
+        "count": 6,
+        "need": 3.6,
+        "score": 2.7,
+        "measures": [
+          {
+            "label": "Physical activity",
+            "score": 2,
+            "source": "stage3"
+          },
+          {
+            "label": "Climbing stairs",
+            "score": 3,
+            "source": "stage1"
+          },
+          {
+            "label": "Resting heart rate",
+            "score": 4,
+            "source": "stage3"
+          },
+          {
+            "label": "Sleep duration",
+            "score": 2,
+            "source": "stage3"
+          },
+          {
+            "label": "Sleep quality",
+            "score": 2,
+            "source": "stage3"
+          },
+          {
+            "label": "Diet",
+            "score": 3,
+            "source": "stage3"
+          }
+        ],
+        "focus": true,
+        "at_90": 1.2,
+        "need_now": 5,
+        "need_now_capped": true
+      },
+      {
+        "id": "mind",
+        "label": "A sharp mind",
+        "count": 2,
+        "need": 1.1,
+        "score": 2.7,
+        "measures": [
+          {
+            "label": "Mental activity",
+            "score": 4,
+            "source": "stage3"
+          },
+          {
+            "label": "Stress",
+            "score": 2,
+            "source": "stage3"
+          },
+          {
+            "label": "Sleep quality",
+            "score": 2,
+            "source": "stage3"
+          }
+        ],
+        "focus": false,
+        "at_90": 2,
+        "need_now": 1.5,
+        "need_now_capped": false
+      },
+      {
+        "id": "connection",
+        "label": "Connection",
+        "count": 3,
+        "need": 1.1,
+        "score": 4,
+        "measures": [
+          {
+            "label": "Time with people",
+            "score": 4,
+            "source": "stage3"
+          }
+        ],
+        "focus": false,
+        "at_90": null,
+        "need_now": null,
+        "need_now_capped": false
+      }
+    ],
+    "series": {
+      "labels": [
+        "Strength",
+        "Mobility",
+        "Balance",
+        "Stamina",
+        "Mind",
+        "Connection"
+      ],
+      "needed": [
+        1.9,
+        2.5,
+        1.9,
+        3.6,
+        1.1,
+        1.1
+      ],
+      "now": [
+        3,
+        3,
+        2,
+        2.7,
+        2.7,
+        4
+      ],
+      "at_90": [
+        1.9,
+        1.4,
+        0.6,
+        1.2,
+        2,
+        null
+      ],
+      "scale": 5
+    }
+  },
+  "timeline": {
+    "url": "https://harness.invalid/healthspan-timeline/"
+  }
+}

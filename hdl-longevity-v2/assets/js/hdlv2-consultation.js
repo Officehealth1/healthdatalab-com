@@ -101,7 +101,8 @@
     // No more divergence: identical hero, 3-stat strip, trajectory chart,
     // 21-metric radar, and awaken/lift/thrive narrative. Renderer is
     // bootstrapped after this innerHTML assignment via window.HDLV2DraftRenderer.
-    root.innerHTML = '<div class="hdlv2-consult-layout">'
+    // v0.49.14 (plan 17) — with "Listen" on the whole page is one column (oneColumn); without it, the two columns below.
+    root.innerHTML = CFG.live_listen ? oneColumn(data, consult) : '<div class="hdlv2-consult-layout">'
       + '<div class="hdlv2-consult-left">'
       + '<div id="hdlv2-draft-report-root" class="hdlv2-dr">'
       +   HDLV2Loading.skeleton('report')
@@ -136,23 +137,11 @@
       + (data.final_report ? '' : (
           '<div class="hdlv2-consult-section">'
           + '<h4>Consultation Notes</h4>'
-          + '<div class="hdlv2-consult-notes-bar">'
-          +   '<textarea id="hdlv2-consult-notes" class="hdlv2-consult-notes-input" rows="10" placeholder="Write your consultation notes here — observations, health history, recommendations, follow-ups. You can also tap the mic to record, or attach an audio file.">' + esc(consult.raw_notes || consult.typed_notes || '') + '</textarea>'
-          +   '<div class="hdlv2-consult-notes-iconbar" id="hdlv2-consult-audio"></div>'
-          + '</div>'
-          // v0.49.04 (plan 15) — shown while "Listen" is on (the mic and upload icons are disabled then).
-          + (CFG.live_listen ? '<p id="hdlv2-listen-micnote" class="hdlv2-consult-hint" hidden>Listening is on.</p>' : '')
-          + '<div class="hdlv2-addendum-reminder" role="note">'
-          +   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
-          +   '<span><strong>Before you stop the recording</strong> — read out any notes you wrote on the FLIGHT sheet so they\'re captured in the transcript.</span>'
-          + '</div>'
-          + '<div id="hdlv2-notes-status" class="hdlv2-save-status"></div>'
+          + notesBox(consult)
           + '</div>'
           // v0.49.03 (plan 14 part B) — questions to ask now, beside the notes it reads; only with
           // hdlv2_ff_live_questions on (the settings then carry live_questions).
-          // v0.49.04 (plan 15) — with "Listen" on (live_listen) the block is a card pinned to the window's corner
-          // instead (mountListen puts it on the page's body), so the column gets shorter.
-          + (CFG.live_questions ? (CFG.live_listen ? '' : '<div class="hdlv2-consult-section hdlv2-liveq" id="hdlv2-liveq"></div>') : '')
+          + (CFG.live_questions ? '<div class="hdlv2-consult-section hdlv2-liveq" id="hdlv2-liveq"></div>' : '')
         ))
 
       // Action wrap — pre-Final shows the textarea-stage button or the
@@ -268,6 +257,57 @@
         }
       });
     }
+  }
+
+  // The notes box with its mic and upload icons, the reminder and the save line: the same box in both layouts.
+  function notesBox(consult) {
+    return '<div class="hdlv2-consult-notes-bar">'
+      +   '<textarea id="hdlv2-consult-notes" class="hdlv2-consult-notes-input" rows="10" placeholder="Write your consultation notes here — observations, health history, recommendations, follow-ups. You can also tap the mic to record, or attach an audio file.">' + esc(consult.raw_notes || consult.typed_notes || '') + '</textarea>'
+      +   '<div class="hdlv2-consult-notes-iconbar" id="hdlv2-consult-audio"></div>'
+      + '</div>'
+      // v0.49.04 (plan 15) — shown while "Listen" is on (the mic and upload icons are disabled then).
+      + (CFG.live_listen ? '<p id="hdlv2-listen-micnote" class="hdlv2-consult-hint" hidden>Listening is on.</p>' : '')
+      + '<div class="hdlv2-addendum-reminder" role="note">'
+      +   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
+      +   '<span><strong>Before you stop the recording</strong> — read out any notes you wrote on the FLIGHT sheet so they\'re captured in the transcript.</span>'
+      + '</div>'
+      + '<div id="hdlv2-notes-status" class="hdlv2-save-status"></div>';
+  }
+
+  // ── ONE COLUMN (v0.49.14, plan 17; with hdlv2_ff_live_listen) ──
+  //   The page reads down one column and nothing is pinned to the window: the report data on the soft fill, the
+  //   consultation on white ("Listen", the transcript, the suggested questions under it), the analysis on the
+  //   info tint, red flags on the error tint, then the buttons. Hairlines part the sections; no bar beside any.
+  function oneColumn(data, consult) {
+    return '<div class="hdlv2-consult-layout hdlv2-onecol">'
+      + '<section class="hdlv2-oc-band hdlv2-oc-report" aria-label="Report data">'
+      +   '<div id="hdlv2-draft-report-root" class="hdlv2-dr">' + HDLV2Loading.skeleton('report') + '</div>'
+      +   '<div class="hdlv2-oc-card">'
+      +     '<div class="hdlv2-consult-section"><h4>Health Data <small>(click to edit)</small></h4>'
+      +       '<div id="hdlv2-health-fields">' + renderHealthFields(data) + '</div></div>'
+      +     '<div class="hdlv2-consult-section hdlv2-client-brief">' + renderClientBrief(data) + '</div>'
+      +   '</div>'
+      + '</section>'
+      // The consultation, until the report is made: afterwards the summary below is the one record.
+      + (data.final_report ? '' : '<section class="hdlv2-oc-band hdlv2-oc-consult">'
+      +   '<h3>Consultation</h3>'
+      +   '<div class="hdlv2-liveq hdlv2-listen-card" id="hdlv2-listen-card"></div>'
+      +   '<h4><label for="hdlv2-consult-notes">Consultation transcript</label></h4>'
+      +   notesBox(consult)
+      +   '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div>'
+      + '</section>')
+      + (CFG.health_analysis ? '<section class="hdlv2-oc-band hdlv2-oc-analysis hdlv2-health" id="hdlv2-health"></section>' : '')
+      + '<section class="hdlv2-oc-band hdlv2-oc-flags" id="hdlv2-flags" aria-label="Red flags" hidden>'
+      +   '<div id="hdlv2-flags-rows"></div>'
+      +   '<div id="hdlv2-flags-line" aria-live="polite"></div>'
+      + '</section>'
+      + '<section class="hdlv2-oc-band hdlv2-oc-actions">'
+      +   (CFG.health_analysis ? '<div id="hdlv2-health-ask" class="hdlv2-health-actions"></div>' : '')
+      +   '<div class="hdlv2-consult-section" id="hdlv2-action-wrap">' + renderActionStage(consult) + '</div>'
+      +   '<p id="hdlv2-action-status" class="hdlv2-save-status" role="status"></p>'
+      + '</section>'
+      + '<section class="hdlv2-oc-band hdlv2-consult-section hdlv2-addenda-wrap" id="hdlv2-addenda-wrap">' + renderAddendaSection(data) + '</section>'
+      + '</div>';
   }
 
   // ── ACTION STAGE (v0.15.1, v0.24.8) — single button → auto-organise →
@@ -635,6 +675,8 @@
 
   function bindActionButton() {
     var stage = state.actionStage || 'edit';
+    var wrap = document.getElementById('hdlv2-action-wrap');
+    if (wrap) wrap.classList.toggle('is-review', stage === 'review'); // one column: the review panel takes the row's whole width
     if (stage === 'edit') {
       var actionBtn = document.getElementById('hdlv2-action-btn');
       if (!actionBtn) return;
@@ -784,10 +826,13 @@
   }
 
   function setOrganiseStatus(kind, msg) {
-    var status = document.getElementById('hdlv2-notes-status');
-    if (!status) return;
-    status.className = 'hdlv2-save-status ' + (kind === 'error' ? 'error' : kind === 'loading' ? 'saving' : kind === 'ok' ? 'saved' : '');
-    status.textContent = msg || '';
+    // v0.49.14 — in the one-column page the notes box is far above the button, so the line also shows beside it.
+    ['hdlv2-notes-status', 'hdlv2-action-status'].forEach(function (id) {
+      var status = document.getElementById(id);
+      if (!status) return;
+      status.className = 'hdlv2-save-status ' + (kind === 'error' ? 'error' : kind === 'loading' ? 'saving' : kind === 'ok' ? 'saved' : '');
+      status.textContent = msg || '';
+    });
   }
 
   // ── Auto-save (v0.24.8) ──
@@ -1227,19 +1272,17 @@
     var busy = !!(state.consultAudio && typeof state.consultAudio.isBusy === 'function' && state.consultAudio.isBusy());
     hint.hidden = !busy;
     var lb = document.getElementById('hdlv2-listen'); // v0.49.04: one listener at a time
-    if (lb) {
-      lb.disabled = busy && !(listen && listen.isOn());
-      listenMore(); // v0.49.06: a resized window or a new line in the card reports to nobody; this check sees it
-    }
+    if (lb) lb.disabled = busy && !(listen && listen.isOn());
     liveBusyTimer = setTimeout(liveBusy, 1000);
   }
 
   // The answer as text: the red flag first, then each question with its why.
   function liveList(res) {
-    // v0.49.06 — in the pinned card (the listen switch on) a set says when it landed and the flag's label has its own line.
-    var html = CFG.live_listen ? '<p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
-    if (res.red_flag) {
-      html += '<p class="hdlv2-liveq-flag">' + (CFG.live_listen ? '<strong class="hdlv2-liveq-flag-label">Red flag</strong>' : '<strong>Red flag:</strong> ') + esc(res.red_flag) + '</p>';
+    // v0.49.06 — with the listen switch on a set says when it landed.
+    // v0.49.14 (plan 17) — and its red line is drawn in the page's red section instead (flagLine), in the same words.
+    var html = CFG.live_listen ? '<h4 class="hdlv2-liveq-title">Suggested questions</h4><p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
+    if (res.red_flag && !CFG.live_listen) {
+      html += '<p class="hdlv2-liveq-flag"><strong>Red flag:</strong> ' + esc(res.red_flag) + '</p>';
     }
     if (res.questions.length) {
       html += '<ol class="hdlv2-liveq-list">' + res.questions.map(function (q, i) {
@@ -1253,6 +1296,19 @@
       html += '<p class="hdlv2-consult-hint">Nothing to add yet.</p>';
     }
     return html;
+  }
+
+  // The red line of a set, for the page's red section: its label on its own line, the words as the model wrote them.
+  function flagLine(text) {
+    return text ? '<p class="hdlv2-liveq-flag"><strong class="hdlv2-liveq-flag-label">Red flag</strong>' + esc(text) + '</p>' : '';
+  }
+
+  // The red section shows only while it holds something: a set's red line, or the analysis's rows.
+  function showFlags() {
+    var box = document.getElementById('hdlv2-flags');
+    var rows = document.getElementById('hdlv2-flags-rows');
+    var line = document.getElementById('hdlv2-flags-line');
+    if (box) box.hidden = !((rows && rows.innerHTML) || (line && line.innerHTML));
   }
 
   // auto === true: asked by itself while listening (v0.49.04, plan 15), on its own path and rate-limit group; the
@@ -1284,12 +1340,13 @@
       .then(function (res) {
         if (!res || !Array.isArray(res.questions)) throw res;
         body.innerHTML = liveList(res);
+        var flag = document.getElementById('hdlv2-flags-line');
+        if (flag) { flag.innerHTML = flagLine(res.red_flag); showFlags(); }
         liveShown = res.questions.map(function (q) { return q.question; });
         // Without "Listen" every question shown goes back as asked, so none repeats; with it, only those marked.
         if (!CFG.live_listen) res.questions.forEach(function (q) { liveAsked.push(q.question); });
         btn.disabled = false;
         listenAsking = false;
-        if (CFG.live_listen) listenPeek();
       })
       .catch(function (res) {
         body.innerHTML = before;
@@ -1304,8 +1361,9 @@
   // ── LISTEN (v0.49.04, plan 15; hdlv2_ff_live_listen with hdlv2_ff_live_questions) ──
   //   "Listen" hands the microphone to HDLV2LiveListen (its own script: pieces of speech to our server, then
   //   Deepgram). Each piece's words go at the end of the notes box, which saves itself as typing does; questions
-  //   are asked by themselves once 40 new words and 45 s have passed since the last ask. The card is pinned to the
-  //   window's corner and never takes the focus.
+  //   are asked by themselves once 40 new words and 45 s have passed since the last ask.
+  //   v0.49.14 (plan 17) — the card sits in the page, above the transcript box (oneColumn draws its place and the
+  //   questions' place under the box); nothing is pinned to the window.
   //   v0.49.06 — two signs that it hears: five bars beside "Listening" that follow the microphone's real loudness
   //   (flat in silence), and the strip "Heard just now" with the newest words. The notes box still keeps every word.
   var LISTEN_LINES = {
@@ -1327,66 +1385,41 @@
   var listenKey = 'off';
   var listenTail = '';
 
-  function listenDock() {
-    return '<button type="button" class="hdlv2-listen-head" id="hdlv2-listen-fold" aria-expanded="true" aria-controls="hdlv2-listen-body">'
-      +   '<span class="hdlv2-listen-title">Questions to ask now</span>'
-      +   '<span class="hdlv2-listen-peek" id="hdlv2-listen-peek"></span>'
-      + '</button>'
-      + '<div class="hdlv2-listen-body" id="hdlv2-listen-body">'
-      +   '<div class="hdlv2-health-actions">'
-      +     '<button type="button" id="hdlv2-listen" class="hdlv2-consult-organise-btn" aria-pressed="false">Listen</button>'
-      +     '<button type="button" id="hdlv2-liveq-ask" class="hdlv2-btn-secondary">Suggest questions</button>'
-      +   '</div>'
-      +   '<div class="hdlv2-listen-statusrow">'
-      +     '<span id="hdlv2-listen-meter" class="hdlv2-listen-meter" aria-hidden="true" hidden><span></span><span></span><span></span><span></span><span></span></span>'
-      +     '<p id="hdlv2-listen-status" class="hdlv2-consult-hint" role="status"></p>'
-      +   '</div>'
-      +   '<p id="hdlv2-liveq-busy" class="hdlv2-consult-hint" hidden>Stop the recording to include what was just said.</p>'
-      +   '<p id="hdlv2-liveq-error" class="hdlv2-health-error" role="alert"></p>'
-      +   '<div id="hdlv2-listen-heard" class="hdlv2-listen-heard" hidden>'
-      +     '<span class="hdlv2-listen-heard-label">Heard just now</span>'
+  function listenCard() {
+    return '<div class="hdlv2-health-actions">'
+      +   '<button type="button" id="hdlv2-listen" class="hdlv2-consult-organise-btn" aria-pressed="false">Listen</button>'
+      +   '<button type="button" id="hdlv2-liveq-ask" class="hdlv2-btn-secondary">Suggest questions</button>'
+      + '</div>'
+      + '<div class="hdlv2-listen-statusrow">'
+      +   '<span id="hdlv2-listen-meter" class="hdlv2-listen-meter" aria-hidden="true" hidden><span></span><span></span><span></span><span></span><span></span></span>'
+      +   '<p id="hdlv2-listen-status" class="hdlv2-consult-hint" role="status"></p>'
+      + '</div>'
+      + '<p id="hdlv2-liveq-busy" class="hdlv2-consult-hint" hidden>Stop the recording to include what was just said.</p>'
+      + '<p id="hdlv2-liveq-error" class="hdlv2-health-error" role="alert"></p>'
+      + '<div id="hdlv2-listen-heard" class="hdlv2-listen-heard" hidden>'
+      +   '<span class="hdlv2-listen-heard-label">Heard just now</span>'
       // A client's own words: kept off the site's page translator, which would send them to its service.
-      +     '<div class="hdlv2-listen-heard-clip"><p id="hdlv2-listen-heard-text" class="notranslate" translate="no"></p></div>'
-      +   '</div>'
-      +   '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div>'
+      +   '<div class="hdlv2-listen-heard-clip"><p id="hdlv2-listen-heard-text" class="notranslate" translate="no"></p></div>'
       + '</div>';
   }
 
   function mountListen() {
-    var dock = document.getElementById('hdlv2-listen-dock');
-    if (!document.getElementById('hdlv2-consult-notes')) { // after the final report: no notes box, no card
+    var card = document.getElementById('hdlv2-listen-card');
+    // After the final report, or once the report-preparing screen has replaced the page: no notes box, no card,
+    // and the microphone must not stay open.
+    if (!card || !document.getElementById('hdlv2-consult-notes')) {
       if (listen && listen.isOn()) listen.stop();
-      if (dock && dock.parentNode) dock.parentNode.removeChild(dock);
       return;
     }
-    if (!dock) {
-      // On the page's body, not in the column: a theme section with a transform would pin the card to itself and
-      // the site footer would cover it (seen in the walk). One card, kept across redraws of the screen.
-      dock = document.createElement('div');
-      dock.id = 'hdlv2-listen-dock';
-      dock.className = 'hdlv2-liveq hdlv2-listen-dock';
-      dock.setAttribute('role', 'region');
-      dock.setAttribute('aria-label', 'Questions to ask now');
-      dock.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { foldListen(true); document.getElementById('hdlv2-listen-fold').focus(); }
-      });
-      document.body.appendChild(dock);
-    }
-    dock.innerHTML = listenDock();
+    card.innerHTML = listenCard();
     document.getElementById('hdlv2-liveq-ask').addEventListener('click', askLiveQuestions);
     document.getElementById('hdlv2-listen').addEventListener('click', toggleListen);
-    document.getElementById('hdlv2-listen-fold').addEventListener('click', function () {
-      foldListen(document.getElementById('hdlv2-listen-fold').getAttribute('aria-expanded') === 'true');
-    });
     document.getElementById('hdlv2-liveq-body').addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-asked]') : null;
       if (b) markAsked(parseInt(b.getAttribute('data-asked'), 10));
     });
-    document.getElementById('hdlv2-listen-body').addEventListener('scroll', listenMore);
     listenStrip(); // a redraw keeps the heard words
     listenState(listen && listen.isOn() ? 'listening' : 'off'); // a redraw while listening keeps it on
-    // A sheet across the bottom of a tablet or phone starts folded, so it does not cover the notes box.
-    if (window.matchMedia && window.matchMedia('(max-width: 1024px)').matches) foldListen(true);
     if (liveBusyTimer) clearTimeout(liveBusyTimer);
     liveBusy();
   }
@@ -1413,12 +1446,11 @@
     if (bar) Array.prototype.forEach.call(bar.querySelectorAll('button, input'), function (el) { el.disabled = on; });
     var note = document.getElementById('hdlv2-listen-micnote');
     if (note) note.hidden = !on;
-    var dock = document.getElementById('hdlv2-listen-dock');
-    if (dock) dock.classList.toggle('is-listening', on); // the strip's caret blinks only while listening
+    var card = document.getElementById('hdlv2-listen-card');
+    if (card) card.classList.toggle('is-listening', on); // the strip's caret blinks only while listening
     var meter = document.getElementById('hdlv2-listen-meter');
     if (meter) meter.hidden = !on || key === 'starting';
     listenLevel(0);
-    listenPeek();
   }
 
   // The bars: one number from 0 to 1 for the stylesheet. The engine hands 0 unless it counts the tick as sound, so
@@ -1460,13 +1492,6 @@
     if (!strip || !words) return;
     words.textContent = listenTail;
     strip.hidden = !listenTail;
-    listenMore();
-  }
-
-  // A soft fade at the card's lower edge while there is more below.
-  function listenMore() {
-    var body = document.getElementById('hdlv2-listen-body');
-    if (body) body.classList.toggle('is-more', body.scrollHeight - body.scrollTop - body.clientHeight > 8);
   }
 
   // 40 new words and 45 s since the last ask, and none in flight.
@@ -1474,27 +1499,6 @@
     if (listenAutoOff || listenAsking || listenWords < 40 || Date.now() - listenAskedAt < 45000) return;
     if (!document.getElementById('hdlv2-liveq-body')) return;
     askLiveQuestions(true);
-  }
-
-  function foldListen(fold) {
-    var dock = document.getElementById('hdlv2-listen-dock');
-    var head = document.getElementById('hdlv2-listen-fold');
-    var body = document.getElementById('hdlv2-listen-body');
-    if (!dock || !head || !body) return;
-    dock.classList.toggle('is-folded', fold);
-    head.setAttribute('aria-expanded', fold ? 'false' : 'true');
-    body.hidden = fold;
-    listenPeek();
-  }
-
-  // Folded, the head is one line: the state and the first question.
-  function listenPeek() {
-    var peek = document.getElementById('hdlv2-listen-peek');
-    var body = document.getElementById('hdlv2-listen-body');
-    if (!peek) return;
-    var line = document.getElementById('hdlv2-listen-status');
-    peek.textContent = body && body.hidden ? [line ? line.textContent : '', liveShown[0] || ''].filter(Boolean).join(' · ') : '';
-    listenMore(); // every change to the card passes here: a new set, a new state, fold and unfold
   }
 
   function markAsked(i) {
@@ -1542,10 +1546,13 @@
       + '<p class="hdlv2-consult-hint">For you only. The client never sees this part.</p>'
       + '<div id="hdlv2-health-body" class="hdlv2-health-body">' + text + '</div>'
       + '<p id="hdlv2-health-error" class="hdlv2-health-error" role="alert"></p>'
-      + '<div id="hdlv2-health-ask" class="hdlv2-health-actions">'
-      +   '<button type="button" id="hdlv2-health-write" class="hdlv2-btn-secondary">' + (h.analysis_html ? 'Write again' : 'Write health analysis') + '</button>'
-      + '</div>'
+      // v0.49.14 (plan 17) — in the one-column page the button sits in the page's button row (mountHealth draws it there).
+      + (CFG.live_listen ? '' : '<div id="hdlv2-health-ask" class="hdlv2-health-actions">' + healthButton(h) + '</div>')
       + note;
+  }
+
+  function healthButton(h) {
+    return '<button type="button" id="hdlv2-health-write" class="hdlv2-btn-secondary">' + (h.analysis_html ? 'Write again' : 'Write health analysis') + '</button>';
   }
 
   function mountHealth(h) {
@@ -1553,6 +1560,7 @@
     var box = document.getElementById('hdlv2-health');
     if (!box) return;
     box.innerHTML = healthPanel(h);
+    if (CFG.live_listen) document.getElementById('hdlv2-health-ask').innerHTML = healthButton(h);
     document.getElementById('hdlv2-health-write').addEventListener('click', function () {
       if (health.approved) askWriteAgain(); else writeHealth();
     });
@@ -2183,8 +2191,8 @@
       + '</div>'
       + '<div aria-hidden="true" style="margin-top:18px;opacity:0.65;">' + HDLV2Loading.skeleton('consultation') + '</div>'
       + '</div>';
-    // v0.49.06 — the notes box is gone with the screen, the pinned card is not (it sits on the page body): stop
-    // listening and take the card away, or the microphone stays open and pieces are sent that land nowhere.
+    // v0.49.06 — the notes box is gone with the screen: stop listening, or the microphone stays open and pieces
+    // are sent that land nowhere.
     if (CFG.live_listen) mountListen();
     startReportPrepTicker(document.getElementById('hdlv2-rp-status'));
   }

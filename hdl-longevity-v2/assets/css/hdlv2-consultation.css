@@ -1203,52 +1203,68 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-liveq-q { font-weight: 500; } /* inline, so the number sits beside the first line */
 .hdlv2-liveq-why { display: block; font-size: 12px; color: #666; }
 
-/* v0.49.04 (plan 15) — "Listen": the questions in one card pinned to the window's bottom right corner (only with
-   hdlv2_ff_live_listen; the in-column block above is then not drawn). Hairline and the faint table shadow only;
-   no bar beside it. Its own scroll; folded, one line. At 1024px and below a sheet across the bottom. Desktop: 56px up,
-   so the site's language switcher in the corner stays visible. */
-.hdlv2-listen-dock {
-  position: fixed;
-  right: 22px;
-  bottom: 56px;
-  width: 360px;
-  max-height: 60vh;
-  max-height: 60dvh; /* a phone's toolbars count: the card never runs under them */
-  display: flex;
-  flex-direction: column;
-  z-index: 9999;
+/* v0.49.14 (plan 17) — with "Listen" on (hdlv2_ff_live_listen) the page is ONE column and nothing is pinned to
+   the window. The column is one sheet at the report's reading width. Its sections part by a hairline and are told
+   apart by their fill: the report data on the soft fill, the consultation on white, the analysis on the info
+   tint, red flags on the error tint. No bar beside a section; DESIGN.md's colours only. */
+.hdlv2-onecol {
+  display: block;
+  max-width: 880px;
+  margin: 0 auto;
   background: #fff;
   border: 1px solid #e4e6ea;
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  /* On the page body, outside the screen's root: the screen's own type and list numbers, not the theme's. */
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #2c3e50;
+  border-radius: 14px;
+  overflow: hidden;
 }
-.hdlv2-listen-dock .hdlv2-liveq-list { list-style: decimal; }
-.hdlv2-listen-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
+/* The page's title stands outside the script's root: it takes the column's left edge. */
+.hdlv2-consultation-page-title:has(+ .hdlv2-consultation-root .hdlv2-onecol) { max-width: 944px; margin-left: auto; margin-right: auto; }
+.hdlv2-oc-band { padding: 24px; background: #fff; }
+.hdlv2-oc-band + .hdlv2-oc-band { border-top: 1px solid #e4e6ea; }
+.hdlv2-oc-band[hidden],
+.hdlv2-oc-band:empty { display: none; }
+.hdlv2-oc-band.hdlv2-consult-section { margin: 0; }
+.hdlv2-oc-band > h3 { font-family: 'Poppins', sans-serif; font-size: 18px; font-weight: 700; color: #111; margin: 0 0 16px; }
+.hdlv2-oc-band > h4 { font-family: 'Poppins', sans-serif; font-size: 14px; font-weight: 600; color: #333; margin: 20px 0 10px; }
+.hdlv2-oc-report { background: #f8f9fb; }
+.hdlv2-oc-report .hdlv2-dr { background: transparent; padding: 0; }
+.hdlv2-oc-card { margin-top: 24px; padding: 24px; background: #fff; border: 1px solid #e4e6ea; border-radius: 14px; }
+.hdlv2-oc-card .hdlv2-consult-section:last-child { margin-bottom: 0; padding-bottom: 0; }
+/* The reminder under the transcript is the info box of the status palette: a hairline all round, no bar beside it. */
+.hdlv2-onecol .hdlv2-addendum-reminder { border: 1px solid #bfdbfe; border-radius: 8px; }
+.hdlv2-liveq-title { font-family: 'Poppins', sans-serif; font-size: 14px; font-weight: 600; color: #333; margin: 20px 0 2px; }
+.hdlv2-oc-analysis { background: #eff6ff; }
+.hdlv2-oc-analysis.hdlv2-health > h4 { margin: 0; }
+.hdlv2-oc-flags { background: #fef2f2; }
+.hdlv2-oc-flags #hdlv2-flags-rows:empty,
+.hdlv2-oc-flags #hdlv2-flags-line:empty { display: none; }
+/* A set's red line in the red section: the fill is the section's, so the line itself carries no box. The label is
+   DESIGN.md's status pill; the words read in the body colour. */
+.hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0; padding: 0; border: 0; background: transparent; font-size: 14px; line-height: 1.5; color: #2c3e50; }
+.hdlv2-oc-flags .hdlv2-liveq-flag-label {
+  display: table; margin: 0 0 6px; padding: 3px 8px; border: 1px solid #fecaca; border-radius: 12px; background: #fff; color: #dc2626;
 }
-.hdlv2-listen-title { font-family: 'Poppins', 'Inter', sans-serif; font-size: 14px; font-weight: 600; color: #3d8da0; }
-.hdlv2-listen-peek { font-size: 12px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.hdlv2-listen-peek:empty { display: none; }
-.hdlv2-listen-body { padding: 0 16px 12px; overflow-y: auto; min-height: 0; }
-.hdlv2-listen-body[hidden] { display: none; }
-.hdlv2-listen-dock .hdlv2-health-actions .hdlv2-consult-organise-btn { width: auto; }
-.hdlv2-listen-dock #hdlv2-listen[aria-pressed="true"] { background: #004F59; }
-.hdlv2-listen-dock button:focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
-.hdlv2-listen-dock .hdlv2-consult-hint:empty { display: none; }
+/* The two buttons, side by side: the analysis's, then the one that starts the road to the report. */
+.hdlv2-oc-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.hdlv2-oc-actions #hdlv2-health-ask { margin: 0; }
+.hdlv2-oc-actions #hdlv2-health-ask .hdlv2-btn-secondary { padding: 14px 24px; font-size: 14px; }
+.hdlv2-oc-actions #hdlv2-action-wrap { flex: 1 1 280px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.hdlv2-oc-actions #hdlv2-action-wrap.is-review { flex-basis: 100%; }
+.hdlv2-oc-actions .hdlv2-consult-generate-btn { width: auto; padding: 14px 28px; }
+.hdlv2-oc-actions #hdlv2-action-status { flex-basis: 100%; margin: 0; }
+.hdlv2-oc-actions #hdlv2-action-status:empty { display: none; }
+.hdlv2-oc-actions button:focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .hdlv2-oc-band,
+  .hdlv2-oc-card { padding: 16px; }
+  .hdlv2-oc-actions #hdlv2-health-ask,
+  .hdlv2-oc-actions #hdlv2-health-ask .hdlv2-btn-secondary,
+  .hdlv2-oc-actions .hdlv2-consult-generate-btn { width: 100%; }
+}
+
+/* v0.49.04 (plan 15) — "Listen". v0.49.14 (plan 17): its card sits in the page, above the transcript box. */
+.hdlv2-listen-card .hdlv2-health-actions { margin-top: 0; }
+.hdlv2-listen-card #hdlv2-listen[aria-pressed="true"] { background: #004F59; }
+.hdlv2-listen-card .hdlv2-consult-hint:empty { display: none; }
 .hdlv2-liveq-asked {
   display: inline-block;
   margin: 4px 0 0;
@@ -1263,22 +1279,12 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-liveq-asked[aria-pressed="true"] { color: #888; cursor: default; }
 .hdlv2-liveq-done .hdlv2-liveq-q,
 .hdlv2-liveq-done .hdlv2-liveq-why { text-decoration: line-through; color: #888; }
-@media (max-width: 1024px) {
-  .hdlv2-listen-dock {
-    right: 0;
-    left: 0;
-    bottom: 40px; /* the language switcher's row stays free below it */
-    width: 100%;
-    max-height: 60vh;
-    max-height: 60dvh;
-  }
-}
 
-/* v0.49.06 (plan 15, after Quim's own voice test) — two signs that the card hears, and a tidier set.
+/* v0.49.06 (plan 15, after Quim's own voice test) — two signs that the card hears, and a tidy set.
    The bars beside "Listening" take their height from --hdlv2-listen-level (0 to 1, set by the script from the
    microphone's real loudness; 0 in silence). The strip shows the newest words in a window three lines high,
    held at its lower edge so the last line is always the one on show. Rows part by a hairline, "Asked" sits at
-   the right, the red flag's label has its own line. No bar beside anything; the fade is the card's own edge. */
+   the right, the red flag's label has its own line. No bar beside anything. */
 .hdlv2-listen-statusrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .hdlv2-listen-statusrow .hdlv2-consult-hint { margin: 0; padding: 0; font-size: 12px; color: #666; }
 .hdlv2-listen-meter { display: inline-flex; align-items: center; gap: 2px; height: 16px; flex: none; }
@@ -1321,7 +1327,7 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
   line-height: 1.5;
 }
 .hdlv2-listen-heard-clip p { margin: 0; padding: 0; color: #2c3e50; overflow-wrap: anywhere; }
-.hdlv2-listen-dock.is-listening .hdlv2-listen-heard-clip p::after {
+.hdlv2-listen-card.is-listening .hdlv2-listen-heard-clip p::after {
   content: '';
   display: inline-block;
   width: 2px;
@@ -1335,29 +1341,24 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-liveq-updated { margin: 0 0 8px; padding: 0; font-size: 12px; color: #666; }
 /* A row is a small grid (number, words, "Asked"): the button takes the width its label needs in any language the
    site's switcher turns it into, and no word runs under it. A grid row draws no list marker, so the number is a counter. */
-.hdlv2-listen-dock .hdlv2-liveq-list { padding-left: 0; counter-reset: hdlv2-liveq; }
-.hdlv2-listen-dock .hdlv2-liveq-list li {
+.hdlv2-onecol .hdlv2-liveq-list { padding-left: 0; list-style: none; counter-reset: hdlv2-liveq; }
+.hdlv2-onecol .hdlv2-liveq-list li {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   margin: 0;
   padding: 10px 0;
   counter-increment: hdlv2-liveq;
 }
-.hdlv2-listen-dock .hdlv2-liveq-list li::before { content: counter(hdlv2-liveq) '.'; grid-row: 1 / span 2; }
-.hdlv2-listen-dock .hdlv2-liveq-q,
-.hdlv2-listen-dock .hdlv2-liveq-why { grid-column: 2; }
-.hdlv2-listen-dock .hdlv2-liveq-list li + li { border-top: 1px solid #e4e6ea; }
-.hdlv2-listen-dock .hdlv2-liveq-asked { grid-column: 3; grid-row: 1 / span 2; align-self: start; margin: 0 0 0 12px; }
-.hdlv2-listen-body { scroll-padding-bottom: 40px; } /* a control reached by the keyboard stops clear of the fade */
-.hdlv2-listen-body.is-more {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
-}
+.hdlv2-onecol .hdlv2-liveq-list li::before { content: counter(hdlv2-liveq) '.'; grid-row: 1 / span 2; }
+.hdlv2-onecol .hdlv2-liveq-q,
+.hdlv2-onecol .hdlv2-liveq-why { grid-column: 2; }
+.hdlv2-onecol .hdlv2-liveq-list li + li { border-top: 1px solid #e4e6ea; }
+.hdlv2-onecol .hdlv2-liveq-asked { grid-column: 3; grid-row: 1 / span 2; align-self: start; margin: 0 0 0 12px; }
 @media (prefers-reduced-motion: reduce) {
   /* the pseudo-elements by name: "*" does not reach the strip's caret */
-  .hdlv2-listen-dock *,
-  .hdlv2-listen-dock *::before,
-  .hdlv2-listen-dock *::after { animation: none !important; transition: none !important; }
+  .hdlv2-listen-card *,
+  .hdlv2-listen-card *::before,
+  .hdlv2-listen-card *::after { animation: none !important; transition: none !important; }
   .hdlv2-listen-meter span { height: 3px !important; } /* the bars do not move; the word "Listening" stays */
 }
 
