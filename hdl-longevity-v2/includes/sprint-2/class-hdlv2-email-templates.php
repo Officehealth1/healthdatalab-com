@@ -635,6 +635,35 @@ class HDLV2_Email_Templates {
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  FULL REPORT FORM REMINDER (v0.49.17, plan 23) — once, a week after buying
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Draft words, Matthew's to change before the switch goes on on the live site.
+     *
+     * @param array $data { client_name, client_email, form_url, bought_at (database time), practitioner_id }
+     * @return bool wp_mail()'s answer: the caller marks the buyer only on true.
+     */
+    public static function full_report_reminder( $data ) {
+        $first  = self::derive_first_name( $data['client_name'] ?? '', $data['client_email'] ?? '' );
+        $email  = $data['client_email'] ?? '';
+        $url    = $data['form_url'] ?? '#';
+        $report = HDLV2_Report_Names::say( 'paid', 'Full Report' );
+        $bought = gmdate( 'j F Y', strtotime( (string) ( $data['bought_at'] ?? '' ) ) );
+
+        $content = "<h2 style='font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;'>Hi " . esc_html( $first ) . ",</h2>"
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 14px;'>You bought the " . esc_html( $report ) . " on " . esc_html( $bought ) . ". We do not have your answers yet, so we cannot write it.</p>"
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 24px;'>The form saves as you go. You can stop and come back.</p>"
+            . self::cta_button( $url, 'Carry on with my ' . $report )
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:24px 0 0;'>If something is in the way, reply to this e-mail and tell us.</p>"
+            . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>You are getting this once because you bought the " . esc_html( $report ) . ".</p>";
+
+        $html = self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your ' . $report );
+
+        return (bool) wp_mail( $email, 'Your ' . $report . ' is waiting for your answers', $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  FLIGHT PLAN READY
     // ──────────────────────────────────────────────────────────────
 
