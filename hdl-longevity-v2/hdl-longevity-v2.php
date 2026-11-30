@@ -3,7 +3,7 @@
  * Plugin Name: HDL Longevity V2 — Staged Workflow
  * Plugin URI: https://healthdatalab.net
  * Description: V2 longevity workflow: staged intake, WHY profiling, practitioner consultations, weekly flight plans, and AI coaching. Runs alongside the existing Health Data Lab plugin.
- * Version: 0.49.16
+ * Version: 0.49.17
  * Author: Health Data Lab
  * Author URI: https://healthdatalab.net
  * License: Proprietary
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // register_activation_hook callbacks, which fire synchronously during
 // `wp plugin activate`, can reference them. The activator needs
 // HDLV2_DB_VERSION / HDLV2_VERSION at call time to update version options.
-define( 'HDLV2_VERSION', '0.49.16' );
+define( 'HDLV2_VERSION', '0.49.17' );
 define( 'HDLV2_DB_VERSION', '3.37' );
 
 // Client funnel token (hdlv2_form_progress.token) lifetime. FIXED window
@@ -892,6 +892,8 @@ final class HDL_Longevity_V2 {
         HDLV2_Activator::ensure_weekly_flight_plan_scheduled();
         // v0.41.8 (Bug-3) — register attention-digest cron on every boot.
         HDLV2_Activator::ensure_attention_email_cron_scheduled();
+        // v0.49.17 (plan 23) — the Full Report form reminder cron (dark until its switch is on).
+        HDLV2_Activator::ensure_full_report_reminder_scheduled();
     }
 
     private function load_dependencies() {
@@ -1041,6 +1043,8 @@ final class HDL_Longevity_V2 {
         require_once HDLV2_PLUGIN_DIR . 'includes/sprint-4/class-hdlv2-message-thread-view.php';
         // v0.41.8 (Bug-3) — daily digest cron for needs_attention clients
         require_once HDLV2_PLUGIN_DIR . 'includes/sprint-4/class-hdlv2-attention-cron.php';
+        // v0.49.17 (plan 23) — one reminder to a Full Report buyer who has not finished the form after a week.
+        require_once HDLV2_PLUGIN_DIR . 'includes/sprint-4/class-hdlv2-full-report-reminder.php';
         // v0.41.16 — Tools → V2 Restore admin page for soft-deleted form_progress rows
         require_once HDLV2_PLUGIN_DIR . 'includes/sprint-4/class-hdlv2-admin-restore.php';
         // v0.48.63 — one person's data erased through WordPress's own Tools → Erase Personal Data
@@ -1153,6 +1157,8 @@ final class HDL_Longevity_V2 {
         HDLV2_Iris_Consult::get_instance()->register_hooks();
         // v0.41.8 (Bug-3) — daily attention digest cron handler.
         HDLV2_Attention_Cron::get_instance()->register_hooks();
+        // v0.49.17 (plan 23) — Full Report form reminder (hdlv2_ff_full_report_reminder; absent = off).
+        HDLV2_Full_Report_Reminder::get_instance()->register_hooks();
         // v0.41.16 — admin restore page (Tools → V2 Restore).
         HDLV2_Admin_Restore::get_instance()->register_hooks();
 

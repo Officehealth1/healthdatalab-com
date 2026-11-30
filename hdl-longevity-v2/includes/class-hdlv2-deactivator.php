@@ -32,5 +32,6 @@ class HDLV2_Deactivator {
         // never cleared here, so they survived deactivation and kept firing.
         wp_clear_scheduled_hook( 'hdlv2_attention_email_cron' ); // v0.41.8 daily needs-attention digest
         wp_clear_scheduled_hook( 'hdlv2_iris_reconcile' );        // v3.19 Iris OS-cron reconcile backstop
+        wp_clear_scheduled_hook( 'hdlv2_full_report_reminder' );  // v0.49.17 (plan 23) Full Report form reminder
     }
 }
