@@ -5,6 +5,8 @@
  * with someone else's address marks nothing (gate row F15). Yes only with the key, under the limit, for a lead row
  * of that practitioner and address saved in the last hour. Read-only. The fake answers the lead lookup by the
  * clauses the code writes.
+ * v0.49.18 (plan 24) — a yes also carries the lead's result word (`band`: slower, average or faster) so the selling
+ * site can keep it on the mailing contact; no word when the saved rate gives no known band; a no never carries one.
  *
  * Run:  php scenario-finished-route.php   (self-asserting, exit 0/1)
  */
@@ -30,12 +32,21 @@ class FinishedWpdb extends FakeWpdb {
         if ( ! preg_match( '/practitioner_user_id = (\d+)/', $sql, $p ) ) return null;
         if ( ! preg_match( "/visitor_email = '([^']*)'/", $sql, $e ) ) return null;
         if ( ! preg_match( "/created_at >= '([0-9: -]{19})'/", $sql, $c ) ) return null; // no window clause: never yes
-        foreach ( $this->leads as $id => $l ) {
+        $leads = $this->leads;
+        if ( preg_match( '/ORDER BY id DESC/i', $sql ) ) krsort( $leads ); // otherwise the first row stored, as LIMIT 1 without an order may
+        foreach ( $leads as $id => $l ) {
             $saved = gmdate( 'Y-m-d H:i:s', time() - $l['ago'] ); // the stubs' current_time('mysql') is gmdate
             // MySQL's default collation compares e-mails without case.
             if ( (int) $p[1] === $l['prac'] && 0 === strcasecmp( $e[1], $l['email'] ) && $saved >= $c[1] ) return (string) $id;
         }
         return null;
+    }
+    /** The same lookup when the code also reads the row's rate (v0.49.18): the matched row, or null. */
+    public function get_row( $sql, $output = null, $y = 0 ) {
+        $id = $this->get_var( $sql );
+        if ( null === $id ) return null;
+        if ( ! preg_match( '/SELECT\s+id,\s*rate_of_ageing\s+FROM/i', $sql ) ) return (object) array( 'id' => $id );
+        return (object) array( 'id' => $id, 'rate_of_ageing' => $this->leads[ (int) $id ]['rate'] ?? null );
     }
     public function insert( $t, $d, $f = null ) { $this->writes++; return parent::insert( $t, $d, $f ); }
     public function update( $t, $d, $w, $f = null, $wf = null ) { $this->writes++; return 1; }
@@ -106,6 +117,37 @@ $limit = defined( 'HDL_Stage1_Ticket::FINISHED_RATE_LIMIT' ) ? HDL_Stage1_Ticket
 for ( $i = 0; $i < $limit; $i++ ) { $last = ask(); }
 check( 'F4.1 up to the limit: still yes', $YES === $last );
 check( 'F4.2 one over the limit in the hour: 429 with Retry-After', 429 === status_of( $r = ask() ) && isset( $r->headers['Retry-After'] ) );
+
+echo "── F6. the result word rides on a yes only (plan 24) ──\n";
+function rated( $rate ) { return array( 905 => array( 'prac' => PRAC, 'email' => EMAIL, 'ago' => 20, 'rate' => $rate ) ); }
+foreach ( array( 'slower' => '0.85', 'average' => '1.00', 'faster' => '1.20' ) as $word => $rate ) {
+    setup( rated( $rate ) );
+    check( "F6.1 a proven lead with rate $rate: yes with band \"$word\"", array( 'finished' => true, 'band' => $word ) === ask() );
+}
+setup( rated( '0.95' ) );
+check( 'F6.2 rate 0.95 (the slower edge, as band_key draws it): slower', array( 'finished' => true, 'band' => 'slower' ) === ask() );
+setup( rated( '1.05' ) );
+check( 'F6.3 rate 1.05 (the average edge): average', array( 'finished' => true, 'band' => 'average' ) === ask() );
+setup( rated( null ) );
+check( 'F6.4 a proven lead with no rate saved: exactly { finished: true }, no band key', $YES === ask() );
+setup( rated( '0.00' ) );
+check( 'F6.5 a proven lead whose rate gives no band (0): exactly { finished: true }', $YES === ask() );
+setup( array( 906 => array( 'prac' => 207, 'email' => EMAIL, 'ago' => 20, 'rate' => '0.85' ) ) );
+check( 'F6.6 unproven (the rated lead is another practitioner\'s): exactly { finished: false }, no band key', $NO === ask() );
+setup( array( 907 => array( 'prac' => PRAC, 'email' => EMAIL, 'ago' => 2 * HOUR_IN_SECONDS, 'rate' => '0.85' ) ) );
+check( 'F6.7 unproven (rated lead outside the hour): exactly { finished: false }', $NO === ask() );
+setup( rated( '0.85' ) );
+check( 'F6.8 a rated lead with the wrong key: still 401', 401 === status_of( ask( array(), 'wrong' ) ) );
+setup( rated( '0.85' ) );
+check( 'F6.9 a band sent in the body is ignored: the word comes from the row', array( 'finished' => true, 'band' => 'slower' ) === ask( array( 'band' => 'faster' ) ) );
+setup( rated( '0.85' ) );
+check( 'F6.10 still read-only with the rate: nothing written', array( 'finished' => true, 'band' => 'slower' ) === ask() && 0 === $GLOBALS['wpdb']->writes );
+setup( array( 908 => array( 'prac' => PRAC, 'email' => EMAIL, 'ago' => 40 * MINUTE_IN_SECONDS, 'rate' => '0.85' ),
+              909 => array( 'prac' => PRAC, 'email' => EMAIL, 'ago' => 60, 'rate' => '1.20' ) ) );
+check( 'F6.12 Stage 1 done twice in the hour: the newest lead\'s word', array( 'finished' => true, 'band' => 'faster' ) === ask() );
+check( 'F6.11 one word map: band_url() and the route read HDLV2_Offer::band_word()', method_exists( 'HDLV2_Offer', 'band_word' )
+    && 'slower' === HDLV2_Offer::band_word( 'green' ) && 'average' === HDLV2_Offer::band_word( 'blue' )
+    && 'faster' === HDLV2_Offer::band_word( 'red' ) && '' === HDLV2_Offer::band_word( '' ) && '' === HDLV2_Offer::band_word( 'purple' ) );
 
 echo "── F5. the log ──\n";
 $log = (string) file_get_contents( $LOG );
