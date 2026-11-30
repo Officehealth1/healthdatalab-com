@@ -380,6 +380,8 @@ class HDL_Stage1_Ticket {
      *
      * Body: { practitioner_id, email }. Answer: { finished: true|false }, the same no for every reason.
      * 401/503 as the ticket route; 429 over the limit.
+     * v0.49.18 (plan 24): a yes also carries `band` (slower, average or faster) from the row's own rate, so the
+     * selling site can keep the result word on its mailing contact; no `band` when the rate gives none; a no is unchanged.
      */
     public static function handle_finished( $request ) {
         $expected = defined( 'HDL_STAGE1_TICKET_KEY' ) ? (string) HDL_STAGE1_TICKET_KEY : '';
@@ -411,13 +413,21 @@ class HDL_Stage1_Ticket {
         // created_at is written with current_time( 'mysql' ) (the site clock): the cut-off is on the same clock.
         $since = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - self::FINISHED_WINDOW );
         global $wpdb;
-        $found = $wpdb->get_var( $wpdb->prepare(
-            "SELECT id FROM {$wpdb->prefix}hdlv2_widget_leads WHERE practitioner_user_id = %d AND visitor_email = %s AND created_at >= %s LIMIT 1",
+        $found = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, rate_of_ageing FROM {$wpdb->prefix}hdlv2_widget_leads WHERE practitioner_user_id = %d AND visitor_email = %s AND created_at >= %s ORDER BY id DESC LIMIT 1",
             absint( $prac ),
             $email,
             $since
         ) );
-        return $found ? rest_ensure_response( array( 'finished' => true ) ) : $no;
+        if ( ! $found ) {
+            return $no;
+        }
+        $answer = array( 'finished' => true );
+        $word   = HDLV2_Offer::band_word( HDLV2_Stage1_Commentary::band_key( $found->rate_of_ageing ) );
+        if ( '' !== $word ) {
+            $answer['band'] = $word;
+        }
+        return rest_ensure_response( $answer );
     }
 
     /** A straight-in refusal: one log line with the code, the same answer for every reason. */

@@ -228,9 +228,18 @@ class HDLV2_Offer {
     public static function band_url( $band ) {
         // ponytail: the buying page must answer at <url>-<band word>; a different offer url needs
         // the same three rewrites on its own site (Altituding's netlify.toml has them for /full-report).
+        $word = self::band_word( $band );
+        $url  = self::get()['url'];
+        return '' !== $word && '' !== $url ? rtrim( $url, '/' ) . '-' . $word : $url;
+    }
+
+    /**
+     * v0.49.18 (plan 24) — the one map from a band to its public word: slower, average or faster; '' for
+     * anything else. The buying pages' addresses and the stage1-finished answer both read it.
+     */
+    public static function band_word( $band ) {
         $words = array( 'green' => 'slower', 'blue' => 'average', 'red' => 'faster' );
-        $url   = self::get()['url'];
-        return isset( $words[ $band ] ) && '' !== $url ? rtrim( $url, '/' ) . '-' . $words[ $band ] : $url;
+        return is_string( $band ) && isset( $words[ $band ] ) ? $words[ $band ] : '';
     }
 
     /**
