@@ -46,9 +46,12 @@ $PRACTITIONER = array(
 $ALLOWED = array( 'assets/js/hdlv2-consultation.js' => array( 'Draft consultation summary' ) );
 // The weekly check-in and quarterly review emails speak of the weekly plan,
 // not the Full Report; they are true for a client on check-ins.
+// The follow-up consultation invitation (plan 26) goes only to a client six weeks after their final
+// report, so after a consultation that happened; it promises nothing to a $27 buyer (Quim, 2026-12-01).
 $PROMISE_ALLOWED = array( 'includes/sprint-2/class-hdlv2-email-templates.php' => array(
     'Your practitioner uses your check-ins to fine-tune your plan.',
     'helps your practitioner fine-tune your plan.',
+    "'Book my follow-up consultation'",
 ) );
 
 $DRAFT   = '/\bdraft(s|ed|ing)?\b/i';
