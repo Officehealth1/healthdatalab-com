@@ -635,6 +635,38 @@ class HDLV2_Email_Templates {
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  FOLLOW-UP CONSULTATION INVITATION (v0.49.19, plan 26) — once, six weeks after the final report
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Draft words, Matthew's to change before the switch goes on on the live site. No price and no
+     * health sentence: the booking page carries the price.
+     *
+     * @param array $data { client_name, client_email, booking_url (http or https, checked by the caller), practitioner_id }
+     * @return bool wp_mail()'s answer: the caller marks the client only on true.
+     */
+    public static function followup_consultation( $data ) {
+        $first = self::derive_first_name( $data['client_name'] ?? '', $data['client_email'] ?? '' );
+        $email = $data['client_email'] ?? '';
+        $url   = $data['booking_url'] ?? '#';
+        $prac  = self::resolve_practitioner_block( $data['practitioner_id'] ?? null )['name'];
+        $prac  = esc_html( '' !== $prac ? $prac : 'your practitioner' );
+        $p     = "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 14px;'>";
+
+        $content = "<h2 style='font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;'>Hi " . esc_html( $first ) . ",</h2>"
+            . $p . "It is six weeks since your consultation with {$prac}.</p>"
+            . $p . "That is a good moment to look at your plan together: what has worked, what has not, and what to change for the next six weeks.</p>"
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 24px;'>In a follow-up consultation you and {$prac} go through your check-ins and adjust your plan.</p>"
+            . self::cta_button( $url, 'Book my follow-up consultation' )
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:24px 0 0;'>If now is not the right time, you need do nothing. Your plan carries on.</p>"
+            . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>You are getting this once because you are six weeks into your plan with {$prac}.</p>";
+
+        $html = self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your follow-up consultation' );
+
+        return (bool) wp_mail( $email, 'Six weeks in: time to look at your plan together', $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  FLIGHT PLAN READY
     // ──────────────────────────────────────────────────────────────
 

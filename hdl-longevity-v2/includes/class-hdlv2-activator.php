@@ -64,6 +64,8 @@ class HDLV2_Activator {
             // needs_attention state. Without this, practitioners only see the
             // red badge if they happen to load /clients/.
             'hdlv2_attention_email_cron'    => 'daily',
+            // v0.49.19 (plan 26) — the follow-up consultation invitation, once, six weeks after the final report.
+            'hdlv2_followup_consultation'   => 'daily',
             // v0.30.0 — bumped from hdlv2_five_minutes to hdlv2_one_minute.
             // 5-min safety-net wait was visible to practitioners as a 1-3 min
             // "Transcribing your audio..." stall whenever the loopback kick
@@ -184,6 +186,17 @@ class HDLV2_Activator {
     public static function ensure_weekly_flight_plan_scheduled() {
         if ( ! wp_next_scheduled( 'hdlv2_weekly_flight_plan' ) ) {
             wp_schedule_event( time(), 'daily', 'hdlv2_weekly_flight_plan' );
+        }
+    }
+
+    /**
+     * v0.49.19 (plan 26) — the follow-up consultation cron, registered on every boot like the ones
+     * above: the database version does not move, so schedule_crons() would never run on a file deploy.
+     * The job itself does nothing while hdlv2_ff_followup_consultation is off.
+     */
+    public static function ensure_followup_consultation_scheduled() {
+        if ( ! wp_next_scheduled( 'hdlv2_followup_consultation' ) ) {
+            wp_schedule_event( time(), 'daily', 'hdlv2_followup_consultation' );
         }
     }
 
