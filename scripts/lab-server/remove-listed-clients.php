@@ -16,6 +16,8 @@
  * owner has said yes to a row with a live Stripe reference. The file must sit under /root/ and match
  * sha256= exactly. protect= names user ids (1,2,5-9) that are refused whatever the list says.
  * Output carries ids and counts only. Nothing here sends mail, calls Make or Brevo, or deletes an account.
+ * The save folders hold the rows as they were, personal data included: root-only, and deleted on the date
+ * the plan names once a put-back is no longer wanted.
  */
 
 class HDLV2_Remove_Listed {
@@ -323,23 +325,20 @@ class HDLV2_Remove_Listed {
 
     /** The app's own remove or reject, called as the practitioner, then read back. */
     private function take_off( $p, $row ) {
-        global $wpdb;
-        $t = $wpdb->prefix;
         if ( 'client' === $row['kind'] ) {
             $req = new WP_REST_Request( 'POST', '/hdl-v2/v1/dashboard/client/' . $row['id'] . '/delete' );
             $req->set_url_params( array( 'client_id' => $row['id'] ) );
-            $res  = HDLV2_Client_Status::get_instance()->rest_delete_client( $req );
-            $left = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t}hdlv2_form_progress WHERE practitioner_user_id = %d AND client_user_id = %d AND deleted_at IS NULL", $p, $row['id'] ) );
-            $done = ! is_wp_error( $res ) && ! empty( $res->get_data()['success'] ) && 0 === $left && ! $wpdb->last_error;
+            $res = HDLV2_Client_Status::get_instance()->rest_delete_client( $req );
         } else {
             $req = new WP_REST_Request( 'POST', '/hdl-v2/v1/widget/leads/reject' );
             $req->set_header( 'content-type', 'application/json' );
             $req->set_body( wp_json_encode( array( 'lead_id' => $row['id'] ) ) );
-            $res  = ( new HDLV2_Widget_Config() )->rest_reject_lead( $req );
-            $done = ! is_wp_error( $res ) && ! empty( $res->get_data()['success'] ) && 'rejected' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$t}hdlv2_widget_leads WHERE id = %d", $row['id'] ) );
+            $res = ( new HDLV2_Widget_Config() )->rest_reject_lead( $req );
         }
-        if ( ! $done ) {
-            throw new RuntimeException( sprintf( 'stopped at %s %d: the app\'s %s did not finish; rows after it were not touched', $row['kind'], $row['id'], 'client' === $row['kind'] ? 'remove' : 'reject' ) );
+        // The remove ignores its own statements' errors: every row it should have changed must now read as changed.
+        $left = is_wp_error( $res ) || empty( $res->get_data()['success'] ) ? array( 'the app\'s answer' => array( 1 ) ) : $this->rows_changed( $p, $row );
+        if ( $left ) {
+            throw new RuntimeException( sprintf( 'stopped at %s %d: the app\'s %s did not finish (left: %s); rows after it were not touched', $row['kind'], $row['id'], 'client' === $row['kind'] ? 'remove' : 'reject', $this->counts( $left ) ) );
         }
     }
 
@@ -364,6 +363,15 @@ class HDLV2_Remove_Listed {
             };
             if ( ! is_array( $s ) || (int) ( $s['practitioner'] ?? 0 ) !== $p || ( $s['kind'] ?? '' ) !== $row['kind'] || (int) ( $s['id'] ?? 0 ) !== $row['id'] || ! is_array( $s['tables'] ?? null ) ) {
                 $stop( 'the save does not belong to this row and practitioner' );
+            }
+            // Changed since the removal (put back already, invited again, a paid ticket re-opened the lead): leave it.
+            if ( 'client' === $row['kind'] && (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}hdlv2_form_progress WHERE practitioner_user_id = %d AND client_user_id = %d AND deleted_at IS NULL", $p, $row['id'] ) ) ) {
+                $this->say( sprintf( 'client %d: a live record exists now (put back already, or invited again); skipped', $row['id'] ) );
+                continue;
+            }
+            if ( 'lead' === $row['kind'] && 'rejected' !== $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d AND practitioner_user_id = %d", $row['id'], $p ) ) ) {
+                $this->say( sprintf( 'lead %d: no longer rejected (put back already, or changed since); skipped', $row['id'] ) );
+                continue;
             }
             $wpdb->query( 'START TRANSACTION' );
             foreach ( $s['tables'] as $table => $saved ) {

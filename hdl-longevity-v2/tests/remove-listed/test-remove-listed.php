@@ -82,6 +82,7 @@ class SqliteWpdb {
     public $last_error = '';
     public $insert_id = 0;
     public $log = array();
+    public $errors = array(); // every SQL error, simulated or real
     public $fail_on = null;   // a regex: a matching statement fails, as a MySQL error would
     public $before_write = null;
     public $throw_on = null;  // a regex: a matching statement throws, as an unexpected PHP error would
@@ -119,9 +120,9 @@ class SqliteWpdb {
         $write = (bool) preg_match( '/^(UPDATE|DELETE|INSERT)/i', $q );
         if ( $write && $this->before_write ) { call_user_func( $this->before_write, $q ); }
         if ( $this->throw_on && preg_match( $this->throw_on, $q ) ) { throw new Error( 'simulated crash' ); }
-        if ( $this->fail_on && preg_match( $this->fail_on, $q ) ) { $this->last_error = 'simulated failure'; return false; }
+        if ( $this->fail_on && preg_match( $this->fail_on, $q ) ) { $this->last_error = 'simulated failure'; $this->errors[] = $q; return false; }
         $st = $this->pdo->query( $q );
-        if ( ! $st ) { $this->last_error = $this->pdo->errorInfo()[2]; return false; }
+        if ( ! $st ) { $this->last_error = $this->pdo->errorInfo()[2]; $this->errors[] = $this->last_error . ' | ' . $q; return false; }
         return $st;
     }
     public function query( $q ) {
@@ -189,15 +190,15 @@ function world() {
         CREATE TABLE wp_hdlv2_widget_leads ( id INTEGER PRIMARY KEY, practitioner_user_id INT, visitor_email TEXT, status TEXT, rejected_at TEXT );
     " );
     $db->exec( "
-        INSERT INTO wp_hdlv2_form_progress VALUES (100,3,7,NULL,NULL),(101,3,8,NULL,NULL),(102,9,10,NULL,NULL),(103,3,11,'2026-11-01 00:00:00',3),(104,3,12,NULL,NULL),(105,9,7,NULL,NULL);
-        INSERT INTO wp_health_tracker_practitioner_clients VALUES (200,3,'" . $h( 'seven@site.test' ) . "',NULL,NULL),(201,9,'" . $h( 'seven@site.test' ) . "',NULL,NULL),(202,3,'" . $h( 'eight@site.test' ) . "',NULL,NULL);
-        INSERT INTO wp_hdlv2_checkins VALUES (300,3,7,NULL,NULL),(301,9,7,NULL,NULL);
+        INSERT INTO wp_hdlv2_form_progress VALUES (106,3,7,'2026-09-01 00:00:00',3),(100,3,7,NULL,NULL),(101,3,8,NULL,NULL),(102,9,10,NULL,NULL),(103,3,11,'2026-11-01 00:00:00',3),(104,3,12,NULL,NULL),(105,9,7,NULL,NULL);
+        INSERT INTO wp_health_tracker_practitioner_clients VALUES (200,3,'" . $h( 'seven@site.test' ) . "',NULL,NULL),(201,9,'" . $h( 'seven@site.test' ) . "',NULL,NULL),(202,3,'" . $h( 'eight@site.test' ) . "',NULL,NULL),(203,3,'" . $h( 'seven@site.test' ) . "','2026-09-01 00:00:00',3);
+        INSERT INTO wp_hdlv2_checkins VALUES (300,3,7,NULL,NULL),(301,9,7,NULL,NULL),(302,3,7,'2026-09-01 00:00:00',3);
         INSERT INTO wp_hdlv2_timeline VALUES (310,3,7,NULL,NULL),(311,3,7,'2026-10-01 00:00:00',3),(312,3,8,NULL,NULL);
-        INSERT INTO wp_hdlv2_flight_plans VALUES (320,3,7,NULL,NULL),(321,9,7,NULL,NULL);
-        INSERT INTO wp_hdlv2_monthly_summaries VALUES (330,3,7,NULL,NULL);
-        INSERT INTO wp_hdlv2_flight_plan_ticks VALUES (340,320,7,NULL,NULL),(341,321,7,NULL,NULL);
-        INSERT INTO wp_hdlv2_flight_cycles VALUES (350,3,7,'active',NULL),(351,9,7,'active',NULL);
-        INSERT INTO wp_hdlv2_timeline_packs VALUES (360,100,'active',NULL,'2026-11-20 00:00:00'),(361,102,'active',NULL,'2026-11-20 00:00:00');
+        INSERT INTO wp_hdlv2_flight_plans VALUES (320,3,7,NULL,NULL),(321,9,7,NULL,NULL),(322,3,7,'2026-09-01 00:00:00',3);
+        INSERT INTO wp_hdlv2_monthly_summaries VALUES (330,3,7,NULL,NULL),(331,3,7,'2026-09-01 00:00:00',3);
+        INSERT INTO wp_hdlv2_flight_plan_ticks VALUES (340,320,7,NULL,NULL),(341,321,7,NULL,NULL),(342,320,7,'2026-09-01 00:00:00',3);
+        INSERT INTO wp_hdlv2_flight_cycles VALUES (350,3,7,'active',NULL),(351,9,7,'active',NULL),(352,3,7,'closed','2026-09-01 00:00:00');
+        INSERT INTO wp_hdlv2_timeline_packs VALUES (360,100,'active',NULL,'2026-11-20 00:00:00'),(361,102,'active',NULL,'2026-11-20 00:00:00'),(362,100,'ended','2026-09-01 00:00:00','2026-09-01 00:00:00');
         INSERT INTO wp_hdlv2_timeline_links VALUES (370,100,NULL,'Mum','parent','accepted'),(371,102,NULL,'Son','child','invited');
         INSERT INTO wp_hdlv2_widget_invites VALUES
             (380,3,'seven@site.test','pending','widget',NULL,NULL),
@@ -205,7 +206,11 @@ function world() {
             (382,3,'seven@site.test','completed','paid_stage1','manual:2',NULL),
             (383,9,'seven@site.test','pending','widget',NULL,NULL),
             (384,3,'eight@site.test','opened','full_report','cs_live_x',NULL),
-            (385,3,'fiftyfive@site.test','pending','full_report','cs_live_y',NULL);
+            (385,3,'fiftyfive@site.test','pending','full_report','cs_live_y',NULL),
+            (386,3,'seven@site.test','pending','challenge',NULL,NULL),
+            (387,3,'seven@site.test','pending','paid_stage1','manual:3',NULL),
+            (388,3,'seven@site.test','revoked','widget',NULL,NULL),
+            (389,3,'seven@site.test','completed','widget',NULL,NULL);
         INSERT INTO wp_hdlv2_widget_leads VALUES
             (50,3,'fifty@site.test','pending',NULL),(51,3,'fiftyone@site.test','pending',NULL),(52,9,'fiftytwo@site.test','pending',NULL),
             (53,3,'fiftythree@site.test','confirmed',NULL),(54,3,'fiftyfour@site.test','rejected','2026-11-02 00:00:00'),(55,3,'fiftyfive@site.test','pending',NULL);
@@ -265,7 +270,7 @@ ok( '1 dry run: no row of any table changed', $before === $db->dump() );
 ok( '1 dry run: no save folder made', ! saves() );
 
 // ── 2. A real run changes only the listed rows ──
-$db = world(); $before = $db->dump();
+$db = world(); $before = $db->dump(); $db->log = array();
 $seen_saved = array();
 $db->before_write = function ( $q ) use ( &$seen_saved ) {
     global $tmp;
@@ -289,6 +294,12 @@ $expect = array( 'hdlv2_checkins:300', 'hdlv2_flight_cycles:350', 'hdlv2_flight_
     'hdlv2_widget_invites:381', 'hdlv2_widget_leads:50', 'health_tracker_practitioner_clients:200' );
 sort( $expect );
 ok( '2 go: exactly client 7\'s rows under practitioner 3 and lead 50 changed, nothing else', $expect === $changed );
+ok( '2 go: no SQL error anywhere in the run (a write to a table the app gained would show here)', array() === $db->errors );
+$unsaved = array();
+foreach ( $db->log as $q ) {
+    if ( preg_match( '/^(?:UPDATE|DELETE FROM|INSERT INTO)\s+wp_(\w+)/', $q, $m ) && ! in_array( $m[1], HDLV2_Remove_Listed::TABLES, true ) ) { $unsaved[] = $m[1]; }
+}
+ok( '2 go: every table the app wrote is one the script saves', array() === $unsaved );
 ok( '2 go: practitioner 9\'s rows of the same person untouched', 'pending' === status_of( $db, 'wp_hdlv2_widget_invites', 383 ) && null === status_of( $db, 'wp_hdlv2_form_progress', 105, 'deleted_at' ) );
 
 // ── 5. Every row's before-state is saved before its write ──
@@ -307,6 +318,27 @@ ok( '5 the save folder and files are private to their owner', $dir && 0700 === (
 $p = go( args( $both, array( 'putback=' . $r['stamp'] ) ) );
 ok( '6 put-back ends well', true === $p['ok'] && said( $p, 'client 7: put back' ) && said( $p, 'lead 50: put back' ) );
 ok( '6 put-back: every table equals its state before the run (stamps, lead, tickets, blocks, pack, timeline link re-inserted)', $before === $db->dump() );
+
+// ── 6b. Put-back leaves alone a row that changed since the removal ──
+$q = go( args( $both, array( 'putback=' . $r['stamp'] ) ) );
+ok( '6b re-running the put-back writes nothing (both rows skipped)',
+    true === $q['ok'] && said( $q, 'client 7: a live record exists now' ) && said( $q, 'lead 50: no longer rejected' ) && $before === $db->dump() );
+$db = world();
+$r2 = go( args( $both, array( 'go' ) ) );
+$db->query( 'INSERT INTO wp_hdlv2_form_progress VALUES (107,3,7,NULL,NULL)' ); // invited again since
+$q = go( args( $both, array( 'putback=' . $r2['stamp'] ) ) );
+ok( '6b client invited again since: its old record is not restored beside the new one, the lead still comes back',
+    true === $q['ok'] && said( $q, 'client 7: a live record exists now' ) && null !== status_of( $db, 'wp_hdlv2_form_progress', 100, 'deleted_at' )
+    && 'pending' === status_of( $db, 'wp_hdlv2_widget_leads', 50 ) );
+
+// ── 2b. A cascade write that fails is not reported as removed ──
+$db = world();
+$db->fail_on = "/^UPDATE wp_hdlv2_widget_invites SET status = 'revoked'/";
+$r3 = go( args( $both, array( 'go' ) ) );
+$db->fail_on = null;
+ok( '2b the ticket revoke fails: the run stops at client 7, names the table left, prints the stamp, the lead untouched',
+    false === $r3['ok'] && said( $r3, 'stopped at client 7:' ) && said( $r3, 'widget_invites' ) && said( $r3, 'putback=' . $r3['stamp'] )
+    && 'pending' === status_of( $db, 'wp_hdlv2_widget_leads', 50 ) );
 
 // ── 3. An id not owned by the practitioner is refused ──
 $db = world(); $before = $db->dump();
