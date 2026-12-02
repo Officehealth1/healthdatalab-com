@@ -42,7 +42,12 @@ function user_can( $id, $cap ) { $u = $GLOBALS['users'][ (int) $id ] ?? null; re
 function get_user_meta( $id, $key, $single = false ) { return $GLOBALS['meta'][ (int) $id ][ $key ] ?? ''; }
 function get_option( $k, $d = false ) { return 'hdlv2_db_version' === $k ? '3.37' : $d; }
 function esc_sql( $s ) { return str_replace( "'", "''", $s ); }
-function rest_ensure_response( $d ) { return $d; }
+function rest_ensure_response( $d ) { return $d instanceof WP_Error || $d instanceof WP_REST_Response ? $d : new WP_REST_Response( $d ); }
+class WP_REST_Response { // as WordPress: the app's handlers return this object, not an array
+    private $data;
+    public function __construct( $d = null ) { $this->data = $d; }
+    public function get_data() { return $this->data; }
+}
 function is_wp_error( $x ) { return $x instanceof WP_Error; }
 function wp_json_encode( $d, $o = 0 ) { return json_encode( $d, $o ); }
 function add_action( ...$a ) {}
@@ -79,6 +84,7 @@ class SqliteWpdb {
     public $log = array();
     public $fail_on = null;   // a regex: a matching statement fails, as a MySQL error would
     public $before_write = null;
+    public $throw_on = null;  // a regex: a matching statement throws, as an unexpected PHP error would
     private $pdo;
     public function __construct() {
         $this->pdo = new PDO( 'sqlite::memory:' );
@@ -112,6 +118,7 @@ class SqliteWpdb {
         $this->log[] = $q;
         $write = (bool) preg_match( '/^(UPDATE|DELETE|INSERT)/i', $q );
         if ( $write && $this->before_write ) { call_user_func( $this->before_write, $q ); }
+        if ( $this->throw_on && preg_match( $this->throw_on, $q ) ) { throw new Error( 'simulated crash' ); }
         if ( $this->fail_on && preg_match( $this->fail_on, $q ) ) { $this->last_error = 'simulated failure'; return false; }
         $st = $this->pdo->query( $q );
         if ( ! $st ) { $this->last_error = $this->pdo->errorInfo()[2]; return false; }
@@ -354,6 +361,13 @@ $db->fail_on = null;
 ok( '7 stops at client 12 and says so', false === $r['ok'] && said( $r, 'stopped at client 12:' ) );
 ok( '7 the row before it was removed, the row after it untouched', null !== status_of( $db, 'wp_hdlv2_form_progress', 100, 'deleted_at' ) && 'pending' === status_of( $db, 'wp_hdlv2_widget_leads', 51 ) );
 ok( '7 the stamp to put back what was done is printed', $r['stamp'] && said( $r, 'putback=' . $r['stamp'] ) );
+
+$db = world();
+$db->throw_on = '/^UPDATE wp_hdlv2_form_progress SET deleted_at = .* client_user_id = 12 /';
+$r = go( args( a_list( 'crash.tsv', "client\t7\nclient\t12\nlead\t51\n" ), array( 'go' ) ) );
+$db->throw_on = null;
+ok( '7 an unexpected PHP error mid-run: caught, the row named, the stamp printed, the next row untouched',
+    false === $r['ok'] && said( $r, 'stopped at client 12:' ) && $r['stamp'] && said( $r, 'putback=' . $r['stamp'] ) && 'pending' === status_of( $db, 'wp_hdlv2_widget_leads', 51 ) );
 
 // ── 8. The acting user is the practitioner, never an administrator ──
 $db = world(); $before = $db->dump();

@@ -43,6 +43,7 @@ class HDLV2_Remove_Listed {
     public function run( array $argv ) {
         $this->lines = array();
         $stamp       = null;
+        $current     = null;
         try {
             $a    = $this->parse_args( $argv );
             $rows = $this->read_list( $a['list'], $a['sha256'] );
@@ -83,15 +84,23 @@ class HDLV2_Remove_Listed {
             chmod( $dir, 0700 );
             $stamp = substr( $dir, -15 );
             foreach ( $todo as $row ) {
+                $current = $row;
                 $this->save( $dir, $p, $row, $this->rows_changed( $p, $row ) );
                 $this->take_off( $p, $row );
                 $this->say( sprintf( '%s %d: saved, %s', $row['kind'], $row['id'], 'client' === $row['kind'] ? 'removed' : 'rejected' ) );
             }
+            $current = null;
             $this->say( sprintf( 'done: %d taken off, %d already off; before-state in %s', count( $todo ), $skipped, $dir ) );
             $this->say( 'put back with: putback=' . $stamp );
             return array( 'ok' => true, 'lines' => $this->lines, 'stamp' => $stamp );
-        } catch ( RuntimeException $e ) {
-            $this->say( $e->getMessage() );
+        } catch ( Throwable $e ) {
+            // A PHP error's message can quote a query: name its kind and line only (the PHP log has the rest).
+            $this->say( $e instanceof RuntimeException ? $e->getMessage() : sprintf(
+                'stopped at %s: unexpected %s at line %d; rows after it were not touched',
+                $current ? $current['kind'] . ' ' . $current['id'] : 'the start',
+                get_class( $e ),
+                $e->getLine()
+            ) );
             if ( $stamp ) {
                 $this->say( 'rows already taken off are put back with: putback=' . $stamp );
             }
@@ -321,13 +330,13 @@ class HDLV2_Remove_Listed {
             $req->set_url_params( array( 'client_id' => $row['id'] ) );
             $res  = HDLV2_Client_Status::get_instance()->rest_delete_client( $req );
             $left = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t}hdlv2_form_progress WHERE practitioner_user_id = %d AND client_user_id = %d AND deleted_at IS NULL", $p, $row['id'] ) );
-            $done = ! is_wp_error( $res ) && ! empty( $res['success'] ) && 0 === $left && ! $wpdb->last_error;
+            $done = ! is_wp_error( $res ) && ! empty( $res->get_data()['success'] ) && 0 === $left && ! $wpdb->last_error;
         } else {
             $req = new WP_REST_Request( 'POST', '/hdl-v2/v1/widget/leads/reject' );
             $req->set_header( 'content-type', 'application/json' );
             $req->set_body( wp_json_encode( array( 'lead_id' => $row['id'] ) ) );
             $res  = ( new HDLV2_Widget_Config() )->rest_reject_lead( $req );
-            $done = ! is_wp_error( $res ) && 'rejected' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$t}hdlv2_widget_leads WHERE id = %d", $row['id'] ) );
+            $done = ! is_wp_error( $res ) && ! empty( $res->get_data()['success'] ) && 'rejected' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$t}hdlv2_widget_leads WHERE id = %d", $row['id'] ) );
         }
         if ( ! $done ) {
             throw new RuntimeException( sprintf( 'stopped at %s %d: the app\'s %s did not finish; rows after it were not touched', $row['kind'], $row['id'], 'client' === $row['kind'] ? 'remove' : 'reject' ) );
