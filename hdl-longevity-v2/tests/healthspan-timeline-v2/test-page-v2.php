@@ -138,7 +138,10 @@ foreach ( $names as $n ) {
         $got = json_decode( json_encode( render( $n, $off ) ), true );
         $tag = null === $off ? 'absent' : var_export( $off, true );
         check( "(a) $n, switch $tag: shortcode output equals the base", ( $want[ $n ]['html'] ?? null ) === $got['html'] );
-        check( "(a) $n, switch $tag: enqueued assets equal the base", ( $want[ $n ]['assets'] ?? null ) === $got['assets'] );
+        // plan 37 (B5): the model script carries its own version (the start of its md5); that one value is the only difference from the base
+        $mver   = substr( md5_file( dirname( __DIR__, 2 ) . '/assets/js/hdlv2-healthspan-timeline.js' ), 0, 12 );
+        $assets = array_map( function ( $a ) use ( $mver ) { if ( 'script' === $a[0] && 'hdlv2-healthspan-timeline' === $a[1] && $mver === $a[4] ) { $a[4] = HDLV2_VERSION; } return $a; }, $got['assets'] );
+        check( "(a) $n, switch $tag: enqueued assets equal the base, the model script's own version aside (plan 37)", ( $want[ $n ]['assets'] ?? null ) === $assets );
         check( "(a) $n, switch $tag: printed data equals the base", ( $want[ $n ]['inline'] ?? null ) === $got['inline'] );
     }
 }
@@ -158,7 +161,7 @@ foreach ( array( 'open', 'full' ) as $n ) {
     check( "(b) $n: today's stylesheet is not enqueued", ! isset( $by['style:hdlv2-healthspan-timeline'] ) );
     check( "(b) $n: no Poppins link, no chart engine", ! isset( $by['style:hdlv2-draft-fonts'] ) && ! isset( $by['script:hdl-trajectory-chart'] ) );
     $m = $by['script:hdlv2-healthspan-timeline'] ?? null;
-    check( "(b) $n: the model script (today's file) is enqueued, unchanged version, no chart dependency", $m && HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js' === $m[2] && array() === $m[3] && HDLV2_VERSION === $m[4] && true === $m[5] );
+    check( "(b) $n: the model script is enqueued with its own version (the start of its md5, plan 37), no chart dependency", $m && HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js' === $m[2] && array() === $m[3] && substr( md5_file( dirname( __DIR__, 2 ) . '/assets/js/hdlv2-healthspan-timeline.js' ), 0, 12 ) === $m[4] && true === $m[5] );
     $v = $by['script:hdlv2-healthspan-timeline-v2'] ?? null;
     check( "(b) $n: the new view is enqueued after the model, in the footer, ?ver= its own md5", $v && HDLV2_PLUGIN_URL . $js_rel === $v[2] && array( 'hdlv2-healthspan-timeline' ) === $v[3] && $ver_of( $js_rel ) === $v[4] && true === $v[5] );
     $c = $by['style:hdlv2-healthspan-timeline-v2'] ?? null;

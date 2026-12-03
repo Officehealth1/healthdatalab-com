@@ -74,7 +74,7 @@
   var REL = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'];
   var CLOSE = { spouse: 'close', child: 'close', parent: 'close', grandchild: 'distant', sibling: 'distant', friend: 'distant', other: 'distant' };
 
-  var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), else 0.48.60's model
+  var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), 3 = model 2's tables with plan 37's number rules, else 0.48.60's model
   function defaultPeople(you) {
     return [
       { id: 'p1', name: 'Spouse', rel: 'spouse', born: you.born + 5, sex: you.sex === 'F' ? 'M' : 'F', rate: 'same', sample: true },
@@ -158,26 +158,78 @@
     return (bounds2[key] = T.map(function (v, i) { return i === 0 ? v : T[0] + (v - T[0]) * f; }));
   }
   // every stage reads its bounds here
-  function boundsFor(p, r) { return MODEL === 2 ? stagesFor2(p, r) : stagesFor(p, r); }
+  function boundsFor(p, r) { return MODEL >= 2 ? stagesFor2(p, r) : stagesFor(p, r); }
   function stageOfBio(p, b, r) { var T = boundsFor(p, r); if (b >= T[4]) return 6; for (var i = 0; i < 4; i++) if (b < T[i]) return i + 1; return 5; }
-  var stageAt = function (p, t) { return t < p.born ? 0 : stageOfBio(p, bioAt(p, t), rateOf(p)); };
-  var stageAtRate = function (p, t, r, r0, fs) { return t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
+  var stageAt = function (p, t) { return stageAtRate(p, t, rateOf(p), rate0Of(p), fsFrac()); };
+  // D: the buyer's wait in years (model 3 only; plan 37)
+  var stageAtRate = function (p, t, r, r0, fs, D) { return MODEL === 3 ? stage3(p, path3(p, r, r0, fs, D), t, r, r0, fs) : t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
   // a stage of no length puts two points on one age: the later (lower) value wins (v0.48.61)
   function capability(p, b, r) { var T = boundsFor(p, r); var pts = [[30, 100], [T[0], 70], [T[1], 50], [T[2], 30], [T[3], 15], [T[4], 5]]; if (b <= 30) return 100; for (var i = 1; i < pts.length; i++) { if (b <= pts[i][0]) { while (i + 1 < pts.length && pts[i + 1][0] <= b) i++; if (b >= pts[i][0]) return pts[i][1]; var a0 = pts[i - 1][0], v0 = pts[i - 1][1], a1 = pts[i][0], v1 = pts[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } } return 5; }
   function multimorb(b) { var MM = K.MM; if (b <= 20) return 3; for (var i = 1; i < MM.length; i++) if (b <= MM[i][0]) { var a0 = MM[i - 1][0], v0 = MM[i - 1][1], a1 = MM[i][0], v1 = MM[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } return 92; }
   function difficulty(age, rate) { var d = 1 + Math.max(0, age - 30) / 8; d += Math.max(0, rate - 1) * 4; return Math.max(1, Math.min(10, d)); }
   function gainPotential(life) { var h = (5 - Math.min(5, Math.max(1, life))) / 4; return Math.round(100 * (1 - Math.exp(-2.2 * h)) / (1 - Math.exp(-2.2))); }
-  function yearsByStage(p, r, r0, fs) { var out = [0, 0, 0, 0, 0]; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; out[s - 1] += 1 / 12; } return out; }
+  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : null; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
   // weeks of real time together, bucketed by YOUR stage
   function weeksTogether(p, mode) { // mode "new" | "ref"
     var rY = mode === 'new' ? rateOf(S.you) : rate0Of(S.you), r0Y = rate0Of(S.you), fs = mode === 'new' ? fsFrac() : 0;
     var rP = mode === 'new' ? rateOf(p) : rate0Of(p), r0P = rate0Of(p);
+    // model 3: the buyer's wait (S.delay; S.wait is the server's waiting line) on the new path only; loved ones never wait
+    var hY = MODEL === 3 ? path3(S.you, rY, r0Y, fs, mode === 'new' ? +S.delay || 0 : 0) : null, hP = MODEL === 3 ? path3(p, rP, r0P, fs, 0) : null;
     var hrs = K.DEFAULT_HRS[p.rel] != null ? K.DEFAULT_HRS[p.rel] : 2, prof = K.STAGE_TIME[CLOSE[p.rel] || 'distant']; var out = [0, 0, 0, 0, 0];
     for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) {
-      if (t < p.born) continue; var sy = stageAtRate(S.you, t, rY, r0Y, fs), sp = stageAtRate(p, t, rP, r0P, fs); if (sy >= 6 || sp >= 6) break; if (sy === 0 || sp === 0) continue;
+      if (t < p.born) continue; var sy = hY ? stage3(S.you, hY, t, rY, r0Y, fs) : stageAtRate(S.you, t, rY, r0Y, fs), sp = hP ? stage3(p, hP, t, rP, r0P, fs) : stageAtRate(p, t, rP, r0P, fs); if (sy >= 6 || sp >= 6) break; if (sy === 0 || sp === 0) continue;
       out[sy - 1] += hrs * (52 / 12) * prof[sy - 1] * prof[sp - 1];
     }
     return out.map(function (h) { return h / (7 * 16); }); // full weeks of 16 waking hours
+  }
+
+  /* ---------- model 3 (plan 37, hdlv2_ht_model = '3'): the number rules Quim picked, Matthew to agree ---------- */
+  // One path from today: when green ends (tg), the four later stages in calendar years (d: yellow, orange, red, grey),
+  // the pace within reach after a wait of D years (r) and the share of the shift still won back (reach).
+  // Green as today (bioAtRate) until model 2's first bound (rule 3: the national tables). The later stages keep model 2's
+  // total W at any pace (rule 2); a slower pace, and science read as a slower pace (rule 4), move years out of red and
+  // grey into yellow (stage widths × pace^e, the design's exponents).
+  // Kept by person and path like bounds2: the lanes ask about 480 times a person. ponytail: emptied past 500 entries.
+  var paths3 = {}, paths3N = 0;
+  function path3(p, r, r0, fs, D) {
+    if (!(r < r0) || !(D > 0)) D = 0; // rule 1: a wait only costs, so a worse or equal path ignores it
+    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|');
+    if (paths3[key]) return paths3[key];
+    var reach = 1, rp = r, bio = function (t) { return bioAtRate(p, t, r, r0, fs); };
+    if (D > 0) { // the own pace until NOW + D, then the pace within reach; the years won back shrink with reach
+      var age = NOW_F - p.born, dT = difficulty(age, r0), tD = NOW_F + D;
+      reach = dT >= 10 ? 0 : Math.max(0, Math.min(1, (10 - difficulty(age + D, r0)) / (10 - dT)));
+      rp = r + (r0 - r) * (1 - reach);
+      var Rw = (r0 - rp) * 10 * K.recovK * reach, atD = bioAtRate(p, tD, r0, r0, fs) - bioAtRate(p, tD, rp, rp, fs);
+      bio = function (t) { return t <= tD ? bioAtRate(p, t, r0, r0, fs) : atD + bioAtRate(p, t, rp, rp, fs) - Rw * (1 - Math.exp(-(t - tD) / K.recovT)); };
+    }
+    // yearsByStage's month steps, so its counts agree; no green left = green ended today, nobody falls back into it
+    var q = split(p.sex, B), T0 = B + q[0], tg = NOW_F;
+    while (tg < NOW_F + 140 && bio(tg) < T0) tg += 1 / 12;
+    var w = q.slice(1), W = w[0] + w[1] + w[2] + w[3];
+    var s = !fs || NOW_F >= K.fsStart + 30 ? 0 : dividend(rp, fs) * Math.max(0, Math.min(1, (tg - K.fsStart) / 30));
+    var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];
+    var wf = w.map(function (v, i) { return v * Math.pow(rL, e[i]); }), F = wf[0] + wf[1] + wf[2] + wf[3];
+    var d = wf.map(function (v) { return F > 0 ? v * W / F : 0; });
+    if (r < r0) d[0] += Math.max(0, path3(p, r0, r0, fs, 0).tg - tg); // rule 2's belt: a healthier path never ends sooner (never fires: test d)
+    if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
+    return (paths3[key] = { tg: tg, d: d, r: rp, reach: reach });
+  }
+  // the stage at calendar t on one path3: the past as model 2 draws it, then green until tg, then the four later stages
+  function stage3(p, h, t, r, r0, fs) {
+    if (t < p.born) return 0;
+    if (t < NOW_F) return stageOfBio(p, bioAtRate(p, t, r, r0, fs), r);
+    if (t < h.tg) return 1;
+    for (var i = 0, end = h.tg; i < 4; i++) { end += h.d[i]; if (t < end) return i + 2; }
+    return 6;
+  }
+  // rule 1: what a wait of D years costs on a path, in green years; with no green years starting now, in green and yellow years.
+  // Green years are summed month by month as yearsByStage sums them, so the panel and the stage table round a .x5 alike.
+  function months(y) { for (var g = 0, n = Math.round(y * 12); n > 0; n--) g += 1 / 12; return g; }
+  function waitCost(p, r, r0, fs, D) {
+    var h0 = path3(p, r, r0, fs, 0), hD = path3(p, r, r0, fs, D), green = h0.tg - NOW_F >= 0.05;
+    var amt = function (h) { return green ? months(h.tg - NOW_F) : h.tg - NOW_F + h.d[0]; };
+    return { green: green, base: amt(h0), loss: Math.max(0, amt(h0) - amt(hD)), r: hD.r };
   }
 
   /* ---------- inputs from the server and the fragment ---------- */
@@ -342,7 +394,7 @@
       ctx.font = '11px Inter, system-ui'; ctx.fillStyle = muted; ctx.fillText(laneSub(p, FAMILY, left < 110), 8, y0 + h / 2 + 12);
       for (var k = 0; k < n; k++) { var t = minY + (k + 0.5) / per; var st = stageAt(p, t); if (st === 0 || st === 6) continue; ctx.fillStyle = stageHex(st); ctx.fillRect(left + k * cellW, y0, Math.max(cellW - gapPx, 0.6), h); }
       var refPer = Math.min(per, 12), refN = Math.round(span * refPer), refW = pxYear / refPer;
-      for (var j = 0; j < refN; j++) { var tr = minY + (j + 0.5) / refPer; if (tr < p.born) continue; var sr = stageOfBio(p, bioAtRate(p, tr, rate0Of(p), rate0Of(p), 0), rate0Of(p)); if (sr === 6) continue; ctx.fillStyle = stageHex(sr); ctx.fillRect(left + j * refW, y0 + h + 2, Math.max(refW, 0.6), refH); }
+      for (var j = 0; j < refN; j++) { var tr = minY + (j + 0.5) / refPer; if (tr < p.born) continue; var sr = stageAtRate(p, tr, rate0Of(p), rate0Of(p), 0); if (sr === 6) continue; ctx.fillStyle = stageHex(sr); ctx.fillRect(left + j * refW, y0 + h + 2, Math.max(refW, 0.6), refH); }
       ctx.fillStyle = past; ctx.fillRect(left, y0, Math.max(0, (NOW_F - minY) * pxYear), h + refH + 2);
     });
     var tx = left + (NOW_F - minY) * pxYear; ctx.fillStyle = fg; ctx.fillRect(tx - 1, top - 4, 2, height - top); ctx.font = '700 10px Inter, system-ui'; ctx.textAlign = 'left'; ctx.fillText('TODAY', tx + 4, top - 4);
@@ -523,7 +575,7 @@
   }
   var DISC_SOURCES_1 = 'Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the';
   function discSources() {
-    return MODEL !== 2 ? DISC_SOURCES_1 : 'Years left use the Office for National Statistics\' National Life Tables, United Kingdom, 2022–2024, and healthy years its healthy life expectancy for England, 2022 to 2024, both by age and sex. '
+    return MODEL < 2 ? DISC_SOURCES_1 : 'Years left use the Office for National Statistics\' National Life Tables, United Kingdom, 2022–2024, and healthy years its healthy life expectancy for England, 2022 to 2024, both by age and sex. '
       + 'The years needing help follow the care study of Kingston and colleagues (England, 2015). '
       + 'The ONS figures are period figures: they assume today\'s death rates carry on and allow nothing for future improvement. The';
   }
@@ -531,7 +583,7 @@
   /* ---------- inputs ---------- */
   var relOpts = function (sel) { return REL.map(function (r) { return '<option value="' + r + '"' + (r === sel ? ' selected' : '') + '>' + r[0].toUpperCase() + r.slice(1) + '</option>'; }).join(''); };
   var paceOpts = function (sel) { return '<option value="same"' + (sel === 'same' ? ' selected' : '') + '>Same as you</option>' + K.PROFILES.map(function (p) { return '<option value="' + p.r + '"' + (sel !== 'same' && Math.abs(+sel - p.r) < 0.005 ? ' selected' : '') + '>' + p.n + ' ' + p.r.toFixed(2) + '×</option>'; }).join(''); };
-  var sexOpts = function (sel) { return (MODEL === 2 ? '<option value=""' + (sel === '' ? ' selected' : '') + '>Not set</option>' : '') + '<option value="F"' + (sel === 'F' ? ' selected' : '') + '>F</option><option value="M"' + (sel === 'M' ? ' selected' : '') + '>M</option>'; };
+  var sexOpts = function (sel) { return (MODEL >= 2 ? '<option value=""' + (sel === '' ? ' selected' : '') + '>Not set</option>' : '') + '<option value="F"' + (sel === 'F' ? ' selected' : '') + '>F</option><option value="M"' + (sel === 'M' ? ' selected' : '') + '>M</option>'; };
   // one loved one's row on the Loved ones tab; with no sex (model 2) a line says what the lane uses
   function lovedRowHtml(p) {
     return '<input aria-label="Name" maxlength="40"><select aria-label="Relationship">' + relOpts(p.rel) + '</select><input type="number" aria-label="Year born"><select aria-label="Sex">' + sexOpts(p.sex) + '</select><select aria-label="Pace of ageing">' + paceOpts(p.rate) + '</select><button class="ht-x" type="button" aria-label="Remove ' + esc(p.name) + '">×</button>'
@@ -720,7 +772,7 @@
   /* ---------- storage (DA3: this browser only, one key per client) ---------- */
   var STORE = 'hs-state-preview', fixedYou = false;
   // a loved one's sex: 'M', 'F', or '' (not set) in model 2 only
-  function cleanSex(v) { return v === 'M' ? 'M' : MODEL === 2 && v === '' ? '' : 'F'; }
+  function cleanSex(v) { return v === 'M' ? 'M' : MODEL >= 2 && v === '' ? '' : 'F'; }
   function cleanPerson(p) {
     if (!p || typeof p !== 'object') return null;
     var born = parseInt(p.born, 10), rate = p.rate === 'same' ? 'same' : +p.rate;
@@ -752,7 +804,7 @@
   }
 
   /* ---------- boot ---------- */
-  function reset(cfg) { MODEL = cfg && cfg.model === 2 ? 2 : 1; S = fresh(cfg || {}); hover = null; return S; }
+  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; S = fresh(cfg || {}); hover = null; return S; }
   function boot() {
     rootEl = document.getElementById('hdlv2-ht-root');
     if (!rootEl) return;
@@ -763,7 +815,7 @@
       if (fr) { cfg = Object.assign({}, cfg, { you: fr }); hasYou = true; }
     }
     reset(cfg);
-    rootEl.classList.toggle('ht-m2', MODEL === 2); // v0.48.61: model 2's sex select holds "Not set" (CSS .ht-m2 .ht-row)
+    rootEl.classList.toggle('ht-m2', MODEL >= 2); // v0.48.61: model 2's sex select holds "Not set" (CSS .ht-m2 .ht-row)
     if (!hasYou) { S.you.bio = derivedBio(); }
     fixedYou = hasYou; highlightPace = !hasYou;
     STORE = S.mode === 'full' && cfg.store ? String(cfg.store) : 'hs-state-preview';
@@ -824,7 +876,7 @@
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,
     brandRowHtml: brandRowHtml, fragmentPrac: fragmentPrac, loadBrand: loadBrand,
-    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
+    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, stageAtRate: stageAtRate, path3: path3, difficulty: difficulty, waitCost: waitCost, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);
