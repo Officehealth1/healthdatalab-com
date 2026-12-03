@@ -164,6 +164,16 @@ ok(typeof todayHelpers.f === 'function' && [0, 1, 25, 26, 55, 56, 85, 86, 100].e
 const noteSrc = pick(/\$\('#ht-rate-note'\)\.textContent = [^\n]*;/).replace("$('#ht-rate-note').textContent = ", 'this.n = ');
 [0.7, 0.99, 1.0, 1.01, 1.3].forEach(r => { P.S.you.rate = r; const box = { K: M.KNOBS, dr: r - P.S.you.rate0 }; vm.runInNewContext(noteSrc, box); ok(noteSrc && box.n === V.rateNote(), 'c the pace note at ' + r + ' equals today\'s (JS:576)'); });
 P.S.you.rate = P.S.you.rate0;
+// ledger row 18, the mock-up's choice 7: a lane named by its relationship does not repeat the word
+{
+  const P2 = person(58, 'F', 1.10);
+  const g = { id: 'g1', name: 'Grandchild', rel: 'grandchild', born: NOW_Y - 3, sex: '', rate: 'same' };
+  const lane = V.laneHtml(g, NOW_Y, NOW_Y + 90, V.figures());
+  const nameBlock = (lane.match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0];
+  ok(/<b>Grandchild<\/b>/.test(nameBlock) && !/grandchild ·/.test(nameBlock), 'j a lane named "Grandchild" does not repeat "grandchild" under the name');
+  const a = Object.assign({}, g, { name: 'Ava' });
+  ok(/grandchild · /.test((V.laneHtml(a, NOW_Y, NOW_Y + 90, V.figures()).match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0]), 'j a lane with its own name still says the relationship');
+}
 // the model file is the base commit's, byte for byte
 ok(require('crypto').createHash('md5').update(modelSrc).digest('hex').startsWith('79828cf2'), 'c the model file is unchanged (md5 79828cf2…)');
 

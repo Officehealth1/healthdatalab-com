@@ -142,7 +142,8 @@
       var wc = M.weeksTogether(p, 'new'), wr = M.weeksTogether(p, 'ref'), c3 = wc.map(Math.round);
       fig = '<b>' + Math.round(sum(wc)) + '</b> weeks together<small>' + Math.round(sum(wr)) + ' on today\'s path</small><small>' + c3[0] + ' green · ' + c3[1] + ' yellow · ' + c3[2] + ' orange</small>';
     }
-    var sub = (you ? [] : [p.rel]).concat([age >= 0 ? 'age ' + age : 'born ' + p.born, rateOf(p).toFixed(2) + '×', p.fromReport ? 'from their report' : '', p.guessed ? 'guessed' : '',
+    // the relationship is left out when the name is that same word ("Grandchild", grandchild)
+    var sub = (you || String(p.name).toLowerCase() === p.rel ? [] : [p.rel]).concat([age >= 0 ? 'age ' + age : 'born ' + p.born, rateOf(p).toFixed(2) + '×', p.fromReport ? 'from their report' : '', p.guessed ? 'guessed' : '',
       you ? '' : (K.DEFAULT_HRS[p.rel] != null ? K.DEFAULT_HRS[p.rel] : 2) + ' h/week usual']).filter(Boolean).join(' · ');
     return '<div class="htv2-lane' + (you ? ' htv2-lane-you' : '') + '" data-lane="' + (you ? 'you' : esc(p.id)) + '">'
       + '<div class="htv2-ln-name"><b>' + esc(p.name) + '</b><small>' + esc(sub) + '</small></div>'
