@@ -36,6 +36,12 @@ class HDLV2_Healthspan_Timeline {
 
     const FLAG = 'hdlv2_ff_healthspan_timeline';
     const SLUG = 'healthspan-timeline';
+    /** Plan 36: the page in Matthew's design (absent = today's page). Its two files carry their own ?ver=. */
+    const FLAG_DESIGN_V2 = 'hdlv2_ff_ht_design_v2';
+    const CSS_V2 = 'assets/css/hdlv2-healthspan-timeline-v2.css';
+    const JS_V2  = 'assets/js/hdlv2-healthspan-timeline-v2-view.js';
+    /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
+    const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
     /** The 12 lifestyle keys of HDLV2_Final_Report::derive_lifestyle_band_label(). */
     const LIFESTYLE_KEYS = array(
@@ -70,6 +76,12 @@ class HDLV2_Healthspan_Timeline {
 
     public static function enabled() {
         return (bool) get_option( self::FLAG, false );
+    }
+
+    /** A file's own version: the start of its md5, so a change busts the cache without moving HDLV2_VERSION. */
+    private static function asset_ver( $rel ) {
+        $file = dirname( __DIR__, 2 ) . '/' . $rel;
+        return is_readable( $file ) ? substr( md5_file( $file ), 0, 12 ) : HDLV2_VERSION;
     }
 
     /** The page prints a client's numbers into its HTML: never cache it. */
@@ -178,18 +190,38 @@ class HDLV2_Healthspan_Timeline {
         $token = isset( $_GET['t'] ) ? sanitize_text_field( wp_unslash( $_GET['t'] ) ) : '';
         $data  = self::page_data( $token );
 
-        wp_enqueue_style( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/css/hdlv2-healthspan-timeline.css', array(), HDLV2_VERSION );
+        // Plan 36: Matthew's design behind its own switch; an expired link keeps today's message either way.
+        $v2 = $data && get_option( self::FLAG_DESIGN_V2, false );
+        if ( ! $v2 ) {
+            wp_enqueue_style( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/css/hdlv2-healthspan-timeline.css', array(), HDLV2_VERSION );
+        }
         if ( ! $data ) {
             return '<div class="hdlv2-ht-msg" role="status"><p>' . esc_html( self::EXPIRED ) . '</p></div>';
         }
-        // Same handles as the report page, so a page carrying both loads each file once.
-        wp_enqueue_style( 'hdlv2-draft-fonts', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap', array(), null );
-        wp_enqueue_script( 'hdl-trajectory-chart', HDLV2_PLUGIN_URL . 'assets/js/hdl-trajectory-chart-hero.js', array(), HDLV2_VERSION, true );
-        wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js', array( 'hdl-trajectory-chart' ), HDLV2_VERSION, true );
+        if ( $v2 ) {
+            // The model file is today's, unchanged; its own boot finds no #hdlv2-ht-root and draws nothing. No chart engine: the design has no trajectory chart.
+            wp_enqueue_style( 'hdlv2-ht-fonts-v2', 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap', array(), null );
+            wp_enqueue_style( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::CSS_V2, array(), self::asset_ver( self::CSS_V2 ) );
+            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js', array(), HDLV2_VERSION, true );
+            wp_enqueue_script( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::JS_V2, array( 'hdlv2-healthspan-timeline' ), self::asset_ver( self::JS_V2 ), true );
+        } else {
+            // Same handles as the report page, so a page carrying both loads each file once.
+            wp_enqueue_style( 'hdlv2-draft-fonts', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap', array(), null );
+            wp_enqueue_script( 'hdl-trajectory-chart', HDLV2_PLUGIN_URL . 'assets/js/hdl-trajectory-chart-hero.js', array(), HDLV2_VERSION, true );
+            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js', array( 'hdl-trajectory-chart' ), HDLV2_VERSION, true );
+        }
         $data = HDLV2_Report_Names::config( $data );
         wp_add_inline_script( 'hdlv2-healthspan-timeline', 'window.HDLV2_HT = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
         // v0.48.60 — the first paint: the title, the subtitle and the first two panels as blocks; boot() replaces it all.
-        return '<div id="hdlv2-ht-root" class="hdlv2-ht"><header class="ht-top"><h1 id="ht-title">' . esc_html( $data['title'] ) . '</h1>'
+        // v2: the picture starts loading here, while the page is read, not after the view has drawn the page.
+        $root = '<div id="hdlv2-ht-root" class="hdlv2-ht">';
+        if ( $v2 ) {
+            $hero = HDLV2_PLUGIN_URL . self::HERO_V2;
+            $root = '<link rel="preload" as="image" href="' . esc_url( $hero . '-phone.jpg' ) . '" media="(max-width: 940px)">'
+                . '<link rel="preload" as="image" href="' . esc_url( $hero . '.jpg' ) . '" media="(min-width: 941px)">'
+                . '<div id="hdlv2-ht-root-v2" class="hdlv2-ht hdlv2-ht--v2">';
+        }
+        return $root . '<header class="ht-top"><h1 id="ht-title">' . esc_html( $data['title'] ) . '</h1>'
             . '<p class="ht-sub">' . esc_html( self::SUBTITLE ) . '</p></header>'
             . '<div class="ht-skeleton" role="status" aria-busy="true" aria-label="Loading your timeline"><div></div><div></div></div></div>';
     }
