@@ -16,8 +16,9 @@
  *   hdlv2_ht_show_science   1 = the future-science slider and its panel (DA5)
  *   hdlv2_ht_gate           'full_report' (default); 'addon' is reserved for a later checkout
  *                           and behaves as full_report
- *   hdlv2_ht_model          '2' = years by age and sex from the ONS tables (v0.48.61); anything else
- *                           = the 0.48.60 model
+ *   hdlv2_ht_model          '2' = years by age and sex from the ONS tables (v0.48.61); '3' = model 2's
+ *                           tables with plan 37's number rules (waiting, later stages, science), on the
+ *                           test site until Matthew agrees; anything else = the 0.48.60 model
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -40,6 +41,7 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_DESIGN_V2 = 'hdlv2_ff_ht_design_v2';
     const CSS_V2 = 'assets/css/hdlv2-healthspan-timeline-v2.css';
     const JS_V2  = 'assets/js/hdlv2-healthspan-timeline-v2-view.js';
+    const JS_MODEL = 'assets/js/hdlv2-healthspan-timeline.js'; // plan 37: carries its own version in both designs
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
     const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
@@ -202,13 +204,13 @@ class HDLV2_Healthspan_Timeline {
             // The model file is today's, unchanged; its own boot finds no #hdlv2-ht-root and draws nothing. No chart engine: the design has no trajectory chart.
             wp_enqueue_style( 'hdlv2-ht-fonts-v2', 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap', array(), null );
             wp_enqueue_style( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::CSS_V2, array(), self::asset_ver( self::CSS_V2 ) );
-            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js', array(), HDLV2_VERSION, true );
+            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . self::JS_MODEL, array(), self::asset_ver( self::JS_MODEL ), true );
             wp_enqueue_script( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::JS_V2, array( 'hdlv2-healthspan-timeline' ), self::asset_ver( self::JS_V2 ), true );
         } else {
             // Same handles as the report page, so a page carrying both loads each file once.
             wp_enqueue_style( 'hdlv2-draft-fonts', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap', array(), null );
             wp_enqueue_script( 'hdl-trajectory-chart', HDLV2_PLUGIN_URL . 'assets/js/hdl-trajectory-chart-hero.js', array(), HDLV2_VERSION, true );
-            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . 'assets/js/hdlv2-healthspan-timeline.js', array( 'hdl-trajectory-chart' ), HDLV2_VERSION, true );
+            wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . self::JS_MODEL, array( 'hdl-trajectory-chart' ), self::asset_ver( self::JS_MODEL ), true );
         }
         $data = HDLV2_Report_Names::config( $data );
         wp_add_inline_script( 'hdlv2-healthspan-timeline', 'window.HDLV2_HT = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
@@ -398,8 +400,8 @@ class HDLV2_Healthspan_Timeline {
             'offer'        => self::offer( $practitioner_id ),
             'rest'         => esc_url_raw( rest_url( 'hdl-v2/v1/' ) ),
             'partner_line' => HDLV2_Offer::PARTNER_LINE,
-            // v0.48.61 — which timeline model draws the lanes; 2 only on Matthew's written yes (plan 2026-11-10).
-            'model'        => '2' === (string) get_option( 'hdlv2_ht_model' ) ? 2 : 1,
+            // v0.48.61 — which timeline model draws the lanes; 2 only on Matthew's written yes (plan 2026-11-10); 3 = plan 37.
+            'model'        => array( '2' => 2, '3' => 3 )[ (string) get_option( 'hdlv2_ht_model' ) ] ?? 1,
         );
         $upgrade = 'preview' === $mode ? self::upgrade_lock( $row, $practitioner_id, $paid ) : null;
         if ( $upgrade ) {

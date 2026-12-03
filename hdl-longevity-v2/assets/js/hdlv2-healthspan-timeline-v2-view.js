@@ -1,7 +1,9 @@
 /**
  * HDL V2 — Healthspan Timeline in Matthew's design, version 8 (plan 36, Part A), behind the option
  * hdlv2_ff_ht_design_v2. Look and layout only: every figure comes from the model in
- * hdlv2-healthspan-timeline.js (window.HDLV2HealthspanTimeline), which is loaded first and not changed.
+ * hdlv2-healthspan-timeline.js (window.HDLV2HealthspanTimeline), which is loaded first.
+ * Plan 37: on model 3 (hdlv2_ht_model = '3') the side panel asks "What if you wait?", and the page adds the green
+ * share, the 112-hour line and one disclaimer sentence; on models 1 and 2 the page is Part A's.
  * That file stays idle on this page (it boots on #hdlv2-ht-root; this root is #hdlv2-ht-root-v2).
  * Same data (window.HDLV2_HT), same saved state (hs-state-<id>, today's shape), same lock line, links
  * and family pack. tests/healthspan-timeline-v2 pins the figures to today's view.
@@ -22,7 +24,7 @@
   ];
   var REL = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'];
 
-  var S = null, CFG = {}, MODEL2 = false, SCIENCE = false, fixedYou = false, highlightPace = false;
+  var S = null, CFG = {}, MODEL2 = false, MODEL3 = false, SCIENCE = false, fixedYou = false, highlightPace = false;
   var LINKS = null, FAMILY = false, OWNER = '', STORE = 'hs-state-preview', rootEl = null;
   var $ = function (s) { return rootEl.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -33,6 +35,7 @@
   var rateOf = function (p) { return p === S.you ? +S.you.rate : (p.rate === 'same' ? +S.you.rate : +p.rate); };
   var rate0Of = function (p) { return p === S.you ? +S.you.rate0 : (p.rate === 'same' ? +S.you.rate0 : +p.rate); };
   var fsFrac = function () { return S.fs / 100; };
+  var delay = function () { return MODEL3 ? +S.delay || 0 : 0; }; // the buyer's wait in years (model 3); never saved
   function dividend(rate, fs) { var foundation = Math.max(0, Math.min(1, (1.6 - rate) / 0.9)); return K.fsMax * fs * (0.4 + 0.6 * foundation); }
   var fsLabel = function (v) { return v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild'; };
   function derivedBio() { return Math.round(S.you.rate0 * (NOW_Y - S.you.born) * 10) / 10; }
@@ -43,17 +46,17 @@
   /* ---------- figures ---------- */
   function figures() {
     var Y = S.you, r = rateOf(Y), r0 = rate0Of(Y);
-    var cur = M.yearsByStage(Y, r, r0, fsFrac()), ref = M.yearsByStage(Y, r0, r0, 0);
+    var cur = M.yearsByStage(Y, r, r0, fsFrac(), delay()), ref = M.yearsByStage(Y, r0, r0, 0);
     // the moment panel at now (JS:400-402), on the current path; the age is today's facts line
     var b = M.bioAtRate(Y, NOW_F, r0, r0, 0), st = M.stageOfBio(Y, b, r0);
     return { r: r, r0: r0, cur: cur, ref: ref, tot: sum(cur), rtot: sum(ref), age: NOW_Y - Y.born, bio: b, stage: st, cap: st === 6 ? null : M.capability(Y, b, r0) };
   }
   // Today's path keeps its width (half the track: room for a path twice as long); only a chosen path that would not fit rescales both.
   function barScale(tot, rtot) { var span = Math.max(2 * rtot, tot) || 1; return { cur: 100 * tot / span, ref: 100 * rtot / span }; }
-  // one stage per calendar year at mid-year, as today's lanes draw a year cell (JS:343-345)
+  // one stage per calendar year at mid-year, as today's lanes draw a year cell (JS:343-345); only the buyer's new path waits
   function laneStages(p, from, to, ref) {
-    var out = [], r = ref ? rate0Of(p) : rateOf(p), r0 = rate0Of(p), fs = ref ? 0 : fsFrac();
-    for (var y = from; y < to; y++) { var t = y + 0.5; out.push(t < p.born ? 0 : M.stageOfBio(p, M.bioAtRate(p, t, r, r0, fs), r)); }
+    var out = [], r = ref ? rate0Of(p) : rateOf(p), r0 = rate0Of(p), fs = ref ? 0 : fsFrac(), D = !ref && p === S.you ? delay() : 0;
+    for (var y = from; y < to; y++) out.push(M.stageAtRate(p, y + 0.5, r, r0, fs, D));
     return out;
   }
 
@@ -101,11 +104,13 @@
   }
 
   /* ---------- "How shifting your path affects you" ---------- */
+  var greenShare = function (y) { var t = sum(y); return t ? Math.round(100 * y[0] / t) : 0; };
   function shiftBody(F) {
     var w = barScale(F.tot, F.rtot), dg = F.cur[0] - F.ref[0], cur = F.cur, ref = F.ref;
     var dep = cur[2] + cur[3] + cur[4], rdep = ref[2] + ref[3] + ref[4];
     var rows = STAGES.map(function (s, i) { return '<tr><th scope="row">' + s.label + '</th><td>' + ref[i].toFixed(1) + ' y</td><td>' + cur[i].toFixed(1) + ' y</td></tr>'; }).join('');
     return '<p class="htv2-cmp">' + (Math.abs(dg) < 0.5 ? 'Same as today\'s path. Pick a new path to see what shifts.' : '<b>' + (dg > 0 ? '+' : '') + dg.toFixed(1) + ' green years</b> and <b>' + ((F.tot - F.rtot) >= 0 ? '+' : '') + (F.tot - F.rtot).toFixed(1) + ' years</b> in total compared with today\'s path.') + '</p>'
+      + (MODEL3 ? '<div class="htv2-tiles"><div class="htv2-tile"><span class="htv2-tile-l">Share of your years that are green</span><b class="htv2-tv">' + greenShare(ref) + '% → ' + greenShare(cur) + '%</b></div></div>' : '')
       + '<div class="htv2-stack"><div class="htv2-lbl"><b>New path · ' + F.r.toFixed(2) + '×' + (S.fs ? ' + science' : '') + '</b><span>' + F.tot.toFixed(0) + ' years left, ' + cur[0].toFixed(0) + ' of them green</span></div>'
       + stackBar(cur, 'htv2-bar-new', w.cur)
       + '<div class="htv2-lbl"><b>Today\'s path · ' + F.r0.toFixed(2) + '×</b><span>' + F.rtot.toFixed(0) + ' years, ' + ref[0].toFixed(0) + ' green</span></div>'
@@ -233,6 +238,33 @@
   }
   function fsNote() { var dv = dividend(rateOf(S.you), fsFrac()); return S.fs === 0 ? 'Off. Slide to imagine what research might add.' : fsLabel(S.fs) + ': pace eases from ' + K.fsStart + ', ' + (dv * 100).toFixed(0) + '% slower by ' + (K.fsStart + 30) + ' on your foundation.'; }
   function fsDetail() { var r = rateOf(S.you); return 'Your foundation decides your share: at ' + r.toFixed(2) + '× you earn ' + Math.round(100 * (0.4 + 0.6 * Math.max(0, Math.min(1, (1.6 - r) / 0.9)))) + '% of whatever the slider offers.'; }
+  /* ---------- "What if you wait?" (model 3, plan 37 rule 1, in the design's words) ---------- */
+  var WAITS = [0, 1, 5, 10];
+  var yrs = function (n) { return n === 1 ? '1 year' : n + ' years'; };
+  // The figures under the buttons, the summary and the line, from the model's waitCost; no figure until a path is picked.
+  // With no green years starting now the loss is counted in green and yellow years: "years before health takes priority".
+  function waitView() {
+    var Y = S.you, r = rateOf(Y), r0 = rate0Of(Y), D = delay(), picked = Math.abs(r - r0) > 0.004;
+    var w = WAITS.map(function (d) { return M.waitCost(Y, r, r0, fsFrac(), d); }), unit = w[0].green ? 'green years' : 'years before health takes priority';
+    var sel = w[WAITS.indexOf(D)] || w[0];
+    var line = !picked ? 'Pick a path above first.' : D === 0 ? 'Starting now gives you everything this path offers.'
+      : 'Costs ' + sel.loss.toFixed(1) + ' ' + unit + ' (' + (w[0].base ? Math.round(100 * sel.loss / w[0].base) : 0) + '%). You keep ageing at ' + r0.toFixed(2) + '× while you wait'
+        + (r < r0 && sel.r - r > 0.004 ? ', and by then the pace within reach is ' + sel.r.toFixed(2) + '×, not ' + r.toFixed(2) + '×.' : '.') + (w[0].green ? ' Green years' : ' Years') + ' that pass do not come back.';
+    return { sum: D === 0 ? 'Now' : 'In ' + yrs(D), line: line, subs: w.map(function (x, i) { return !picked ? '' : i === 0 ? x.base.toFixed(1) + ' ' + unit : x.loss > 0.05 ? '−' + x.loss.toFixed(1) + ' ' + unit : 'no loss'; }) };
+  }
+  function waitHtml() {
+    var v = waitView(), D = delay();
+    return '<details class="htv2-acc htv2-wait" id="htv2-wait"><summary>What if you wait? <small id="htv2-wait-sum">' + v.sum + '</small></summary>'
+      + '<div class="htv2-wgrid" id="htv2-wgrid" role="group" aria-label="When you start">' + WAITS.map(function (d, i) {
+        return '<button type="button" class="htv2-wbtn" data-d="' + d + '" aria-pressed="' + (d === D) + '"><b>' + (d === 0 ? 'Start now' : 'Wait ' + yrs(d)) + '</b><small>' + v.subs[i] + '</small></button>';
+      }).join('') + '</div><p class="htv2-note" id="htv2-wait-line" role="status">' + esc(v.line) + '</p></details>';
+  }
+  // a press rewrites the buttons in place, never the grid's HTML, so keyboard focus stays on the pressed button
+  function renderWait() {
+    var v = waitView(), D = delay();
+    rootEl.querySelectorAll('.htv2-wbtn').forEach(function (b) { var d = +b.dataset.d; b.setAttribute('aria-pressed', String(d === D)); b.querySelector('small').textContent = v.subs[WAITS.indexOf(d)]; });
+    $('#htv2-wait-sum').textContent = v.sum; $('#htv2-wait-line').textContent = v.line;
+  }
   function panelHtml(F) {
     return '<aside class="htv2-side" aria-labelledby="htv2-side-h"><div class="htv2-card">'
       + '<h2 id="htv2-side-h">' + icon('sliders') + 'Shift your path</h2><p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
@@ -241,6 +273,7 @@
       + '<div class="htv2-presets" role="group" aria-label="Paths">' + presetsHtml() + '</div>'
       + '<div class="htv2-result" id="htv2-result">' + resultHtml(F) + '</div><p class="htv2-note" id="htv2-rate-note">' + esc(rateNote()) + '</p>'
       + '<button type="button" class="htv2-reset" id="htv2-reset">Back to my current path</button>'
+      + (MODEL3 ? waitHtml() : '')
       + (SCIENCE ? '<details class="htv2-acc"' + (S.fs ? ' open' : '') + '><summary>Future science <span id="htv2-fs-word">' + fsLabel(S.fs) + '</span></summary>'
         + '<div class="htv2-sl"><label for="htv2-fs">How much could it help?</label><output id="htv2-fs-out" for="htv2-fs">' + fsLabel(S.fs) + '</output><input id="htv2-fs" type="range" min="0" max="100" step="1" value="' + S.fs + '"></div>'
         + '<p class="htv2-note" id="htv2-fs-note">' + esc(fsNote()) + '</p><p class="htv2-spec">Speculative, not hocus-pocus</p>'
@@ -257,6 +290,8 @@
       + '<p><b>These are estimates, not predictions.</b> Nobody can know your future, and every person is different. This dashboard is educational: it shows possible futures so you can think about your own.</p>'
       + '<p>It was built from published statistics and research on longevity and the factors that shape healthspan and lifespan.</p>'
       + '<p><b>It is not medical advice.</b> If you have a health concern, speak to a qualified health professional. If you are already under the care of one, talk to them before changing your health habits or lifestyle, and never change or stop a medication without their advice.</p>'
+      // plan 37, model 3: drafted, Matthew to approve the words
+      + (MODEL3 ? '<p>In this version, the years after the green stage keep the same length at any pace; a slower pace moves them out of dependent and bedridden into early limits. Future science is counted like a slower pace.</p>' : '')
       + '<p class="htv2-src">' + esc(DISC.replace(DISC_SOURCES_1, M.discSources())) + '</p></details>';
   }
   function titleHtml(t) { var w = String(t || 'Healthspan Timeline').split(' '), last = w.pop(); return (w.length ? esc(w.join(' ')) + ' ' : '') + '<em>' + esc(last) + '</em>'; }
@@ -277,6 +312,7 @@
       + (full ? (FAMILY ? M.groupSwitchHtml(!!S.group) : '') + '<button type="button" class="ht-btn htv2-edit" id="htv2-edit" aria-expanded="false" aria-controls="htv2-editor">Edit people</button>' : '') + '</div>'
       + (full ? '<div class="htv2-editor" id="htv2-editor" hidden>' + editorHtml() + '</div>' : '')
       + '<p class="htv2-lead">Full weeks of real time together, from today. Green, yellow and orange all count; in orange the hours are fewer and more of them are care. Closer relationships hold up; more distant ones thin out as you decline. Every relationship is different. The thin bar under each lane is today\'s path.</p>'
+      + (MODEL3 ? '<p class="htv2-note">A week here means 112 hours together: seven days of 16 waking hours.</p>' : '')
       + '<div id="htv2-lanes">' + lanesHtml(F) + '</div></section>'
       + '<section id="htv2-disc" class="htv2-sec htv2-band-off">' + discHtml() + '</section>'
       + '</div></div>'
@@ -309,7 +345,7 @@
   /* ---------- the model's state, the server's data ---------- */
   function use(state, cfg, o) {
     o = o || {}; S = state; CFG = cfg || {};
-    MODEL2 = CFG.model === 2; SCIENCE = !!CFG.show_science;
+    MODEL2 = CFG.model >= 2; MODEL3 = CFG.model === 3; SCIENCE = !!CFG.show_science;
     fixedYou = o.fixedYou != null ? !!o.fixedYou : !!(CFG.you && CFG.you.rate0);
     LINKS = o.links || null; FAMILY = !!o.family;
   }
@@ -325,6 +361,7 @@
     $('#htv2-rate-note').textContent = rateNote();
     rootEl.querySelectorAll('.htv2-preset').forEach(function (b) { b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.r - S.you.rate) < 0.005)); });
     if ($('#htv2-fs')) { $('#htv2-fs-note').textContent = fsNote(); $('#htv2-fs-detail').textContent = fsDetail(); }
+    if (MODEL3) renderWait();
   }
   function setRate(v) { S.you.rate = v; var el = $('#htv2-rate'); el.value = v; M.paintRange(el); $('#htv2-rate-out').value = v.toFixed(2) + '×'; save(); renderLive(); }
   function renderEditor() {
@@ -432,7 +469,8 @@
     rate.oninput = function () { M.paintRange(rate); S.you.rate = +rate.value; $('#htv2-rate-out').value = S.you.rate.toFixed(2) + '×'; renderLive(); };
     rate.onchange = save;
     $('.htv2-presets').onclick = function (e) { var b = e.target.closest('.htv2-preset'); if (b) setRate(+b.dataset.r); };
-    $('#htv2-reset').onclick = function () { setRate(+S.you.rate0); };
+    $('#htv2-reset').onclick = function () { S.delay = 0; setRate(+S.you.rate0); };
+    if (MODEL3) $('#htv2-wgrid').onclick = function (e) { var b = e.target.closest('.htv2-wbtn'); if (b) { S.delay = +b.dataset.d; renderLive(); } };
     var fsEl = $('#htv2-fs');
     if (fsEl) {
       M.paintRange(fsEl);

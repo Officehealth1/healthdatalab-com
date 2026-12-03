@@ -174,8 +174,8 @@ P.S.you.rate = P.S.you.rate0;
   const a = Object.assign({}, g, { name: 'Ava' });
   ok(/grandchild · /.test((V.laneHtml(a, NOW_Y, NOW_Y + 90, V.figures()).match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0]), 'j a lane with its own name still says the relationship');
 }
-// the model file is the base commit's, byte for byte
-ok(require('crypto').createHash('md5').update(modelSrc).digest('hex').startsWith('79828cf2'), 'c the model file is unchanged (md5 79828cf2…)');
+// plan 37 changed the model file behind model 3; model 2's answers stay the base file's, pinned by its digests
+ok(/"md5": "79828cf2d87f35ed4f9b9740414a0139"/.test(read('tests/healthspan-timeline-model3/fixtures/model2-79828cf2.json')), 'c model 2 is pinned to the base file (79828cf2…) by tests/healthspan-timeline-model3 (b)');
 
 /* ---------- d. order, bands, boxes, icons ---------- */
 const at = s => page.indexOf(s);

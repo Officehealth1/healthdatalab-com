@@ -10,7 +10,8 @@
  *   c  rule 2: the four later stages add up to model 2's W (split() stages 2-5 at today's biological age)
  *      on every path, within one month (the 140-year window cuts a very long green)
  *   d  rule 2's guard: a slower chosen pace never gives fewer years, fewer green years or more red + grey;
- *      red + grey on Healthy below the current path whenever the own pace is above 0.85
+ *      red + grey on Healthy below the current path whenever the own pace is above 0.85 and the tables give
+ *      yellow or orange years to move into (none from biological age about 96: finding 2 of the plan 37 report)
  *   e  rule 3: the current path's green years equal model 2's, to the month
  *   f  rule 4: science raises the green share, keeps the later total, changes nothing before 2035
  *   g  rule 1: the loss of a wait is zero or more and grows with the wait; a wait never gives more years;
@@ -98,7 +99,10 @@ QUIET = true;
         const lo = ys[i], hi = ys[i + 1], why = tag(age, sex, shift, own, chosen[i] + '<' + chosen[i + 1], sci, D);
         mono.push({ ok: sum(lo) >= sum(hi) - EPS && lo[0] >= hi[0] - EPS && lo[3] + lo[4] <= hi[3] + hi[4] + EPS, why: why + ' tot ' + sum(lo).toFixed(2) + '/' + sum(hi).toFixed(2) + ' g ' + lo[0].toFixed(2) + '/' + hi[0].toFixed(2) + ' rg ' + (lo[3] + lo[4]).toFixed(2) + '/' + (hi[3] + hi[4]).toFixed(2) });
       }
-      if (own > 0.85 && (D === 0 || M.waitCost(Y, 0.85, own, fsv, D).r < own - 1e-9)) {
+      // only where the tables give yellow or orange years to move into: from biological age about 96 they give red and grey
+      // alone, so a healthier path keeps red + grey equal (never more: strictMonths and the check above). Plan 37 report, finding 2.
+      const q = M.split(Y.sex, B(Y));
+      if (own > 0.85 && q[1] + q[2] > 0 && (D === 0 || M.waitCost(Y, 0.85, own, fsv, D).r < own - 1e-9)) {
         const h = M.path3(Y, 0.85, own, fsv, D), c = M.path3(Y, own, own, fsv, 0), why = tag(age, sex, shift, own, 0.85, sci, D);
         strict.push({ ok: h.d[2] + h.d[3] < c.d[2] + c.d[3], why: why + ' rg ' + (h.d[2] + h.d[3]).toFixed(3) + ' vs ' + (c.d[2] + c.d[3]).toFixed(3) });
         const hy = M.yearsByStage(Y, 0.85, own, fsv, D), cy = M.yearsByStage(Y, own, own, fsv, 0);
@@ -108,7 +112,7 @@ QUIET = true;
   });
   QUIET = false;
   all('d a slower chosen pace never gives fewer years, fewer green years or more red + grey (same person, science, wait)', mono);
-  all('d red + grey on Healthy is below the current path whenever the own pace is above 0.85 (the model\'s years, at wait 0 and every wait whose reachable pace is below the own)', strict);
+  all('d red + grey on Healthy is below the current path whenever the own pace is above 0.85 and the tables give yellow or orange years (the model\'s years, at wait 0 and every wait whose reachable pace is below the own)', strict);
   all('d the same, as the page counts them (months): never more on Healthy', strictMonths);
 }
 

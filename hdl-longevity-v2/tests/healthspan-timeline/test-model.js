@@ -260,7 +260,7 @@ ok(/<p class="ht-foot"><a href="https:\/\/healthdatalab\.com\/terms">Terms<\/a> 
 ok(/\.hdlv2-ht \.ht-foot a\{color:var\(--ht-muted\);text-decoration:underline\}/.test(CSS), 'T9 the footer links are underlined: same grey as the line around them, so colour alone does not mark them (WCAG 1.4.1)');
 ok(/\.hdlv2-ht \.ht-brand-wait\{display:flow-root;min-height:51px\}/.test(CSS) && /if \(\(cfg\.prac && cfg\.prac\.name\) \|\| pracId\) brand\.className = 'ht-brand-wait';/.test(SRC), 'A2 an expected brand row holds its height (12 px margin + two 13 px lines, the name wrapping beside the logo on a phone) before it lands: no layout shift (CLS 0.113 on STBY at 390)');
 const M2ROW = CSS.indexOf('\n.ht-m2 .ht-row{'), FIRSTMQ = CSS.indexOf('@media (max-width:1024px){\n');
-ok(/\.hdlv2-ht \.ht-row\{display:grid;grid-template-columns:1\.3fr 1fr 90px 80px 150px 72px;/.test(CSS) && /\n\.ht-m2 \.ht-row\{grid-template-columns:1\.3fr 1fr 90px 112px 150px 72px\}/.test(CSS) && M2ROW > 0 && FIRSTMQ > M2ROW && /rootEl\.classList\.toggle\('ht-m2', MODEL === 2\);/.test(SRC), 'T7 model 2: the sex track is 112 px on every row (a "Not set" select is 94 px wide at its auto width; 80 px read "Not s"), model 1 keeps 80 px, the phone breakpoints still win (the rule sits before them)');
+ok(/\.hdlv2-ht \.ht-row\{display:grid;grid-template-columns:1\.3fr 1fr 90px 80px 150px 72px;/.test(CSS) && /\n\.ht-m2 \.ht-row\{grid-template-columns:1\.3fr 1fr 90px 112px 150px 72px\}/.test(CSS) && M2ROW > 0 && FIRSTMQ > M2ROW && /rootEl\.classList\.toggle\('ht-m2', MODEL >= 2\);/.test(SRC), 'T7 model 2: the sex track is 112 px on every row (a "Not set" select is 94 px wide at its auto width; 80 px read "Not s"), model 1 keeps 80 px, the phone breakpoints still win (the rule sits before them)');
 ok(/:has\(#hdlv2-ht-root\) \.et-l--footer\{display:none\}/.test(CSS), 'B3 the theme footer is hidden on this page only');
 ok(has('fragmentPrac') && M.fragmentPrac('#a=52&s=M&r=1.14&n=Quim&p=122') === '122' && M.fragmentPrac('#p=12a') === '' && M.fragmentPrac('#a=52') === '' && M.fragmentPrac('#p=' + '9'.repeat(12)) === '', 'B2 &p= read from the fragment: digits only, up to ten');
 
@@ -413,10 +413,10 @@ tryOk('V10 stagesFor returns the arrays it returned at e9598a6 (woman 0.85, man 
   JSON.stringify(M.stagesFor({ sex: 'F' }, 0.85)) === '[61.9,70.05007730024691,74.98714335712725,77.49485944951091,78.27852072838081]'
   && JSON.stringify(M.stagesFor({ sex: 'M' }, 1.14)) === '[61.5,72.08952621036465,78.41889819816882,81.34014680792458,82.55733372865615]'
   && JSON.stringify(M.stagesFor({ sex: 'M' }, 1.25)) === '[61.5,73.65861962765511,80.92584055452943,84.2799425207791,85.67748500671647]');
-tryOk('V10 model 1, no model, "2" as a string and 3 all read the 0.48.60 bounds; the years are the same as with no model', () => {
+tryOk('V10 model 1, no model, "2" as a string and 4 all read the 0.48.60 bounds; the years are the same as with no model (3 moved to model 3, plan 37)', () => {
   M.reset({ mode: 'full', you: { name: 'Kim', born: M.NOW_Y - 52, sex: 'M', bio: '', rate0: 1.14 } });
   const base = JSON.stringify(M.yearsByStage(M.state().you, 1.14, 1.14, 0));
-  return [1, '2', 3].every(m => {
+  return [1, '2', 4].every(m => {
     const S2 = you2(52, 'M', 1.14, '', m); return JSON.stringify(M.boundsFor(S2.you, 1.14)) === JSON.stringify(M.stagesFor(S2.you, 1.14)) && JSON.stringify(M.yearsByStage(S2.you, 1.14, 1.14, 0)) === base;
   });
 });
