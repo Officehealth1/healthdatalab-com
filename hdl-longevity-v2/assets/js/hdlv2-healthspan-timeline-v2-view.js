@@ -165,7 +165,8 @@
   function lanesHtml(F) {
     var preview = S.mode === 'preview', rest = others(), to = laneEnd([S.you].concat(rest)), n = to - NOW_Y;
     var axis = '<span style="left:0">today</span>';
-    for (var y = Math.ceil(NOW_Y / 10) * 10; y < to; y += 10) { var x = 100 * (y - NOW_Y) / n; if (x >= 7) axis += '<span style="left:' + x.toFixed(2) + '%">' + y + '</span>'; }
+    // the first decade only from 12 % in: room for "today" on the narrower lane ruler
+    for (var y = Math.ceil(NOW_Y / 10) * 10; y < to; y += 10) { var x = 100 * (y - NOW_Y) / n; if (x >= 12) axis += '<span style="left:' + x.toFixed(2) + '%">' + y + '</span>'; }
     var lane = function (p) { return laneHtml(p, NOW_Y, to, F); };
     var restHtml = !preview && FAMILY && S.group
       ? M.groupLanes(rest).map(function (g) { return '<p class="htv2-group">' + g.title + ' · ' + g.people.length + '</p>' + g.people.slice().sort(byBorn).map(lane).join(''); }).join('')

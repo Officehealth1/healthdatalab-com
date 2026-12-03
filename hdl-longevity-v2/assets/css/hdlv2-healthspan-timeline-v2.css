@@ -117,6 +117,7 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
 .hdlv2-ht--v2 .ht-depbar{display:flex;height:14px;margin:10px 0;border-radius:7px;overflow:hidden}
 .hdlv2-ht--v2 .ht-depbar i{width:var(--w);background:var(--c)}
 .hdlv2-ht--v2 .htv2-kv{display:grid;grid-template-columns:1fr auto;gap:4px 16px;max-width:460px;font-size:15px}
+.hdlv2-ht--v2 .htv2-kv dt{font-weight:400} /* the theme makes every dt bold */
 .hdlv2-ht--v2 .htv2-kv dd{font-weight:600;color:var(--v2-ink);text-align:right;font-variant-numeric:tabular-nums}
 
 /* lanes: a calendar ruler, then one lane each; year ticks and decade ages under every lane */
@@ -218,4 +219,5 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
   .hdlv2-ht--v2 .htv2-head{display:none}
   .hdlv2-ht--v2 .ht-row,.hdlv2-ht--v2 .htv2-add{grid-template-columns:1fr 1fr}
   .hdlv2-ht--v2 .ht-row > input:first-child{grid-column:1/-1}
+  .hdlv2-ht--v2 #htv2-people .ht-row + .ht-row{margin-top:16px;padding-top:16px;border-top:1px solid var(--v2-line)}
 }
