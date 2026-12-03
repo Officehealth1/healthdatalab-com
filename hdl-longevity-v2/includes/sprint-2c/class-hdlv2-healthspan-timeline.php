@@ -40,6 +40,8 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_DESIGN_V2 = 'hdlv2_ff_ht_design_v2';
     const CSS_V2 = 'assets/css/hdlv2-healthspan-timeline-v2.css';
     const JS_V2  = 'assets/js/hdlv2-healthspan-timeline-v2-view.js';
+    /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
+    const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
     /** The 12 lifestyle keys of HDLV2_Final_Report::derive_lifestyle_band_label(). */
     const LIFESTYLE_KEYS = array(
@@ -211,7 +213,15 @@ class HDLV2_Healthspan_Timeline {
         $data = HDLV2_Report_Names::config( $data );
         wp_add_inline_script( 'hdlv2-healthspan-timeline', 'window.HDLV2_HT = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
         // v0.48.60 — the first paint: the title, the subtitle and the first two panels as blocks; boot() replaces it all.
-        return ( $v2 ? '<div id="hdlv2-ht-root-v2" class="hdlv2-ht hdlv2-ht--v2">' : '<div id="hdlv2-ht-root" class="hdlv2-ht">' ) . '<header class="ht-top"><h1 id="ht-title">' . esc_html( $data['title'] ) . '</h1>'
+        // v2: the picture starts loading here, while the page is read, not after the view has drawn the page.
+        $root = '<div id="hdlv2-ht-root" class="hdlv2-ht">';
+        if ( $v2 ) {
+            $hero = HDLV2_PLUGIN_URL . self::HERO_V2;
+            $root = '<link rel="preload" as="image" href="' . esc_url( $hero . '-phone.jpg' ) . '" media="(max-width: 940px)">'
+                . '<link rel="preload" as="image" href="' . esc_url( $hero . '.jpg' ) . '" media="(min-width: 941px)">'
+                . '<div id="hdlv2-ht-root-v2" class="hdlv2-ht hdlv2-ht--v2">';
+        }
+        return $root . '<header class="ht-top"><h1 id="ht-title">' . esc_html( $data['title'] ) . '</h1>'
             . '<p class="ht-sub">' . esc_html( self::SUBTITLE ) . '</p></header>'
             . '<div class="ht-skeleton" role="status" aria-busy="true" aria-label="Loading your timeline"><div></div><div></div></div></div>';
     }

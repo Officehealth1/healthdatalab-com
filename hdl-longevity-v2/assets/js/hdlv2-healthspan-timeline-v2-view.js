@@ -84,10 +84,10 @@
     var span = F.rtot || 1, ages = '<span style="left:0">today</span>';
     for (var a = Math.ceil((NOW_F - Y.born) / 10) * 10; a < NOW_F - Y.born + span; a += 10) { var x = 100 * (Y.born + a - NOW_F) / span; if (x >= 7) ages += '<span style="left:' + x.toFixed(2) + '%">' + a + '</span>'; }
     return '<div class="htv2-tiles">'
-      + '<div class="htv2-tile"><span class="htv2-tl">Age</span><b class="htv2-tv">' + F.age + '</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tl">Biological age</span><b class="htv2-tv">' + (Y.bio !== '' ? (+Y.bio).toFixed(1) : F.age) + '</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tl">Pace of ageing</span><b class="htv2-tv">' + F.r0.toFixed(2) + '×</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tl">Capability</span><b class="htv2-tv">' + (F.cap == null ? '–' : Math.round(F.cap) + '<small>/100</small>') + '</b>' + pill + '</div></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Age</span><b class="htv2-tv">' + F.age + '</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Biological age</span><b class="htv2-tv">' + (Y.bio !== '' ? (+Y.bio).toFixed(1) : F.age) + '</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Pace of ageing</span><b class="htv2-tv">' + F.r0.toFixed(2) + '×</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Capability</span><b class="htv2-tv">' + (F.cap == null ? '–' : Math.round(F.cap) + '<small>/100</small>') + '</b>' + pill + '</div></div>'
       + '<p class="htv2-facts"><span>' + esc(M.paceLabel(Y.rate0, S.mode === 'full' ? 'report' : 'check')) + '</span>' + lifeHtml(Y) + '</p>'
       + '<div class="htv2-stack"><div class="htv2-lbl"><b>Today\'s path · ' + F.r0.toFixed(2) + '×</b><span>' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green</span></div>'
       + stackBar(F.ref, 'htv2-bar-now', 100) + '<div class="htv2-ages" aria-hidden="true">' + ages + '</div></div>'
@@ -314,9 +314,10 @@
 
   /* ---------- redraw: the figures only; the controls and the editor keep their focus ---------- */
   function renderLive() {
-    var F = figures();
+    var F = figures(), more = $('#htv2-shift-body .htv2-more'), open = !!(more && more.open);
     $('#htv2-current-body').innerHTML = currentBody(F);
     $('#htv2-shift-body').innerHTML = shiftBody(F);
+    if (open) $('#htv2-shift-body .htv2-more').open = true; // the stage table stays open while the pace moves
     $('#htv2-lanes').innerHTML = lanesHtml(F);
     $('#htv2-result').innerHTML = resultHtml(F);
     $('#htv2-rate-note').textContent = rateNote();
@@ -339,6 +340,10 @@
     if (at.field === 3) { // model 2: a line says what a lane with no sex uses (lovedRowHtml)
       var note = at.row.querySelector('.ht-sex-note'); if (note) note.remove();
       if (at.p.sex === '') at.row.children[4].insertAdjacentHTML('afterend', '<p class="ht-note ht-sex-note">sex not set: an average of men and women is used</p>');
+    }
+    if (at.field === 0) { // a new name reaches the row's own buttons; the fields are left alone so focus stays put
+      at.row.querySelector('.ht-x').setAttribute('aria-label', 'Remove ' + at.p.name);
+      var inv = at.row.querySelector('.htv2-invite'); if (inv) inv.innerHTML = M.inviteLineHtml(at.p.name, S.pack, '');
     }
     save(); renderLive();
   }

@@ -151,6 +151,10 @@ ok(/<div class="htv2-hero-img" role="img" aria-label="[^"]{20,}"><\/div>/.test(p
   const file = path.join(__dirname, '../../assets/images', f);
   ok(css.includes('url(../images/' + f + ')') && fs.existsSync(file) && fs.statSync(file).size < 250000, 'd ' + f + ' is in the stylesheet, in the plugin and under 250 KB');
 });
+// review warnings W3 and W4: the group switch shows its state; tile labels and the lanes box are different classes
+ok(/\.ht-group-btn\[aria-pressed="true"\][^{]*\{[^}]*background:var\(--v2-navy\)/.test(css), 'g the group switch looks pressed when it is on');
+ok(/\.ht-row \.ht-sex-note\{[^}]*order:1/.test(css), 'g the sex note sits under the row, after its Remove button');
+ok(/<span class="htv2-tile-l">Age<\/span>/.test(page) && !/class="htv2-tl">/.test(page.replace('<div class="htv2-tl"><div class="htv2-axis"', '')), 'd tile labels have their own class, not the lanes box\'s');
 // the helpers the view copies because the model does not export them (dividend, fsLabel, the pace note): equal to today's source
 const pick = re => (modelSrc.match(re) || [''])[0];
 const todayHelpers = {};

@@ -168,6 +168,13 @@ foreach ( array( 'open', 'full' ) as $n ) {
     check( "(b) $n: HDLV2_VERSION is not the new files' version (no clash with other open pull requests)", $v && HDLV2_VERSION !== $v[4] );
 
     check( "(b) $n: the same data, printed before the model script", $off['inline'] && $on['inline'] && $off['inline'][0][1] === $on['inline'][0][1] && 'hdlv2-healthspan-timeline' === $on['inline'][0][0] && 'before' === $on['inline'][0][2] );
+    // review W5: the top picture is fetched while the page is read, before the view runs (one file per screen size)
+    $pre = '<link rel="preload" as="image" href="https://example.test/wp-content/plugins/hdl-longevity-v2/assets/images/healthspan-fork-2026-12-phone.jpg" media="(max-width: 940px)">'
+         . '<link rel="preload" as="image" href="https://example.test/wp-content/plugins/hdl-longevity-v2/assets/images/healthspan-fork-2026-12.jpg" media="(min-width: 941px)">';
+    check( "(b) $n: the two picture preloads come first", 0 === strpos( $on['html'], $pre ) );
+    $css = file_get_contents( __DIR__ . '/../../assets/css/hdlv2-healthspan-timeline-v2.css' );
+    check( "(b) $n: each preload is the file the stylesheet draws", false !== strpos( $css, 'url(../images/healthspan-fork-2026-12-phone.jpg)' ) && false !== strpos( $css, 'url(../images/healthspan-fork-2026-12.jpg)' ) );
+    $on['html'] = substr( $on['html'], 0 === strpos( $on['html'], $pre ) ? strlen( $pre ) : 0 );
     check( "(b) $n: the root is #hdlv2-ht-root-v2 with the class hdlv2-ht--v2", 0 === strpos( $on['html'], '<div id="hdlv2-ht-root-v2" class="hdlv2-ht hdlv2-ht--v2">' ) );
     check( "(b) $n: no #hdlv2-ht-root in the page, so today's script draws nothing", false === strpos( $on['html'], 'id="hdlv2-ht-root"' ) );
     check( "(b) $n: the first paint keeps the title, the subtitle and the skeleton", false !== strpos( $on['html'], '<h1 id="ht-title">Healthspan Timeline</h1>' )
