@@ -1,0 +1,103 @@
+{
+    "open": {
+        "html": "<div id=\"hdlv2-ht-root\" class=\"hdlv2-ht\"><header class=\"ht-top\"><h1 id=\"ht-title\">Healthspan Timeline</h1><p class=\"ht-sub\">In relation to the people you love. Take stock of where you are, see where today&#039;s path leads, then change the path and watch what moves.</p></header><div class=\"ht-skeleton\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading your timeline\"><div></div><div></div></div></div>",
+        "assets": [
+            [
+                "style",
+                "hdlv2-healthspan-timeline",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/css/hdlv2-healthspan-timeline.css",
+                [],
+                "test"
+            ],
+            [
+                "style",
+                "hdlv2-draft-fonts",
+                "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap",
+                [],
+                null
+            ],
+            [
+                "script",
+                "hdl-trajectory-chart",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/js/hdl-trajectory-chart-hero.js",
+                [],
+                "test",
+                true
+            ],
+            [
+                "script",
+                "hdlv2-healthspan-timeline",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/js/hdlv2-healthspan-timeline.js",
+                [
+                    "hdl-trajectory-chart"
+                ],
+                "test",
+                true
+            ]
+        ],
+        "inline": [
+            [
+                "hdlv2-healthspan-timeline",
+                "window.HDLV2_HT = {\"mode\":\"preview\",\"lock\":true,\"paid\":false,\"you\":[],\"store\":\"hs-state-preview\",\"title\":\"Healthspan Timeline\",\"show_science\":true,\"offer\":{\"line\":\"Your loved ones unlock with the full report (today $27).\",\"button\":\"Get the full report\",\"url\":\"https:\\/\\/altituding.com\\/full-report\"},\"rest\":\"https:\\/\\/example.test\\/wp-json\\/hdl-v2\\/v1\\/\",\"partner_line\":\"Powered by HealthDataLab \\u00b7 a partnership focused on longevity\",\"model\":2};",
+                "before"
+            ]
+        ]
+    },
+    "full": {
+        "html": "<div id=\"hdlv2-ht-root\" class=\"hdlv2-ht\"><header class=\"ht-top\"><h1 id=\"ht-title\">Healthspan Timeline</h1><p class=\"ht-sub\">In relation to the people you love. Take stock of where you are, see where today&#039;s path leads, then change the path and watch what moves.</p></header><div class=\"ht-skeleton\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading your timeline\"><div></div><div></div></div></div>",
+        "assets": [
+            [
+                "style",
+                "hdlv2-healthspan-timeline",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/css/hdlv2-healthspan-timeline.css",
+                [],
+                "test"
+            ],
+            [
+                "style",
+                "hdlv2-draft-fonts",
+                "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap",
+                [],
+                null
+            ],
+            [
+                "script",
+                "hdl-trajectory-chart",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/js/hdl-trajectory-chart-hero.js",
+                [],
+                "test",
+                true
+            ],
+            [
+                "script",
+                "hdlv2-healthspan-timeline",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/js/hdlv2-healthspan-timeline.js",
+                [
+                    "hdl-trajectory-chart"
+                ],
+                "test",
+                true
+            ]
+        ],
+        "inline": [
+            [
+                "hdlv2-healthspan-timeline",
+                "window.HDLV2_HT = {\"mode\":\"full\",\"lock\":false,\"paid\":true,\"you\":{\"name\":\"Kim\",\"born\":1974,\"sex\":\"F\",\"bio\":48.9,\"rate0\":0.94,\"life_scores\":[],\"life_source\":\"report\"},\"store\":\"hs-state-7\",\"title\":\"Healthspan Timeline\",\"show_science\":true,\"offer\":{\"line\":\"Your loved ones unlock with the full report (today $27).\",\"button\":\"Get the full report\",\"url\":\"https:\\/\\/altituding.com\\/full-report\"},\"rest\":\"https:\\/\\/example.test\\/wp-json\\/hdl-v2\\/v1\\/\",\"partner_line\":\"Powered by HealthDataLab \\u00b7 a partnership focused on longevity\",\"model\":2};",
+                "before"
+            ]
+        ]
+    },
+    "expired": {
+        "html": "<div class=\"hdlv2-ht-msg\" role=\"status\"><p>This link has expired. Please ask your practitioner for a fresh link.</p></div>",
+        "assets": [
+            [
+                "style",
+                "hdlv2-healthspan-timeline",
+                "https://example.test/wp-content/plugins/hdl-longevity-v2/assets/css/hdlv2-healthspan-timeline.css",
+                [],
+                "test"
+            ]
+        ],
+        "inline": []
+    }
+}
