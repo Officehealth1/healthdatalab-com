@@ -223,10 +223,12 @@
     for (var i = 0, end = h.tg; i < 4; i++) { end += h.d[i]; if (t < end) return i + 2; }
     return 6;
   }
-  // rule 1: what a wait of D years costs on a path, in green years; with no green years starting now, in green and yellow years
+  // rule 1: what a wait of D years costs on a path, in green years; with no green years starting now, in green and yellow years.
+  // Green years are summed month by month as yearsByStage sums them, so the panel and the stage table round a .x5 alike.
+  function months(y) { for (var g = 0, n = Math.round(y * 12); n > 0; n--) g += 1 / 12; return g; }
   function waitCost(p, r, r0, fs, D) {
     var h0 = path3(p, r, r0, fs, 0), hD = path3(p, r, r0, fs, D), green = h0.tg - NOW_F >= 0.05;
-    var amt = function (h) { return h.tg - NOW_F + (green ? 0 : h.d[0]); };
+    var amt = function (h) { return green ? months(h.tg - NOW_F) : h.tg - NOW_F + h.d[0]; };
     return { green: green, base: amt(h0), loss: Math.max(0, amt(h0) - amt(hD)), r: hD.r };
   }
 

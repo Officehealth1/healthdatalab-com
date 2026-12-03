@@ -134,13 +134,24 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
   ok(t.includes('Share of your years that are green ' + A + '% → ' + B + '%'), 'j the green share tile: "Share of your years that are green ' + A + '% → ' + B + '%"');
   P.S.delay = 0;
 
+  // a wait that costs nothing ("no loss" under the button) never reads "Costs 0.0 …" (review, T4): a worse path, and
+  // a person with no green years left whose wait takes no yellow years
+  const NOLOSS = 'No loss from waiting on this path.';
+  P = person(58, 'F', 1.00, { model: 3, rate: 1.25 }); P.S.delay = 5; html = V.pageHtml(P.cfg);
+  ok(lineOf(html) === NOLOSS && subOf(wbtns(html)[2]) === 'no loss', 'j a worse path, Wait 5 years: "' + NOLOSS + '", never "Costs 0.0"');
+  P = person(85, 'M', 1.10, { model: 3, rate: 0.85, bio: 92 }); P.S.delay = 5; html = V.pageHtml(P.cfg);
+  const z = M.waitCost(P.S.you, 0.85, 1.10, 0, 5);
+  ok(z.loss <= 0.05 && lineOf(html) === NOLOSS, 'j no green years and no loss (85, biological age 92): "' + NOLOSS + '", no pace clause');
+
   // no green years starting now: the words turn to "years before health takes priority"
   P = person(85, 'M', 1.20, { model: 3, rate: 0.85, bio: 85 }); html = V.pageHtml(P.cfg); b = wbtns(html);
   const wy = DS.map((D) => M.waitCost(P.S.you, 0.85, 1.20, 0, D));
   ok(!wy[0].green && subOf(b[0]) === f1(wy[0].base) + ' years before health takes priority' && b.slice(1).every((x, i) => subOf(x) === (wy[i + 1].loss > 0.05 ? '−' + f1(wy[i + 1].loss) + ' years before health takes priority' : 'no loss')),
     'j no green years left: the figures speak of "years before health takes priority"');
   P.S.delay = 10; html = V.pageHtml(P.cfg);
-  ok(/^Costs \d+\.\d years before health takes priority \(\d+%\)\. You keep ageing at 1\.20× while you wait[^]*Years that pass do not come back\.$/.test(lineOf(html)) && !/green years/.test(lineOf(html)), 'j no green years left: "Costs X years before health takes priority (P%) … Years that pass do not come back."');
+  // Finding 1: under the national tables a wait never takes yellow years from someone with no green years left, so the
+  // "Costs X years before health takes priority" form is not reached (it read "Costs 0.0 …" before the T4 review)
+  ok(wy.every((x) => x.loss <= 0.05) && lineOf(html) === NOLOSS && !/Costs/.test(lineOf(html)), 'j no green years left, Wait 10 years: "' + NOLOSS + '" (the loss is 0 under the national tables)');
 
   // the rest of the page on model 3
   P = person(58, 'F', 1.10, { model: 3, rate: 0.85 }); html = V.pageHtml(P.cfg); const t3 = text(html);

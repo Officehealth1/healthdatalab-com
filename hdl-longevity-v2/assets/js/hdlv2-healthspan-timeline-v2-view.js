@@ -248,6 +248,7 @@
     var w = WAITS.map(function (d) { return M.waitCost(Y, r, r0, fsFrac(), d); }), unit = w[0].green ? 'green years' : 'years before health takes priority';
     var sel = w[WAITS.indexOf(D)] || w[0];
     var line = !picked ? 'Pick a path above first.' : D === 0 ? 'Starting now gives you everything this path offers.'
+      : sel.loss <= 0.05 ? 'No loss from waiting on this path.' // as the button's "no loss": never "Costs 0.0"
       : 'Costs ' + sel.loss.toFixed(1) + ' ' + unit + ' (' + (w[0].base ? Math.round(100 * sel.loss / w[0].base) : 0) + '%). You keep ageing at ' + r0.toFixed(2) + '× while you wait'
         + (r < r0 && sel.r - r > 0.004 ? ', and by then the pace within reach is ' + sel.r.toFixed(2) + '×, not ' + r.toFixed(2) + '×.' : '.') + (w[0].green ? ' Green years' : ' Years') + ' that pass do not come back.';
     return { sum: D === 0 ? 'Now' : 'In ' + yrs(D), line: line, subs: w.map(function (x, i) { return !picked ? '' : i === 0 ? x.base.toFixed(1) + ' ' + unit : x.loss > 0.05 ? '−' + x.loss.toFixed(1) + ' ' + unit : 'no loss'; }) };

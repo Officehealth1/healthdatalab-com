@@ -157,7 +157,7 @@ QUIET = true;
 /* ---------- g. rule 1: waiting ---------- */
 QUIET = true;
 {
-  const loss = [], fewer = [], unit = [], dz = [];
+  const loss = [], fewer = [], unit = [], dz = [], same = [];
   each({ bioShift: GRID.bioShift, own: GRID.own, chosen: GRID.chosen, science: GRID.science }, (age, sex, shift, own, chosen, sci) => {
     if (Math.abs(chosen - own) <= 0.004) return; // no path picked
     const Y = setPerson(M, 3, age, sex, shift, own, chosen, sci).you, fsv = sci / 100, why = tag(age, sex, shift, own, chosen, sci, '1/5/10');
@@ -165,6 +165,12 @@ QUIET = true;
     loss.push({ ok: w[0].loss === 0 && w.every((x) => x.loss >= 0) && w[2].loss >= w[1].loss - EPS && w[3].loss >= w[2].loss - EPS, why: why + ' ' + w.map((x) => x.loss.toFixed(3)).join('/') });
     const t0 = sum(M.yearsByStage(Y, chosen, own, fsv, 0));
     fewer.push({ ok: GRID.waits.slice(1).every((D) => sum(M.yearsByStage(Y, chosen, own, fsv, D)) <= t0 + EPS), why: why });
+    if (w[0].green) {
+      // the panel and "See every stage" print the same green years: one sum, so a .x5 rounds alike (58 F 1.10 on
+      // Optimal printed 35.3 under "Start now" against 35.2 in the table)
+      const g = GRID.waits.map((D) => M.yearsByStage(Y, chosen, own, fsv, D)[0]);
+      same.push({ ok: w[0].base === g[0] && w.every((x, i) => Math.abs(x.loss - Math.max(0, g[0] - g[i])) < 1e-9), why: why + ' ' + w[0].base + '/' + g[0] });
+    }
     if (!w[0].green) {
       // no green years starting now: the loss is counted in green + yellow years (the model's yellow, d[0])
       const h0 = M.path3(Y, chosen, own, fsv, 0), hs = GRID.waits.slice(1).map((D) => M.path3(Y, chosen, own, fsv, D));
@@ -176,6 +182,7 @@ QUIET = true;
   QUIET = false;
   all('g the loss of waiting 1, 5, 10 years is zero or more and never shrinks as the wait grows (starting now: none)', loss);
   all('g a wait never gives more years in total than starting now', fewer);
+  all('g green years under "Start now" and each loss are the figures "See every stage" prints (same sum, same rounding)', same);
   all('g no green years starting now (under 0.05): the loss is counted in green + yellow years, above zero wherever the model has yellow years to lose', unit);
   // difficulty 10 today: own pace 1.60 at 85 (1 + 55/8 + 0.6 × 4 > 10)
   const Y = setPerson(M, 3, 85, 'M', null, 1.60, 0.85, 0).you, h = M.path3(Y, 0.85, 1.60, 0, 5), c = M.path3(Y, 1.60, 1.60, 0, 0), wc = M.waitCost(Y, 0.85, 1.60, 0, 5);
