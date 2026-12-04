@@ -50,9 +50,11 @@ class HDLV2_Healthspan_Timeline {
     /**
      * Plan 39: the closing section with the Comprehensive Longevity Report card, and the method notes under
      * "How this is calculated" (new design only; absent = off). The card also needs its page's https address and
-     * its price in an amount's shape ("$297"); the struck "was" price is optional, in the same shape.
+     * its price in an amount's shape ("$297"); the struck "was" price is optional, in the same shape. The notes have
+     * their own switch, so either can be turned on without the other.
      */
     const FLAG_CLOSE  = 'hdlv2_ff_ht_close_offer';
+    const FLAG_NOTES  = 'hdlv2_ff_ht_method_notes';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
     const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
@@ -436,9 +438,11 @@ class HDLV2_Healthspan_Timeline {
         if ( $card ) {
             $data['card'] = $card;
         }
-        if ( get_option( self::FLAG_CLOSE, false ) && get_option( self::FLAG_DESIGN_V2, false ) ) {
-            $data['notes'] = true;
-            $close = self::close_offer( $row, $practitioner_id );
+        if ( get_option( self::FLAG_DESIGN_V2, false ) ) {
+            if ( get_option( self::FLAG_NOTES, false ) ) {
+                $data['notes'] = true;
+            }
+            $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;
             if ( $close ) {
                 $data['close'] = $close;
             }

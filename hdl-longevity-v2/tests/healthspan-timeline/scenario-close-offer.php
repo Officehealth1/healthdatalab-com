@@ -13,7 +13,9 @@
  *       a malformed "was" price is dropped, the card stays
  *   C8  the new design off: no `close`, no notes
  *   C9  an expired link: today's empty answer
- *   N   `notes` (the method notes) with the switch on and the new design on, whatever the prices say
+ *   N   `notes` (the method notes) with their own switch on and the new design on, whatever the prices say
+ *   M4  the notes switch hdlv2_ff_ht_method_notes absent or '0': no `notes`, the card unchanged; both switches
+ *       absent: page_data exactly as without this plan (A6: the notes have their own switch, plan 39 A5)
  *
  * Run:  php scenario-close-offer.php   (self-asserting, exit 0/1)
  */
@@ -32,6 +34,7 @@ function setup( $o = array() ) {
     $set = array_merge( array(
         'hdlv2_ff_ht_design_v2'      => '1',
         'hdlv2_ff_ht_close_offer'    => '1',
+        'hdlv2_ff_ht_method_notes'   => '1',
         'hdlv2_ht_close_offer_url'   => URL,
         'hdlv2_ht_close_offer_price' => '$297',
         'hdlv2_ht_close_offer_was'   => '$397',
@@ -96,8 +99,19 @@ foreach ( array( null, '0' ) as $v ) {
     $p = buyer( $w, 45 );
     $with = page( $p );
     $GLOBALS['options'] = array_diff_key( $GLOBALS['options'], array_flip( array( 'hdlv2_ff_ht_close_offer', 'hdlv2_ht_close_offer_url', 'hdlv2_ht_close_offer_price', 'hdlv2_ht_close_offer_was' ) ) );
-    check( 'C6 switch ' . var_export( $v, true ) . ': no close, no notes, page_data equal to no settings at all', ! isset( $with['close'] ) && ! isset( $with['notes'] ) && $with === page( $p ) );
+    check( 'C6 switch ' . var_export( $v, true ) . ': no close, the notes stay, page_data equal to no card settings at all', ! isset( $with['close'] ) && true === ( $with['notes'] ?? null ) && $with === page( $p ) );
 }
+
+echo "── M4. the notes switch absent or 0 ──\n";
+foreach ( array( null, '0' ) as $v ) {
+    $d = page( buyer( setup( array( 'hdlv2_ff_ht_method_notes' => $v ) ), 55 ) );
+    check( 'M4 notes switch ' . var_export( $v, true ) . ': no notes, the card unchanged', ! isset( $d['notes'] ) && $CLOSE === ( $d['close'] ?? null ) );
+}
+$w = setup( array( 'hdlv2_ff_ht_method_notes' => null, 'hdlv2_ff_ht_close_offer' => null ) );
+$p = buyer( $w, 57 );
+$with = page( $p );
+$GLOBALS['options'] = array_diff_key( $GLOBALS['options'], array_flip( array( 'hdlv2_ht_close_offer_url', 'hdlv2_ht_close_offer_price', 'hdlv2_ht_close_offer_was' ) ) );
+check( 'M4 both switches absent: page_data equal to no plan 39 settings at all', ! isset( $with['notes'] ) && ! isset( $with['close'] ) && $with === page( $p ) );
 
 echo "── C7. bad settings ──\n";
 $bad = array(
