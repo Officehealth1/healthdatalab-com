@@ -199,8 +199,11 @@ ok(/--v2-display:\s*"Cormorant Garamond"/.test(css) && /--v2-body:\s*"Inter"/.te
 /* ---------- e. forbidden ---------- */
 const files = viewSrc + '\n' + css;
 const outputs = [page, V.pageHtml(person(50, 'F', 1.0, { mode: 'preview' }).cfg)].join('\n');
-[/your why/i, /upsell/i, /\balert\(/, /\bconfirm\(/, /\bprompt\(/, /module\.exports/, /screenshot/i, /tuned so/i, /method notes/i, /sample figures/i, /typical buyer/i, /whoB|whoA/, /D'haemer/, /mock-up/i]
+[/your why/i, /upsell/i, /\balert\(/, /\bconfirm\(/, /\bprompt\(/, /module\.exports/, /screenshot/i, /tuned so/i, /sample figures/i, /typical buyer/i, /whoB|whoA/, /mock-up/i]
   .forEach(re => ok(!re.test(files) && !re.test(outputs), 'e no ' + re + ' in the view, the stylesheet or the page'));
+// plan 39 (Quim, 2026-12-04): the method notes and the closing card (which names Matthew) are built, each only when the
+// server sends `notes` / `close`; a page without them still carries neither
+[/method notes/i, /D'haemer/].forEach(re => ok(!re.test(outputs), 'e no ' + re + ' in a page without the plan 39 switch'));
 ok(!rules.some(r => /border-left\s*:\s*[2-9]/.test(r.body) || (/::?before/.test(r.sel) && /background/.test(r.body) && /width:\s*[2-6]px/.test(r.body))), 'e no accent rail (no thick left border, no thin coloured bar before an item)');
 ok(!/@keyframes\s+\w*spin|border-top-color[^;]*;[^}]*animation/i.test(css), 'e no spinner');
 

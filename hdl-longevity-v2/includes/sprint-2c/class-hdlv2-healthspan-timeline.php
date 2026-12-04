@@ -47,6 +47,13 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_INVEST = 'hdlv2_ff_ht_invest';
     const JS_INVEST   = 'assets/js/hdlv2-healthspan-timeline-invest.js';
     const CSS_INVEST  = 'assets/css/hdlv2-healthspan-timeline-invest.css';
+    /**
+     * Plan 39: the closing section with the Comprehensive Longevity Report card, and the method notes under
+     * "How this is calculated" (new design only; absent = off). The card also needs its page's https address and
+     * its price in an amount's shape ("$297"); the struck "was" price is optional, in the same shape.
+     */
+    const FLAG_CLOSE  = 'hdlv2_ff_ht_close_offer';
+    const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
     const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
@@ -429,7 +436,42 @@ class HDLV2_Healthspan_Timeline {
         if ( $card ) {
             $data['card'] = $card;
         }
+        if ( get_option( self::FLAG_CLOSE, false ) && get_option( self::FLAG_DESIGN_V2, false ) ) {
+            $data['notes'] = true;
+            $close = self::close_offer( $row, $practitioner_id );
+            if ( $close ) {
+                $data['close'] = $close;
+            }
+        }
         return $data;
+    }
+
+    /**
+     * Plan 39 — the closing card's address and prices, or null. Shown on the open page and to an Altituding buyer
+     * (a live Full Report ticket) of the offer's practitioner; never to a practitioner's own client (no ticket), so
+     * no button appears that the settings do not back.
+     *
+     * @param object|null $row             null = the open page (no token).
+     * @param int|null    $practitioner_id null = no token.
+     */
+    private static function close_offer( $row, $practitioner_id ) {
+        $url   = (string) get_option( 'hdlv2_ht_close_offer_url', '' );
+        $price = trim( (string) get_option( 'hdlv2_ht_close_offer_price', '' ) );
+        $was   = trim( (string) get_option( 'hdlv2_ht_close_offer_was', '' ) );
+        if ( ! preg_match( '#^https://#i', $url ) || ! preg_match( self::CLOSE_PRICE, $price ) ) {
+            return null;
+        }
+        if ( null !== $practitioner_id && ! HDLV2_Offer::applies_to( $practitioner_id ) ) {
+            return null;
+        }
+        if ( $row && ! ( class_exists( 'HDLV2_Timeline_Upgrade' ) && HDLV2_Timeline_Upgrade::tickets( $row->client_email ?? '' ) ) ) {
+            return null;
+        }
+        return array(
+            'url'   => esc_url_raw( $url ),
+            'price' => $price,
+            'was'   => preg_match( self::CLOSE_PRICE, $was ) ? $was : '',
+        );
     }
 
     /**
