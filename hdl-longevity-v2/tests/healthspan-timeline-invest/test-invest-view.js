@@ -182,6 +182,11 @@ ok(!rules.some((r) => /border-left\s*:\s*[2-9]/.test(r.body) || (/::?before/.tes
 [['v2-ink', 'inv-band'], ['v2-muted', 'inv-band'], ['inv-good', 'inv-band'], ['inv-warn', 'inv-band'], ['inv-warn', 'inv-later-bg'], ['inv-early-ink', 'inv-early-bg'], ['v2-ink', 'v2-white']]
   .forEach(([a, b]) => ok(tok(a) && tok(b) && ratio(tok(a), tok(b)) >= 4.5, `d text ${a} on ${b} ≥ 4.5:1 (${tok(a) && tok(b) ? ratio(tok(a), tok(b)).toFixed(2) : '?'})`));
 ok(tok('v2-focus') && ratio(tok('v2-focus'), tok('inv-band')) >= 3 && tok('v2-ctl') && ratio(tok('v2-ctl'), tok('inv-band')) >= 3, 'd the focus ring and the button outline ≥ 3:1 on the band');
+// T4 review: the bar fills are 2.4:1 (green) and 2.5:1 (amber) on the band, so each bar and key swatch carries a dark edge
+const ruleFor = (s) => rules.filter((r) => r.sel.split(',').some((x) => x.trim().endsWith(s))).map((r) => r.body).join(';');
+const edge = (ink) => new RegExp('box-shadow:\\s*inset 0 0 0 1px var\\(--' + ink + '\\)');
+ok(edge('inv-good').test(ruleFor('.htv2-inv-trk i')) && edge('inv-good').test(ruleFor('.htv2-inv-key i')) && edge('inv-warn').test(ruleFor('i.htv2-inv-not'))
+  && ratio(tok('inv-good'), tok('inv-band')) >= 3 && ratio(tok('inv-warn'), tok('inv-band')) >= 3, 'd each bar and key swatch has a dark edge ≥ 3:1 on the band (green edge, amber edge on "Did not")');
 const srs = sec.match(/<span class="htv2-inv-sr">[^<]*<\/span>/g) || [];
 ok(srs.length === 6 && srs.filter((s) => s.includes('Looked after their health in midlife')).length === 3 && srs.filter((s) => s.includes('Did not')).length === 3
   && /\.htv2-inv-sr\{[^}]*clip/.test(css) && (sec.match(/class="htv2-inv-not"/g) || []).length === 4 && /\.htv2-inv-not\{[^}]*repeating-linear-gradient/.test(css),

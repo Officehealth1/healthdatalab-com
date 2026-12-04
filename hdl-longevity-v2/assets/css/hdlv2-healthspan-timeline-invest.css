@@ -1,7 +1,7 @@
 /* HDL V2 — Healthspan Timeline, the invest section "Invest a little now, or a lot later" (plan 37, PR 2;
    option hdlv2_ff_ht_invest, new design only). Loaded after the page's stylesheet, and only with the switch on.
    Colours from Matthew's design (its grey-green band, green and amber inks); text 4.5:1 and outlines 3:1 on the
-   band. "Did not" is hatched as well as amber, and each bar is named for a screen reader, so the two groups are
+   band (the bar fills are 2.4:1 and 2.5:1 on it, so each bar and swatch has a dark edge). "Did not" is hatched as well as amber, and each bar is named for a screen reader, so the two groups are
    never told apart by colour alone. The notes open in the page on a press; nothing shows on hover.
    Figures in Inter, as the rest of the page (serif numerals read badly as data). One breakpoint, 940px. */
 
@@ -12,7 +12,7 @@
 
 .hdlv2-ht--v2 .htv2-inv-key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:14px;font-weight:600;color:var(--v2-ink)}
 .hdlv2-ht--v2 .htv2-inv-key span{display:inline-flex;align-items:center;gap:8px}
-.hdlv2-ht--v2 .htv2-inv-key i{display:block;width:14px;height:14px;border-radius:3px;background:var(--v2-g)}
+.hdlv2-ht--v2 .htv2-inv-key i{display:block;width:14px;height:14px;border-radius:3px;background:var(--v2-g);box-shadow:inset 0 0 0 1px var(--inv-good)}
 
 .hdlv2-ht--v2 .htv2-inv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:22px}
 .hdlv2-ht--v2 .htv2-inv-col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -20,8 +20,8 @@
 .hdlv2-ht--v2 .htv2-inv-ico{flex:none;width:26px;height:26px;color:var(--v2-navy)}
 .hdlv2-ht--v2 .htv2-inv-bars{display:flex;flex-direction:column;gap:6px}
 .hdlv2-ht--v2 .htv2-inv-bar{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;align-items:center;font-weight:700;font-size:15px;color:var(--v2-ink)}
-.hdlv2-ht--v2 .htv2-inv-trk i{display:block;height:20px;border-radius:5px;background:var(--v2-g)}
-.hdlv2-ht--v2 i.htv2-inv-not{background:var(--v2-o) repeating-linear-gradient(135deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+.hdlv2-ht--v2 .htv2-inv-trk i{display:block;height:20px;border-radius:5px;background:var(--v2-g);box-shadow:inset 0 0 0 1px var(--inv-good)}
+.hdlv2-ht--v2 i.htv2-inv-not{background:var(--v2-o) repeating-linear-gradient(135deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1px var(--inv-warn)}
 .hdlv2-ht--v2 .htv2-inv-num{text-align:right;font-variant-numeric:tabular-nums}
 .hdlv2-ht--v2 .htv2-inv-delta{font:600 22px/1.1 var(--v2-body);color:var(--inv-good);text-align:right}
 .hdlv2-ht--v2 .htv2-inv-warn{color:var(--inv-warn)}

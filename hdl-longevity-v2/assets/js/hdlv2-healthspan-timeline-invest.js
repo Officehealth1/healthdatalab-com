@@ -91,6 +91,7 @@
     return '<div class="htv2-inv-chg"><span class="htv2-inv-chl">' + label + '</span>' + btns + '</div>' + notes;
   }
 
+  // Every string here is a constant of this file, so nothing is escaped; anything read from the page data would need esc().
   function html() {
     var n = DATA.bars.length;
     return '<section id="htv2-invest" class="htv2-sec htv2-band-invest" aria-labelledby="htv2-invest-h">'
