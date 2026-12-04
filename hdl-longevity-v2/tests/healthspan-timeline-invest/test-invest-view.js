@@ -59,7 +59,7 @@ const sectionOf = (h) => { const a = h.indexOf('<section id="htv2-invest"'); ret
 const P = page(ctx), sec = sectionOf(P), T = text(sec);
 const at = (s) => P.indexOf(s);
 ok(sec !== '' && at('id="htv2-loved"') < at('id="htv2-invest"') && at('id="htv2-invest"') < at('id="htv2-disc"'), 'a the section sits after "Time with the people you love" and before the disclaimer');
-const between = P.slice(at('id="htv2-loved"'), at('<section id="htv2-invest"'));
+const between = P.slice(P.lastIndexOf('<section', at('id="htv2-loved"')), at('<section id="htv2-invest"'));
 ok(/<\/section>\s*$/.test(between) && (between.match(/<section/g) || []).length === (between.match(/<\/section>/g) || []).length, 'a it is its own section: the loved ones\' section has closed before it starts');
 ok(/<section id="htv2-invest" class="htv2-sec htv2-band-invest" aria-labelledby="htv2-invest-h">/.test(sec) && /<h2 id="htv2-invest-h">[\s\S]*Invest a little now, or a lot later<\/h2>/.test(sec), 'a a named section with its heading: "Invest a little now, or a lot later"');
 ok(['model 2', 'preview'].every((k) => sectionOf(page(ctx, k === 'preview' ? { mode: 'preview' } : { model: 2 })) === sec), 'a the same section on model 2 and on the open preview (its own switch, not the model\'s)');
@@ -91,7 +91,7 @@ ok(entries.filter(hasNum).length === 8 && !bad.length, 'c every entry with a fig
 const shown = (b, v) => (b.unit === '$' ? '$' + fmt(v) : b.unit === 'x' ? v.toFixed(2) + '×' : v.toFixed(1));
 const deltaOf = (b) => { const [x, y] = b.vals; return b.unit === '$' ? Math.round(100 * (y - x) / y) + '% less' : b.unit === 'x' ? Math.round(100 * (y / x - 1)) + '% higher' : '+' + (x - y).toFixed(1) + ' years'; };
 const allowed = new Set();
-const nums = (s) => (s.match(/\d[\d,]*(?:\.\d+)?/g) || []);
+const nums = (s) => (s.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) || []); // "49, and" reads 49, not "49,"
 entries.forEach((e) => nums(words(e)).forEach((n) => allowed.add(n)));
 D.bars.forEach((b) => { b.vals.forEach((v) => nums(shown(b, v)).forEach((n) => allowed.add(n))); nums(deltaOf(b)).forEach((n) => allowed.add(n)); });
 const stray = nums(T).filter((n) => !allowed.has(n));
