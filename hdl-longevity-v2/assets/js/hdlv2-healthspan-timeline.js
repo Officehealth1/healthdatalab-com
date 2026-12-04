@@ -203,9 +203,13 @@
       var Rw = (r0 - rp) * 10 * K.recovK * reach, atD = bioAtRate(p, tD, r0, r0, fs) - bioAtRate(p, tD, rp, rp, fs);
       bio = function (t) { return t <= tD ? bioAtRate(p, t, r0, r0, fs) : atD + bioAtRate(p, t, rp, rp, fs) - Rw * (1 - Math.exp(-(t - tD) / K.recovT)); };
     }
-    // yearsByStage's month steps, so its counts agree; no green left = green ended today, nobody falls back into it
-    var q = split(p.sex, B), T0 = B + q[0], tg = NOW_F;
-    while (tg < NOW_F + 140 && bio(tg) < T0) tg += 1 / 12;
+    // yearsByStage's month steps, so its counts agree. No green left today (plan 38): today sits on the line, so the
+    // count starts a month on; a path that brings biological age back under it wins those months, as model 2 counts
+    // them (drawn from today, a month early). Today's path rises from the first month, so it stays at 0. After a wait
+    // the first month is above the line, so the count stops there even if the path dips under later: green that ends
+    // never comes back (plan 38 Finding 5, Matthew's call).
+    var q = split(p.sex, B), T0 = B + q[0], tg = NOW_F, skip = q[0] > 0 ? 0 : 1 / 12;
+    while (tg < NOW_F + 140 && bio(tg + skip) < T0) tg += 1 / 12;
     var w = q.slice(1), W = w[0] + w[1] + w[2] + w[3];
     var s = !fs || NOW_F >= K.fsStart + 30 ? 0 : dividend(rp, fs) * Math.max(0, Math.min(1, (tg - K.fsStart) / 30));
     var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];

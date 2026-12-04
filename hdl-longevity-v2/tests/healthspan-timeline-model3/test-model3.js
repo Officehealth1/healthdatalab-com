@@ -18,6 +18,9 @@
  *      with no green years the loss is counted in green + yellow years; difficulty 10 today is finite
  *   h  no NaN or Infinity anywhere on the grid, biological age 100, a person past the last stage
  *   k  the old design: model 3 boots without an error, its sex select and cleanSex treat 3 as 2
+ *   p  plan 38: a buyer with no green years today wins some back on a healthier path (Finding 3), no cliff at the
+ *      green edge, waiting costs him something, today's path stays 0.0; with no wait model 3's green years are
+ *      model 2's on every path; report-shaped people (biological age = age + shift) break nothing
  *
  * Run:  node tests/healthspan-timeline-model3/test-model3.js
  */
@@ -227,6 +230,103 @@ QUIET = true;
   S.wait = 'Your report is being written.'; const w10b = sum(M.weeksTogether(spouse, 'new'));
   S.delay = 0;
   ok(w10 <= w0 && w10 < w0 && r10 === r0 && w10b === w10, 'g the buyer\'s wait (S.delay, never S.wait) lowers the weeks on the new path, today\'s path never moves');
+}
+
+/* ---------- p. plan 38: green won back with no green years today (plan 37 report, Finding 3) ---------- */
+// Person 3 of the figures file: a man of 70, pace 1.20, biological age 84.0. Model 2 gives him 9.8 green years on Healthy.
+QUIET = true;
+{
+  // reset() replaces the model's state, so each person is used before the next setPerson: model 2 first, then model 3
+  const g2 = M.yearsByStage(setPerson(M, 2, 70, 'M', 14, 1.20, 0.85, 0).you, 0.85, 1.20, 0)[0];
+  const P3 = setPerson(M, 3, 70, 'M', 14, 1.20, 0.85, 0).you, g3 = M.yearsByStage(P3, 0.85, 1.20, 0, 0)[0], cur = M.yearsByStage(P3, 1.20, 1.20, 0, 0)[0];
+  const w5 = M.waitCost(P3, 0.85, 1.20, 0, 5), g5 = M.yearsByStage(P3, 0.85, 1.20, 0, 5)[0]; // the Should, checked below
+  const wAll = [1, 5, 10].map((D) => ({ w: M.waitCost(P3, 0.85, 1.20, 0, D), g: M.yearsByStage(P3, 0.85, 1.20, 0, D)[0] })); // Finding 5, below
+  QUIET = false;
+  ok(cur === 0 && g3 > 0, 'p P3 (man 70, pace 1.20, biological age 84.0) has no green years today and wins some back on Healthy: ' + g3.toFixed(2) + ' (model 2: ' + g2.toFixed(2) + ')');
+  QUIET = true;
+
+  // the cliff: a hair of biological age across the line where the tables give no green years must not take them all away
+  const cliff = [];
+  [['pace 1.20', () => 1.20], ['pace = bio / 70', (b) => b / 70]].forEach(([how, ownOf]) => [0, 1, 5].forEach((D) => {
+    let prev = null;
+    for (let k = 810; k <= 840; k++) {
+      const bio = k / 10, own = ownOf(bio), g = M.yearsByStage(setPerson(M, 3, 70, 'M', bio - 70, own, 0.85, 0).you, 0.85, own, 0, D)[0];
+      if (prev) cliff.push({ ok: Math.abs(g - prev.g) < 0.5, why: how + ' wait ' + D + ' bio ' + prev.bio.toFixed(1) + ' → ' + bio.toFixed(1) + ': ' + prev.g.toFixed(2) + ' → ' + g.toFixed(2) });
+      prev = { bio, g };
+    }
+  }));
+  QUIET = false;
+  all('p no cliff: a man of 70 on Healthy, biological age 81.0 to 84.0 in steps of 0.1, neighbours differ by less than 0.5 green years (waits 0, 1, 5, over this range only; the wait buttons\' own jump lower down, about 72 to 79, predates plan 38: its Finding 6)', cliff);
+  QUIET = true;
+
+  // plan 37's grid of 120 (report-checks/reach.js): biological age as the page works it out, round(pace × age, 1)
+  const won = [], stay = [];
+  for (const sex of ['F', 'M']) for (let age = 40; age <= 85; age += 5) for (const own of [1.00, 1.10, 1.20, 1.30, 1.40, 1.50]) {
+    const shift = Math.round(own * age * 10) / 10 - age, Y = setPerson(M, 3, age, sex, shift, own, own, 0).you;
+    if (M.yearsByStage(Y, own, own, 0, 0)[0] >= MONTH / 2) continue;
+    stay.push({ ok: GRID.waits.every((D) => M.yearsByStage(Y, own, own, 0, D)[0] === 0), why: tag(age, sex, shift.toFixed(1), own, own, 0, 'all') });
+    [0.85, 0.70].forEach((r) => {
+      if (!(M.bioAtRate(Y, NOW_F + MONTH, r, own, 0) < B(Y))) return; // a path that does not bring biological age down wins nothing back
+      const g = M.yearsByStage(Y, r, own, 0, 0)[0];
+      won.push({ ok: g > 0, why: tag(age, sex, shift.toFixed(1), own, r, 0, 0) + ' green ' + g.toFixed(2) });
+    });
+  }
+  QUIET = false;
+  all('p no green years today and a healthier path that brings biological age down: green years above 0.0 (plan 37\'s grid of 120, Healthy and Optimal)', won);
+  all('p no green years today, today\'s path (no change), any wait: green stays 0.0', stay);
+  QUIET = true;
+
+  // the Should: waiting costs a buyer with no green years today something (w5, g5 read with P3 above)
+  QUIET = false;
+  ok(w5.green && w5.loss > 0.05 && g3 - g5 > 0.05, 'p P3 on Healthy, Wait 5 years: green falls by more than 0.05 (' + g3.toFixed(2) + ' → ' + g5.toFixed(2) + ', the panel\'s loss ' + w5.loss.toFixed(2) + ')');
+  // pinned so a change is a decision, not an accident: only the run of months that starts now counts (Finding 5, Matthew's call)
+  ok(wAll.every((x) => x.g === 0 && x.w.green && x.w.loss === x.w.base && Math.abs(x.w.base - g3) < MONTH / 2), 'p Finding 5: P3 on Healthy loses all ' + g3.toFixed(2) + ' green years on Wait 1, 5 and 10 years');
+}
+
+// Report-shaped people (plan 38 F6): a Full Report's biological age is age + shift, not pace × age.
+const REPORT = { sexes: ['F', 'M'], ages: [40, 45, 50, 55, 60, 65, 70, 75, 80, 85], own: [1.00, 1.10, 1.20, 1.30, 1.40, 1.50], shifts: [-5, 0, 5, 10, 15, 20] };
+function eachReport(fn) { for (const sex of REPORT.sexes) for (const age of REPORT.ages) for (const own of REPORT.own) for (const shift of REPORT.shifts) fn(age, sex, shift, own); }
+
+/* ---------- p. model 3's green years with no wait are model 2's (rule 3), on every path ---------- */
+QUIET = true;
+{
+  const t2 = [], rep = [];
+  each(FULL, (age, sex, shift, own, chosen, sci) => {
+    const g2 = M.yearsByStage(setPerson(M, 2, age, sex, shift, own, chosen, sci).you, chosen, own, sci / 100)[0];
+    const g3 = M.yearsByStage(setPerson(M, 3, age, sex, shift, own, chosen, sci).you, chosen, own, sci / 100, 0)[0];
+    t2.push({ ok: Math.abs(g2 - g3) <= MONTH + EPS, why: tag(age, sex, shift, own, chosen, sci, 0) + ' ' + g2.toFixed(2) + ' vs ' + g3.toFixed(2) });
+  });
+  eachReport((age, sex, shift, own) => [own, 0.85, 0.70, 1.25, 1.60].forEach((chosen) => [0, 100].forEach((sci) => {
+    const g2 = M.yearsByStage(setPerson(M, 2, age, sex, shift, own, chosen, sci).you, chosen, own, sci / 100)[0];
+    const g3 = M.yearsByStage(setPerson(M, 3, age, sex, shift, own, chosen, sci).you, chosen, own, sci / 100, 0)[0];
+    rep.push({ ok: Math.abs(g2 - g3) <= MONTH + EPS, why: tag(age, sex, shift, own, chosen, sci, 0) + ' ' + g2.toFixed(2) + ' vs ' + g3.toFixed(2) });
+  })));
+  QUIET = false;
+  all('p no wait: model 3\'s green years equal model 2\'s within one month on every path and science (T2\'s grid)', t2);
+  all('p the same for report-shaped people (biological age = age + shift, −5 to +20)', rep);
+}
+
+/* ---------- p. report-shaped people: nothing breaks, stories 1 and 3 hold ---------- */
+QUIET = true;
+{
+  const bad = [], won = [], today = [];
+  const fin = (x) => Array.isArray(x) ? x.every(fin) : Number.isFinite(x);
+  eachReport((age, sex, shift, own) => {
+    const g2 = M.yearsByStage(setPerson(M, 2, age, sex, shift, own, own, 0).you, own, own, 0)[0]; // before model 3's reset (see P3)
+    const Y = setPerson(M, 3, age, sex, shift, own, own, 0).you;
+    [own, 0.85, 0.70, 1.25, 1.60].forEach((chosen) => [0, 100].forEach((sci) => GRID.waits.forEach((D) => {
+      const y = M.yearsByStage(Y, chosen, own, sci / 100, D), w = M.waitCost(Y, chosen, own, sci / 100, D);
+      if (!(fin(y) && y.every((v) => v >= 0) && sum(y) <= 140 + EPS && fin([w.base, w.loss]) && w.loss >= 0)) bad.push(tag(age, sex, shift, own, chosen, sci, D));
+    })));
+    const g3 = M.yearsByStage(Y, own, own, 0, 0)[0];
+    today.push({ ok: Math.abs(g2 - g3) < 1e-9, why: tag(age, sex, shift, own, own, 0, 0) + ' ' + g2.toFixed(3) + ' vs ' + g3.toFixed(3) });
+    if (g3 >= MONTH / 2) return;
+    [0.85, 0.70].forEach((r) => { if (r < own && M.bioAtRate(Y, NOW_F + MONTH, r, own, 0) < B(Y)) won.push({ ok: M.yearsByStage(Y, r, own, 0, 0)[0] > 0, why: tag(age, sex, shift, own, r, 0, 0) }); });
+  });
+  QUIET = false;
+  ok(!bad.length, 'p report-shaped people: no NaN, no negative years, at most 140 years, a loss never below 0 (' + (REPORT.sexes.length * REPORT.ages.length * REPORT.own.length * REPORT.shifts.length) + ' people × 5 paths × 2 science × 4 waits)' + (bad.length ? ' — ' + bad.length + ' bad: ' + bad.slice(0, 3).join(' | ') : ''));
+  all('p report-shaped people with no green years today win some back on a healthier path that brings biological age down', won);
+  all('p report-shaped people, today\'s path: green years equal model 2\'s to the month', today);
 }
 
 /* ---------- k. the old design with model 3 ---------- */
