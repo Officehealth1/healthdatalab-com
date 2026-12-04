@@ -19,6 +19,7 @@
  *   hdlv2_ht_model          '2' = years by age and sex from the ONS tables (v0.48.61); '3' = model 2's
  *                           tables with plan 37's number rules (waiting, later stages, science), on the
  *                           test site until Matthew agrees; anything else = the 0.48.60 model
+ *   hdlv2_ff_ht_invest      1 = the invest section (plan 37, new design only); absent = off
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -42,6 +43,10 @@ class HDLV2_Healthspan_Timeline {
     const CSS_V2 = 'assets/css/hdlv2-healthspan-timeline-v2.css';
     const JS_V2  = 'assets/js/hdlv2-healthspan-timeline-v2-view.js';
     const JS_MODEL = 'assets/js/hdlv2-healthspan-timeline.js'; // plan 37: carries its own version in both designs
+    /** Plan 37: the invest section, new design only. Off, its data, markup and styles are not in the page. */
+    const FLAG_INVEST = 'hdlv2_ff_ht_invest';
+    const JS_INVEST   = 'assets/js/hdlv2-healthspan-timeline-invest.js';
+    const CSS_INVEST  = 'assets/css/hdlv2-healthspan-timeline-invest.css';
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
     const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
@@ -205,7 +210,13 @@ class HDLV2_Healthspan_Timeline {
             wp_enqueue_style( 'hdlv2-ht-fonts-v2', 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap', array(), null );
             wp_enqueue_style( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::CSS_V2, array(), self::asset_ver( self::CSS_V2 ) );
             wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . self::JS_MODEL, array(), self::asset_ver( self::JS_MODEL ), true );
-            wp_enqueue_script( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::JS_V2, array( 'hdlv2-healthspan-timeline' ), self::asset_ver( self::JS_V2 ), true );
+            $view_deps = array( 'hdlv2-healthspan-timeline' );
+            if ( get_option( self::FLAG_INVEST, false ) ) {
+                wp_enqueue_style( 'hdlv2-ht-invest', HDLV2_PLUGIN_URL . self::CSS_INVEST, array( 'hdlv2-healthspan-timeline-v2' ), self::asset_ver( self::CSS_INVEST ) );
+                wp_enqueue_script( 'hdlv2-ht-invest', HDLV2_PLUGIN_URL . self::JS_INVEST, array(), self::asset_ver( self::JS_INVEST ), true );
+                $view_deps[] = 'hdlv2-ht-invest';
+            }
+            wp_enqueue_script( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::JS_V2, $view_deps, self::asset_ver( self::JS_V2 ), true );
         } else {
             // Same handles as the report page, so a page carrying both loads each file once.
             wp_enqueue_style( 'hdlv2-draft-fonts', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap', array(), null );

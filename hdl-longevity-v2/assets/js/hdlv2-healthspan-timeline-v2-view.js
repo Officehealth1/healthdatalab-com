@@ -315,6 +315,7 @@
       + '<p class="htv2-lead">Full weeks of real time together, from today. Green, yellow and orange all count; in orange the hours are fewer and more of them are care. Closer relationships hold up; more distant ones thin out as you decline. Every relationship is different. The thin bar under each lane is today\'s path.</p>'
       + (MODEL3 ? '<p class="htv2-note">A week here means 112 hours together: seven days of 16 waking hours.</p>' : '')
       + '<div id="htv2-lanes">' + lanesHtml(F) + '</div></section>'
+      + (root.HDLV2HealthspanTimelineInvest ? root.HDLV2HealthspanTimelineInvest.html() : '') // plan 37: loaded only with hdlv2_ff_ht_invest on
       + '<section id="htv2-disc" class="htv2-sec htv2-band-off">' + discHtml() + '</section>'
       + '</div></div>'
       + '<p class="htv2-foot">' + (cfg.partner_line ? esc(cfg.partner_line) + ' · ' : '') + '<a href="https://healthdatalab.com/terms">Terms</a> · <a href="https://healthdatalab.com/privacy">Privacy</a></p>';
@@ -460,6 +461,7 @@
     var saved; try { saved = JSON.parse(root.localStorage.getItem(STORE)); } catch (e) { saved = null; }
     restoreInto(saved);
     rootEl.innerHTML = pageHtml(cfg); // built whole first: if anything throws, the first paint (title + skeleton) stays
+    if (root.HDLV2HealthspanTimelineInvest) root.HDLV2HealthspanTimelineInvest.bind($('#htv2-invest'));
 
     var brand = $('#htv2-brand'), pracId = cfg.mode !== 'full' && cfg.rest ? M.fragmentPrac(root.location.hash) : '';
     if ((cfg.prac && cfg.prac.name) || pracId) brand.className = 'ht-brand-wait'; // the row's height held before it lands: no layout shift

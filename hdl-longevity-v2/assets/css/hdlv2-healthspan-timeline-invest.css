@@ -1,0 +1,48 @@
+/* HDL V2 — Healthspan Timeline, the invest section "Invest a little now, or a lot later" (plan 37, PR 2;
+   option hdlv2_ff_ht_invest, new design only). Loaded after the page's stylesheet, and only with the switch on.
+   Colours from Matthew's design (its grey-green band, green and amber inks); text 4.5:1 and outlines 3:1 on the
+   band (the bar fills are 2.4:1 and 2.5:1 on it, so each bar and swatch has a dark edge). "Did not" is hatched as well as amber, and each bar is named for a screen reader, so the two groups are
+   never told apart by colour alone. The notes open in the page on a press; nothing shows on hover.
+   Figures in Inter, as the rest of the page (serif numerals read badly as data). One breakpoint, 940px. */
+
+.hdlv2-ht--v2 .htv2-band-invest{
+  --inv-band:#e7ece8; --inv-good:#1f6a28; --inv-warn:#9a4a08;
+  --inv-later-bg:#fdf1e3; --inv-early-bg:#edf7ee; --inv-early-ink:#1c5a24;
+  background:var(--inv-band);box-shadow:0 0 0 100vmax var(--inv-band);clip-path:inset(0 -100vmax)}
+
+.hdlv2-ht--v2 .htv2-inv-key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:14px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-inv-key span{display:inline-flex;align-items:center;gap:8px}
+.hdlv2-ht--v2 .htv2-inv-key i{display:block;width:14px;height:14px;border-radius:3px;background:var(--v2-g);box-shadow:inset 0 0 0 1px var(--inv-good)}
+
+.hdlv2-ht--v2 .htv2-inv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:22px}
+.hdlv2-ht--v2 .htv2-inv-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hdlv2-ht--v2 .htv2-inv-t{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:15.5px;line-height:1.3;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-inv-ico{flex:none;width:26px;height:26px;color:var(--v2-navy)}
+.hdlv2-ht--v2 .htv2-inv-bars{display:flex;flex-direction:column;gap:6px}
+.hdlv2-ht--v2 .htv2-inv-bar{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;align-items:center;font-weight:700;font-size:15px;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-inv-trk i{display:block;height:20px;border-radius:5px;background:var(--v2-g);box-shadow:inset 0 0 0 1px var(--inv-good)}
+.hdlv2-ht--v2 i.htv2-inv-not{background:var(--v2-o) repeating-linear-gradient(135deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1px var(--inv-warn)}
+.hdlv2-ht--v2 .htv2-inv-num{text-align:right;font-variant-numeric:tabular-nums}
+.hdlv2-ht--v2 .htv2-inv-delta{font:600 22px/1.1 var(--v2-body);color:var(--inv-good);text-align:right}
+.hdlv2-ht--v2 .htv2-inv-warn{color:var(--inv-warn)}
+.hdlv2-ht--v2 .htv2-inv-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* the study button: a 44px target around a small "i" */
+.hdlv2-ht--v2 .htv2-inv-i{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--v2-ink);cursor:pointer}
+.hdlv2-ht--v2 .htv2-inv-i span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--v2-white);box-shadow:inset 0 0 0 1px var(--v2-ctl);font:italic 600 13px/1 Georgia,serif}
+.hdlv2-ht--v2 .htv2-inv-i[aria-expanded="true"] span{background:var(--v2-navy);color:var(--v2-white);box-shadow:none}
+
+.hdlv2-ht--v2 .htv2-inv-chips{margin-top:28px}
+.hdlv2-ht--v2 .htv2-inv-chg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.hdlv2-ht--v2 .htv2-inv-chl{margin-right:2px;font-size:14px;font-weight:700;color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-inv-chip{min-height:44px;padding:8px 16px;border:1px solid currentColor;border-radius:999px;background:var(--inv-later-bg);color:var(--inv-warn);font:600 14px/1.2 var(--v2-body);cursor:pointer}
+.hdlv2-ht--v2 .htv2-inv-chip-g{background:var(--inv-early-bg);color:var(--inv-early-ink)}
+.hdlv2-ht--v2 .htv2-inv-chip[aria-expanded="true"]{box-shadow:inset 0 0 0 1px currentColor}
+
+.hdlv2-ht--v2 .htv2-inv-note{max-width:62ch;margin:0;padding:10px 14px;border-radius:8px;background:var(--v2-white);color:var(--v2-ink);font-size:14px;line-height:1.45}
+.hdlv2-ht--v2 .htv2-inv-chips .htv2-inv-note{margin-top:10px}
+.hdlv2-ht--v2 .htv2-inv-close{max-width:72ch;margin-top:26px;font-size:14px;color:var(--v2-muted)}
+
+@media (max-width:940px){
+  .hdlv2-ht--v2 .htv2-inv-cols{grid-template-columns:minmax(0,1fr);gap:28px}
+}

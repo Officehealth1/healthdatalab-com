@@ -1,0 +1,135 @@
+/**
+ * HDL V2 — Healthspan Timeline, the invest section "Invest a little now, or a lot later" (plan 37, PR 2).
+ *
+ * Loaded only with the option hdlv2_ff_ht_invest on and the new design (class-hdlv2-healthspan-timeline.php),
+ * before the new view, which draws html() after "Time with the people you love" and hands the section to bind().
+ * Off, none of this is in the page. The section is the same for every visitor: nothing here reads the model.
+ *
+ * DATA is the one list every number on the section comes from. Each entry that carries a number names its
+ * source, the year, the page it was checked on and the date it was read (vault evidence/2026-12-04_plan_37/
+ * invest-sources.md: 27 figures kept, 5 dropped). UK prices are shown in dollars at one dated rate; the rate
+ * sentence is the only place a pound sign appears. The notes open in the page on a press, never on hover.
+ */
+(function (root) {
+  'use strict';
+
+  var CHECKED = '2026-12-04';
+  var RATE = 'UK prices, converted at £1 = $1.3026 on 2 December 2026.';
+
+  var DATA = {
+    key: ['Looked after their health in midlife', 'Did not'],
+    bars: [
+      { title: 'Healthcare costs a year, after 65', unit: '$', vals: [6065, 10029],
+        icon: '<path d="M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="12" r="2.5"/>',
+        info: 'US study of 19,571 people. Fitness was measured at about age 49, and Medicare costs about 22 years later. Women shown. Men: $7,569 against $12,811. Bachmann and colleagues, 2015.',
+        source: 'Bachmann and colleagues, J Am Coll Cardiol, corrected figures (erratum 2015;66(20):2269)', year: 2015,
+        page: 'https://pubmed.ncbi.nlm.nih.gov/26493659/', checked: CHECKED },
+      { title: 'Years free of major disease, from 50', unit: 'y', vals: [34.4, 23.7],
+        icon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+        info: '111,562 US health professionals followed for up to 34 years. Years free of diabetes, cardiovascular disease and cancer. Women with 4 or 5 healthy habits against none. Men: 31.1 against 23.5 years. Li and colleagues, BMJ, 2020.',
+        source: 'Li and colleagues, BMJ', year: 2020,
+        page: ['https://pubmed.ncbi.nlm.nih.gov/31915124/', 'https://europepmc.org/article/PMC/PMC7190036'], checked: CHECKED },
+      { title: 'Risk of moving into a nursing home', unit: 'x', vals: [1, 1.43], warn: true,
+        icon: '<path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5"/>',
+        info: '127,108 Australians aged 60 and over, followed for about 11 years. The unhealthiest lifestyle group against the healthiest. For those aged 60 to 64 the risk roughly doubled. Gibson and colleagues, 2023.',
+        source: 'Gibson and colleagues', year: 2023,
+        page: ['https://pubmed.ncbi.nlm.nih.gov/37620005/', 'https://europepmc.org/article/PMC/PMC10579476'], checked: CHECKED }
+    ],
+    // Help at home and Live-in carer are left out: their prices could not be checked (invest-sources.md rows 23-26).
+    later: [
+      { label: 'Stairlift', uk: true, text: '$2,610 to $10,420 or more in the UK, depending on the staircase. Which?, 2026.',
+        source: 'Which?, Buying and installing a stairlift (page dated 24 Aug 2026)', year: 2026,
+        page: 'https://www.which.co.uk/reviews/stairlifts/article/buying-and-installing-a-stairlift-a5jIA3Z0MbA9', checked: CHECKED },
+      { label: 'Care home', uk: true, text: 'One in seven 65-year-olds in England will face more than $130,300 in lifetime care costs. Institute for Fiscal Studies, 2024.',
+        source: 'Institute for Fiscal Studies, Green Budget 2024, chapter 5', year: 2024,
+        page: 'https://ifs.org.uk/sites/default/files/2024-10/Adult-Social-Care-in-England-IFS-Green-Budget-2024-R338.pdf', checked: CHECKED }
+    ],
+    early: [
+      { label: 'Time', text: 'About 2.5 hours of activity a week, plus strength work on 2 days. NHS guideline for adults.',
+        source: 'NHS, physical activity guidelines for adults aged 19 to 64 (reviewed 22 May 2024)', year: 2024,
+        page: 'https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/', checked: CHECKED },
+      { label: 'Effort', text: 'Hard at first. Easier once the habits settle.' }
+    ],
+    rate: { text: RATE, source: 'Bank of England database, series XUDLUSS (spot rate), 2 Dec 2026', year: 2026,
+      page: 'https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Nov/2026&Dateto=now&SeriesCodes=XUDLUSS&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N', checked: CHECKED },
+    close: { text: 'Everyone starts from a different place, with different needs and means. Whatever yours are, what goes into your health early tends to come back many times over: prevention programmes returned a median of $14 for every $1 across 34 studies (Masters and colleagues, 2017). Findings about groups of people, not a forecast for you. Press a button for the detail.',
+      source: 'Masters and colleagues, return on investment of public health interventions (median 14.3 to 1, from 34 studies)', year: 2017,
+      page: ['https://pubmed.ncbi.nlm.nih.gov/28356325/', 'https://europepmc.org/article/PMC/PMC5537512'], checked: CHECKED }
+  };
+
+  var thousands = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+  function shown(b, v) { return b.unit === '$' ? '$' + thousands(v) : b.unit === 'x' ? v.toFixed(2) + '×' : v.toFixed(1); }
+  function delta(b) {
+    var a = b.vals[0], c = b.vals[1];
+    return b.unit === '$' ? Math.round(100 * (c - a) / c) + '% less' : b.unit === 'x' ? Math.round(100 * (c / a - 1)) + '% higher' : '+' + (a - c).toFixed(1) + ' years';
+  }
+  function svg(cls, d) { return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>'; }
+  function note(id, text) { return '<p class="htv2-inv-note" id="' + id + '" hidden>' + text + '</p>'; }
+  function noteText(e) { return e.uk ? e.text + ' ' + RATE : e.text; }
+
+  function column(b, i) {
+    var mx = Math.max.apply(null, b.vals), id = 'htv2-inv-n' + i;
+    var rows = b.vals.map(function (v, k) {
+      return '<div class="htv2-inv-bar"><span class="htv2-inv-sr">' + DATA.key[k] + ':</span>'
+        + '<span class="htv2-inv-trk"><i' + (k ? ' class="htv2-inv-not"' : '') + ' style="width:' + +(100 * v / mx).toFixed(1) + '%"></i></span>'
+        + '<span class="htv2-inv-num">' + shown(b, v) + '</span></div>';
+    }).join('');
+    return '<div class="htv2-inv-col"><div class="htv2-inv-t">' + svg('htv2-inv-ico', b.icon) + '<span>' + b.title + '</span>'
+      + '<button type="button" class="htv2-inv-i" aria-expanded="false" aria-controls="' + id + '" aria-label="About this figure: ' + b.title + '"><span aria-hidden="true">i</span></button></div>'
+      + note(id, b.info)
+      + '<div class="htv2-inv-bars">' + rows + '</div>'
+      + '<div class="htv2-inv-delta' + (b.warn ? ' htv2-inv-warn' : '') + '">' + delta(b) + '</div></div>';
+  }
+
+  function chips(label, list, from, cls) {
+    var btns = '', notes = '';
+    list.forEach(function (e, k) {
+      var id = 'htv2-inv-n' + (from + k);
+      btns += '<button type="button" class="' + cls + '" aria-expanded="false" aria-controls="' + id + '">' + e.label + '</button>';
+      notes += note(id, noteText(e));
+    });
+    return '<div class="htv2-inv-chg"><span class="htv2-inv-chl">' + label + '</span>' + btns + '</div>' + notes;
+  }
+
+  // Every string here is a constant of this file, so nothing is escaped; anything read from the page data would need esc().
+  function html() {
+    var n = DATA.bars.length;
+    return '<section id="htv2-invest" class="htv2-sec htv2-band-invest" aria-labelledby="htv2-invest-h">'
+      + '<h2 id="htv2-invest-h">' + svg('htv2-ico', '<path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>') + 'Invest a little now, or a lot later</h2>'
+      + '<div class="htv2-inv-key"><span><i></i>' + DATA.key[0] + '</span><span><i class="htv2-inv-not"></i>' + DATA.key[1] + '</span></div>'
+      + '<div class="htv2-inv-cols">' + DATA.bars.map(column).join('') + '</div>'
+      + '<div class="htv2-inv-chips">'
+      + chips('Paying later can mean', DATA.later, n, 'htv2-inv-chip')
+      + chips('Investing early asks for', DATA.early, n + DATA.later.length, 'htv2-inv-chip htv2-inv-chip-g')
+      + '</div>'
+      + '<p class="htv2-inv-close">' + DATA.close.text + '</p></section>';
+  }
+
+  // One note open at a time; a second press closes it; Escape closes it and returns focus to its button.
+  function bind(sec) {
+    if (!sec) return;
+    var open = null;
+    function set(btn, on) {
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      var n = sec.querySelector('#' + btn.getAttribute('aria-controls'));
+      if (n) n.hidden = !on;
+    }
+    sec.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[aria-controls]') : null;
+      if (!b) return;
+      var same = b === open;
+      if (open) set(open, false);
+      open = same ? null : b;
+      if (open) set(open, true);
+    });
+    sec.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !open) return;
+      var b = open;
+      set(b, false);
+      open = null;
+      b.focus();
+    });
+  }
+
+  root.HDLV2HealthspanTimelineInvest = { DATA: DATA, html: html, bind: bind };
+})(window);
