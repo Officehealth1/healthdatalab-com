@@ -240,6 +240,7 @@ QUIET = true;
   const g2 = M.yearsByStage(setPerson(M, 2, 70, 'M', 14, 1.20, 0.85, 0).you, 0.85, 1.20, 0)[0];
   const P3 = setPerson(M, 3, 70, 'M', 14, 1.20, 0.85, 0).you, g3 = M.yearsByStage(P3, 0.85, 1.20, 0, 0)[0], cur = M.yearsByStage(P3, 1.20, 1.20, 0, 0)[0];
   const w5 = M.waitCost(P3, 0.85, 1.20, 0, 5), g5 = M.yearsByStage(P3, 0.85, 1.20, 0, 5)[0]; // the Should, checked below
+  const wAll = [1, 5, 10].map((D) => ({ w: M.waitCost(P3, 0.85, 1.20, 0, D), g: M.yearsByStage(P3, 0.85, 1.20, 0, D)[0] })); // Finding 5, below
   QUIET = false;
   ok(cur === 0 && g3 > 0, 'p P3 (man 70, pace 1.20, biological age 84.0) has no green years today and wins some back on Healthy: ' + g3.toFixed(2) + ' (model 2: ' + g2.toFixed(2) + ')');
   QUIET = true;
@@ -255,7 +256,7 @@ QUIET = true;
     }
   }));
   QUIET = false;
-  all('p no cliff: a man of 70 on Healthy, biological age 81.0 to 84.0 in steps of 0.1, neighbours differ by less than 0.5 green years (waits 0, 1, 5)', cliff);
+  all('p no cliff: a man of 70 on Healthy, biological age 81.0 to 84.0 in steps of 0.1, neighbours differ by less than 0.5 green years (waits 0, 1, 5, over this range only; the wait buttons\' own jump lower down, about 72 to 79, predates plan 38: its Finding 6)', cliff);
   QUIET = true;
 
   // plan 37's grid of 120 (report-checks/reach.js): biological age as the page works it out, round(pace × age, 1)
@@ -278,6 +279,8 @@ QUIET = true;
   // the Should: waiting costs a buyer with no green years today something (w5, g5 read with P3 above)
   QUIET = false;
   ok(w5.green && w5.loss > 0.05 && g3 - g5 > 0.05, 'p P3 on Healthy, Wait 5 years: green falls by more than 0.05 (' + g3.toFixed(2) + ' → ' + g5.toFixed(2) + ', the panel\'s loss ' + w5.loss.toFixed(2) + ')');
+  // pinned so a change is a decision, not an accident: only the run of months that starts now counts (Finding 5, Matthew's call)
+  ok(wAll.every((x) => x.g === 0 && x.w.green && x.w.loss === x.w.base && Math.abs(x.w.base - g3) < MONTH / 2), 'p Finding 5: P3 on Healthy loses all ' + g3.toFixed(2) + ' green years on Wait 1, 5 and 10 years');
 }
 
 // Report-shaped people (plan 38 F6): a Full Report's biological age is age + shift, not pace × age.

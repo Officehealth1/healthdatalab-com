@@ -159,8 +159,8 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
   // plan 38: the same man on Healthy has green years starting now, so the panel speaks of green years and a wait costs them
   P = person(85, 'M', 1.20, { model: 3, rate: 0.85, bio: 85 }); html = V.pageHtml(P.cfg); b = wbtns(html);
   const wh = DS.map((D) => M.waitCost(P.S.you, 0.85, 1.20, 0, D));
-  ok(wh[0].green && subOf(b[0]) === f1(wh[0].base) + ' green years' && wh.slice(1).every((x) => x.loss > 0.05) && b.slice(1).every((x, i) => subOf(x) === '−' + f1(wh[i + 1].loss) + ' green years'),
-    'j no green years today, Healthy: "' + f1(wh[0].base) + ' green years" starting now, every wait costs some (plan 38)');
+  ok(wh[0].green && subOf(b[0]) === f1(wh[0].base) + ' green years' && wh.slice(1).every((x) => x.loss > 0.05 && x.loss === wh[0].base) && b.slice(1).every((x, i) => subOf(x) === '−' + f1(wh[i + 1].loss) + ' green years'),
+    'j no green years today, Healthy: "' + f1(wh[0].base) + ' green years" starting now, every wait costs all of them (plan 38 Finding 5)');
   P.S.delay = 10; html = V.pageHtml(P.cfg);
   ok(lineOf(html).startsWith('Costs ' + f1(wh[3].loss) + ' green years') && lineOf(html).endsWith('Green years that pass do not come back.'), 'j the same, Wait 10 years: "' + lineOf(html) + '"');
 
