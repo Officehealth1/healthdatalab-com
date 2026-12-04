@@ -79,6 +79,7 @@ for (const mode of ['full', 'preview']) {
   ok(sec(h) === '' && !/Comprehensive Longevity|htv2-offer|you don't have to do it alone/i.test(h), 'C6 no close: no section, no card word');
   const s = sec(page({ close: Object.assign({}, CLOSE, { was: '' }) }));
   ok(text(s).includes('$297 your investment') && !/normally|<s>/.test(s), 'C7 no struck price when close.was is empty');
+  ok(['javascript:alert(1)', 'http://x.example.test/', ' https://x.example.test/', ''].every((u) => sec(page({ close: Object.assign({}, CLOSE, { url: u }) })) === ''), 'C7 the view links only to https, whatever it is fed (A6, defence in depth)');
   const e = sec(page({ close: { url: 'https://x.example.test/a?b=1&c="><script>', price: '<b>$297</b>', was: '"$397' } }));
   ok(!/<script>|<b>\$297/.test(e) && e.includes('href="https://x.example.test/a?b=1&amp;c=&quot;&gt;&lt;script&gt;"') && e.includes('&lt;b&gt;$297'), 'C11 the address and prices are escaped');
   ok(!/onclick|data-href|location\.href|window\.open/i.test(sec(page({ close: CLOSE }))), 'C11 the button needs no script');
@@ -109,7 +110,9 @@ const BANNED = /mock-?up|october|placeholder|tune|sample/i;
   ok(d.indexOf('<b>It is not medical advice.</b>') < d.indexOf('Method notes') && d.indexOf('Method notes') < d.indexOf('class="htv2-src"'), 'M1 after the three paragraphs, before the sources paragraph');
   ok(text(d).split(LATER3).length === 2 && all.includes(LATER3), 'M1 the model 3 later-stages sentence once, as a bullet');
   ok(/keep ageing at your current pace until you start/.test(all) && /do not come back/.test(all), 'M1 the waiting bullet says what the code does');
-  ok(/national tables/.test(all) && /care study/.test(all), 'M1 stage boundaries from the sources the model names');
+  ok(/UK national life tables/.test(all) && /England's healthy life expectancy/.test(all) && /care study from England/.test(all) && !/UK national tables/.test(all), 'M1 stage boundaries from the sources the model names: years left UK, healthy years England (A6 W1)');
+  ok(!/like for like/.test(all) && /start from the same biological age, today/.test(all), 'M1 no "like for like": today\'s path never counts science (A6 W2)');
+  ok(/added to the new path only; today's path never counts it/.test(all), 'M1 the science bullet says it counts on the new path only (A6 W2)');
   ok(!BANNED.test(text(d)), 'M3 no mock-up, October, placeholder, tune or sample in the disclaimer (model 3)');
   const hrs = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'].map((r) => r + ' ' + K.DEFAULT_HRS[r]).join(', ');
   ok(all.includes(hrs), 'M3 hours together = the model\'s DEFAULT_HRS: "' + hrs + '"');
@@ -129,6 +132,7 @@ const BANNED = /mock-?up|october|placeholder|tune|sample/i;
   ok(/Method notes/.test(d) && items(h).length >= 5, 'M2 model 2: the notes are there');
   ok(!d.replace(/&#39;/g, "'").includes(LATER3) && !/keep ageing at your current pace until you start/.test(all), 'M2 model 2: no model 3 sentence, no waiting bullet');
   ok(/slower pace starts them later/.test(all), 'M2 model 2: the later stages as model 2 draws them');
+  ok(/England's healthy life expectancy/.test(all) && !/like for like/.test(all) && /new path only/.test(all), 'M2 model 2: the same source and science words (A6 W1, W2)');
   ok(!BANNED.test(text(d)), 'M3 no banned word (model 2)');
 }
 {

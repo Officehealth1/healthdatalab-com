@@ -292,15 +292,15 @@
   function notesHtml() {
     var pc = function (v) { return Math.round(v * 100) + '%'; }, c = K.STAGE_TIME.close, d = K.STAGE_TIME.distant;
     var li = [
-      'Your stages start from your biological age today. How many years you have left, and how many of them are healthy, come from the UK national tables for your age and sex; the years needing help at the end follow a care study from England.',
-      'Paths are compared like for like: today\'s path and the new path start from the same biological age, today.' + (SCIENCE ? '' : ' Future science is not counted.'),
+      'Your stages start from your biological age today. How many years you have left comes from the UK national life tables, and how many of them are healthy from England\'s healthy life expectancy, for your age and sex; the years needing help at the end follow a care study from England.',
+      'Today\'s path and the new path start from the same biological age, today.' + (SCIENCE ? '' : ' Future science is not counted.'),
       'A new pace also wins back biological age: about ' + K.recovK + ' years for each 0.1 slower, about two thirds of it in the first ' + K.recovT + ' years.',
       'Loved ones set to "Same as you" follow your pace, including a new path you pick; anyone who shared their own pace keeps theirs. Hours together a week, by relationship: ' + REL.map(function (r) { return r + ' ' + K.DEFAULT_HRS[r]; }).join(', ') + ' (US time-use averages; no UK equivalent exists).',
       'Time together thins as either of you declines. With someone close you keep ' + pc(c[1]) + ' of it in yellow, ' + pc(c[2]) + ' in orange, ' + pc(c[3]) + ' in red and ' + pc(c[4]) + ' in grey; with someone more distant, ' + pc(d[1]) + ', ' + pc(d[2]) + ', ' + pc(d[3]) + ' and ' + pc(d[4]) + '.',
       MODEL3 ? LATER3 : 'The years after green follow your pace: a slower pace starts them later and makes them a little shorter, a faster pace starts them sooner and stretches them. This is an assumption, not a measurement.'
     ];
     if (MODEL3) li.push('Waiting: you keep ageing at your current pace until you start. The older you are when you start, and the faster your pace today, the less of the new pace is still within reach. Green years that end while you wait do not come back with a later start.');
-    if (SCIENCE) li.push('Future science counts only when you move its slider. It starts in ' + K.fsStart + ' and builds up to ' + Math.round(K.fsMax * 100) + '% slower ageing at the "wild" end; a healthier pace earns a larger share of it, and it applies to loved ones\' lanes too.');
+    if (SCIENCE) li.push('Future science counts only when you move its slider. It starts in ' + K.fsStart + ' and builds up to ' + Math.round(K.fsMax * 100) + '% slower ageing at the "wild" end; a healthier pace earns a larger share of it, and it applies to loved ones\' lanes too. It is added to the new path only; today\'s path never counts it.');
     return '<h3 class="htv2-notes-h">Method notes</h3><ul class="htv2-notes">' + li.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
   }
   function discHtml() {
@@ -315,7 +315,7 @@
   /* ---------- plan 39: "You can do this", the design's closing section; Matthew's words, the prices and address from the server ---------- */
   function closeHtml() {
     var c = CFG.close;
-    if (!c || !c.url || !c.price) return '';
+    if (!c || !/^https:\/\//i.test(c.url || '') || !c.price) return ''; // the server checks too; the view never links elsewhere
     return '<section id="htv2-close" class="htv2-sec htv2-band-close" aria-labelledby="htv2-close-h"><h2 id="htv2-close-h">You can do this. And you don\'t have to do it alone.</h2>'
       + '<p>Shifting your path is hard work, and it is work you can do. If you have tried before and it didn\'t last, that often says more about the plan than about you.</p>'
       + '<p>The people who are best at hard things rarely do them alone. Top athletes and business leaders work with coaches and experts, because it raises their odds.</p>'
