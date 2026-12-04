@@ -286,14 +286,44 @@
   // Today's note, word for word (renderStatic, JS:522), with the model's sources sentence (discSources).
   var DISC_SOURCES_1 = 'Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the';
   var DISC = 'Estimates, not predictions. Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the health-conditions curve uses published UK multimorbidity data (Barnett et al., 2012); time-together figures use US time-use survey averages because no UK equivalent exists; the shift response, decline compression and future-science slider are assumptions, not measurements. Your own biological age and pace come from your HealthDataLab report. Your report measures pace against people your own age; this page reads it as years of ageing per calendar year, so the two are close but not the same measure. Everyone else\'s are assumptions you can edit, unless they shared their own. Not medical advice. Its job is to make the years ahead visible so you act on them now.';
+  // plan 37, model 3: drafted, Matthew to approve the words (plan 38 J2); one sentence, as a paragraph or a method note
+  var LATER3 = 'In this version, the years after the green stage keep the same length at any pace; a slower pace moves them out of dependent and bedridden into early limits. Future science is counted like a slower pace.';
+  // Plan 39: the method notes, drafts for Matthew. Every figure is read from the model's knobs, so a changed knob changes the note.
+  function notesHtml() {
+    var pc = function (v) { return Math.round(v * 100) + '%'; }, c = K.STAGE_TIME.close, d = K.STAGE_TIME.distant;
+    var li = [
+      'Your stages start from your biological age today. How many years you have left comes from the UK national life tables, and how many of them are healthy from England\'s healthy life expectancy, for your age and sex; the years needing help at the end follow a care study from England.',
+      'Today\'s path and the new path start from the same biological age, today.' + (SCIENCE ? '' : ' Future science is not counted.'),
+      'A new pace also wins back biological age: about ' + K.recovK + ' years for each 0.1 slower, about two thirds of it in the first ' + K.recovT + ' years.',
+      'Loved ones set to "Same as you" follow your pace, including a new path you pick; anyone who shared their own pace keeps theirs. Hours together a week, by relationship: ' + REL.map(function (r) { return r + ' ' + K.DEFAULT_HRS[r]; }).join(', ') + ' (US time-use averages; no UK equivalent exists).',
+      'Time together thins as either of you declines. With someone close you keep ' + pc(c[1]) + ' of it in yellow, ' + pc(c[2]) + ' in orange, ' + pc(c[3]) + ' in red and ' + pc(c[4]) + ' in grey; with someone more distant, ' + pc(d[1]) + ', ' + pc(d[2]) + ', ' + pc(d[3]) + ' and ' + pc(d[4]) + '.',
+      MODEL3 ? LATER3 : 'The years after green follow your pace: a slower pace starts them later and makes them a little shorter, a faster pace starts them sooner and stretches them. This is an assumption, not a measurement.'
+    ];
+    if (MODEL3) li.push('Waiting: you keep ageing at your current pace until you start. The older you are when you start, and the faster your pace today, the less of the new pace is still within reach. Green years that end while you wait do not come back with a later start.');
+    if (SCIENCE) li.push('Future science counts only when you move its slider. It starts in ' + K.fsStart + ' and builds up to ' + Math.round(K.fsMax * 100) + '% slower ageing at the "wild" end; a healthier pace earns a larger share of it, and it applies to loved ones\' lanes too. It is added to the new path only; today\'s path never counts it.');
+    return '<h3 class="htv2-notes-h">Method notes</h3><ul class="htv2-notes">' + li.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+  }
   function discHtml() {
+    var notes = CFG.notes && MODEL2; // model 1's boundaries are not the national tables: no notes there
     return '<details class="htv2-disc"><summary>How this is calculated, and what it cannot tell you</summary>'
       + '<p><b>These are estimates, not predictions.</b> Nobody can know your future, and every person is different. This dashboard is educational: it shows possible futures so you can think about your own.</p>'
       + '<p>It was built from published statistics and research on longevity and the factors that shape healthspan and lifespan.</p>'
       + '<p><b>It is not medical advice.</b> If you have a health concern, speak to a qualified health professional. If you are already under the care of one, talk to them before changing your health habits or lifestyle, and never change or stop a medication without their advice.</p>'
-      // plan 37, model 3: drafted, Matthew to approve the words
-      + (MODEL3 ? '<p>In this version, the years after the green stage keep the same length at any pace; a slower pace moves them out of dependent and bedridden into early limits. Future science is counted like a slower pace.</p>' : '')
+      + (notes ? notesHtml() : MODEL3 ? '<p>' + esc(LATER3) + '</p>' : '')
       + '<p class="htv2-src">' + esc(DISC.replace(DISC_SOURCES_1, M.discSources())) + '</p></details>';
+  }
+  /* ---------- plan 39: "You can do this", the design's closing section; Matthew's words, the prices and address from the server ---------- */
+  function closeHtml() {
+    var c = CFG.close;
+    if (!c || !/^https:\/\//i.test(c.url || '') || !c.price) return ''; // the server checks too; the view never links elsewhere
+    return '<section id="htv2-close" class="htv2-sec htv2-band-close" aria-labelledby="htv2-close-h"><h2 id="htv2-close-h">You can do this. And you don\'t have to do it alone.</h2>'
+      + '<p>Shifting your path is hard work, and it is work you can do. If you have tried before and it didn\'t last, that often says more about the plan than about you.</p>'
+      + '<p>The people who are best at hard things rarely do them alone. Top athletes and business leaders work with coaches and experts, because it raises their odds.</p>'
+      + '<p>That is what we are here for: helping people who are keen to change, and looking at you as a whole person. Your body, your routines and your reasons.</p>'
+      + '<div class="htv2-offer"><p class="htv2-offer-eye">Want the best odds of making it stick?</p><h3>The Comprehensive Longevity Report</h3>'
+      + '<ul><li>Two consultations with a longevity expert, Matthew D\'haemer</li><li>A more in-depth report on what is ageing you fastest</li><li>A 6-week flight plan that adapts to you</li></ul>'
+      + '<p class="htv2-offer-price"><b>' + esc(c.price) + '</b> your investment' + (c.was ? ' <span>(normally <s>' + esc(c.was) + '</s>)</span>' : '') + '</p>'
+      + '<a class="ht-btn htv2-offer-btn" href="' + esc(c.url) + '">Book my Comprehensive Report</a></div></section>';
   }
   function titleHtml(t) { var w = String(t || 'Healthspan Timeline').split(' '), last = w.pop(); return (w.length ? esc(w.join(' ')) + ' ' : '') + '<em>' + esc(last) + '</em>'; }
   function pageHtml(cfg) {
@@ -316,6 +346,7 @@
       + (MODEL3 ? '<p class="htv2-note">A week here means 112 hours together: seven days of 16 waking hours.</p>' : '')
       + '<div id="htv2-lanes">' + lanesHtml(F) + '</div></section>'
       + (root.HDLV2HealthspanTimelineInvest ? root.HDLV2HealthspanTimelineInvest.html() : '') // plan 37: loaded only with hdlv2_ff_ht_invest on
+      + closeHtml()
       + '<section id="htv2-disc" class="htv2-sec htv2-band-off">' + discHtml() + '</section>'
       + '</div></div>'
       + '<p class="htv2-foot">' + (cfg.partner_line ? esc(cfg.partner_line) + ' · ' : '') + '<a href="https://healthdatalab.com/terms">Terms</a> · <a href="https://healthdatalab.com/privacy">Privacy</a></p>';

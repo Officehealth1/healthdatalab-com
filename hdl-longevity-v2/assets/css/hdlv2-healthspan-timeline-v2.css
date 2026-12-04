@@ -211,6 +211,22 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
 .hdlv2-ht--v2 .htv2-disc summary{cursor:pointer;font:500 24px/1.3 var(--v2-display);color:var(--v2-ink)}
 .hdlv2-ht--v2 .htv2-disc p{max-width:70ch;margin-top:12px;font-size:15.5px}
 .hdlv2-ht--v2 .htv2-src{font-size:14px}
+/* plan 39: the method notes inside the disclaimer */
+.hdlv2-ht--v2 .htv2-notes-h{margin-top:20px;font:600 15.5px/1.4 var(--v2-body);color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-notes{max-width:70ch;margin:8px 0 0;padding-left:20px;font-size:15px}
+.hdlv2-ht--v2 .htv2-notes li{margin-top:6px}
+
+/* plan 39: the closing section, a navy band with a white offer card (design v8 L284, L520-537); the button is .ht-btn */
+.hdlv2-ht--v2 .htv2-band-close{background:var(--v2-navy);box-shadow:0 0 0 100vmax var(--v2-navy);clip-path:inset(0 -100vmax);color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-band-close h2{color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-band-close > p{max-width:62ch;margin-top:14px;color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-offer{max-width:560px;margin-top:32px;padding:28px;border-radius:18px;background:var(--v2-white);color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-offer-eye{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--v2-btn)}
+.hdlv2-ht--v2 .htv2-offer h3{margin-top:6px;font:500 30px/1.15 var(--v2-display);color:var(--v2-navy)}
+.hdlv2-ht--v2 .htv2-offer ul{margin:14px 0 0;padding-left:20px}
+.hdlv2-ht--v2 .htv2-offer li{margin-top:6px}
+.hdlv2-ht--v2 .htv2-offer-price{margin:18px 0 18px}
+.hdlv2-ht--v2 .htv2-offer-price b{margin-right:6px;font:500 34px/1 var(--v2-display);color:var(--v2-navy)}
 .hdlv2-ht--v2 .htv2-foot{padding:24px 0 40px;font-size:13px}
 
 @media (max-width:940px){
@@ -221,6 +237,7 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
   .hdlv2-ht--v2 .htv2-card{box-shadow:none;outline:1px solid var(--v2-line)}
   .hdlv2-ht--v2 .htv2-hero-img{aspect-ratio:3/2;background-image:url(../images/healthspan-fork-2026-12-phone.jpg)}
   .hdlv2-ht--v2 .htv2-sec{padding:44px 0}
+  .hdlv2-ht--v2 .htv2-offer{padding:22px 18px}
   .hdlv2-ht--v2 .htv2-tv{font-size:38px}
   .hdlv2-ht--v2 .htv2-presets{grid-template-columns:1fr 1fr}
   .hdlv2-ht--v2 .htv2-axis,.hdlv2-ht--v2 .htv2-lane{grid-template-columns:96px minmax(0,1fr) 128px}
