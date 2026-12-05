@@ -2,7 +2,7 @@
  * HDL V2 — Healthspan Timeline, the invest section "Invest a little now, or a lot later" (plan 37, PR 2).
  *
  * Loaded only with the option hdlv2_ff_ht_invest on and the new design (class-hdlv2-healthspan-timeline.php),
- * before the new view, which draws html() after "Time with the people you love" and hands the section to bind().
+ * before the new view, which draws html() after "Time with loved ones" and hands the section to bind().
  * Off, none of this is in the page. The section is the same for every visitor: nothing here reads the model.
  *
  * DATA is the one list every number on the section comes from. Each entry that carries a number names its
@@ -18,15 +18,16 @@
 
   var DATA = {
     key: ['Looked after their health in midlife', 'Did not'],
+    // Men's figures on the bars, women's in the note (plan 40, A6). Gibson has one figure for men and women together, so no label.
     bars: [
-      { title: 'Healthcare costs a year, after 65', unit: '$', vals: [6065, 10029],
+      { title: 'Healthcare costs a year, after 65', unit: '$', vals: [7569, 12811],
         icon: '<path d="M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="12" r="2.5"/>',
-        info: 'US study of 19,571 people. Fitness was measured at about age 49, and Medicare costs about 22 years later. Women shown. Men: $7,569 against $12,811. Bachmann and colleagues, 2015.',
+        info: 'US study of 19,571 people. Fitness was measured at about age 49, and Medicare costs about 22 years later. Men shown. Women: $6,065 against $10,029. Bachmann and colleagues, 2015.',
         source: 'Bachmann and colleagues, J Am Coll Cardiol, corrected figures (erratum 2015;66(20):2269)', year: 2015,
         page: 'https://pubmed.ncbi.nlm.nih.gov/26493659/', checked: CHECKED },
-      { title: 'Years free of major disease, from 50', unit: 'y', vals: [34.4, 23.7],
+      { title: 'Years free of major disease, from 50', unit: 'y', vals: [31.1, 23.5],
         icon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-        info: '111,562 US health professionals followed for up to 34 years. Years free of diabetes, cardiovascular disease and cancer. Women with 4 or 5 healthy habits against none. Men: 31.1 against 23.5 years. Li and colleagues, BMJ, 2020.',
+        info: '111,562 US health professionals followed for up to 34 years. Years free of diabetes, cardiovascular disease and cancer. People with 4 or 5 healthy habits against none. Men shown. Women: 34.4 against 23.7 years. Li and colleagues, BMJ, 2020.',
         source: 'Li and colleagues, BMJ', year: 2020,
         page: ['https://pubmed.ncbi.nlm.nih.gov/31915124/', 'https://europepmc.org/article/PMC/PMC7190036'], checked: CHECKED },
       { title: 'Risk of moving into a nursing home', unit: 'x', vals: [1, 1.43], warn: true,
@@ -91,11 +92,14 @@
     return '<div class="htv2-inv-chg"><span class="htv2-inv-chl">' + label + '</span>' + btns + '</div>' + notes;
   }
 
+  // plan 40 (A5): the new view puts the section's film here, beside the heading, or nothing
+  var FILM_SLOT = '<!--htv2-film-->';
+
   // Every string here is a constant of this file, so nothing is escaped; anything read from the page data would need esc().
   function html() {
     var n = DATA.bars.length;
     return '<section id="htv2-invest" class="htv2-sec htv2-band-invest" aria-labelledby="htv2-invest-h">'
-      + '<h2 id="htv2-invest-h">' + svg('htv2-ico', '<path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>') + 'Invest a little now, or a lot later</h2>'
+      + '<div class="htv2-head-row"><h2 id="htv2-invest-h">' + svg('htv2-ico', '<path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>') + 'Invest a little now, or a lot later</h2>' + FILM_SLOT + '</div>'
       + '<div class="htv2-inv-key"><span><i></i>' + DATA.key[0] + '</span><span><i class="htv2-inv-not"></i>' + DATA.key[1] + '</span></div>'
       + '<div class="htv2-inv-cols">' + DATA.bars.map(column).join('') + '</div>'
       + '<div class="htv2-inv-chips">'
@@ -131,5 +135,5 @@
     });
   }
 
-  root.HDLV2HealthspanTimelineInvest = { DATA: DATA, html: html, bind: bind };
+  root.HDLV2HealthspanTimelineInvest = { DATA: DATA, FILM_SLOT: FILM_SLOT, html: html, bind: bind };
 })(window);

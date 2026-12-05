@@ -4,7 +4,7 @@
  * section file (assets/js/hdlv2-healthspan-timeline-invest.js) and the REAL new view in one vm (grid.js's clock).
  *
  *   a  switch: the section file loaded (the server enqueues it only with hdlv2_ff_ht_invest on, test-invest-page.php)
- *      puts the section after "Time with the people you love", before the disclaimer; without the file, nothing
+ *      puts the section after "Time with loved ones", before the disclaimer; without the file, nothing
  *   b  one currency: no £, € or "pounds" in the section but the one rate sentence the plan asks for; every
  *      amount carries $; each dollar figure is its UK price times the one dated rate
  *   c  checked figures only: every number in the section comes from the file's one data list; each entry that
@@ -58,7 +58,7 @@ const sectionOf = (h) => { const a = h.indexOf('<section id="htv2-invest"'); ret
 /* ---------- a. where it sits, and only with the file ---------- */
 const P = page(ctx), sec = sectionOf(P), T = text(sec);
 const at = (s) => P.indexOf(s);
-ok(sec !== '' && at('id="htv2-loved"') < at('id="htv2-invest"') && at('id="htv2-invest"') < at('id="htv2-disc"'), 'a the section sits after "Time with the people you love" and before the disclaimer');
+ok(sec !== '' && at('id="htv2-loved"') < at('id="htv2-invest"') && at('id="htv2-invest"') < at('id="htv2-disc"'), 'a the section sits after "Time with loved ones" and before the disclaimer');
 const between = P.slice(P.lastIndexOf('<section', at('id="htv2-loved"')), at('<section id="htv2-invest"'));
 ok(/<\/section>\s*$/.test(between) && (between.match(/<section/g) || []).length === (between.match(/<\/section>/g) || []).length, 'a it is its own section: the loved ones\' section has closed before it starts');
 ok(/<section id="htv2-invest" class="htv2-sec htv2-band-invest" aria-labelledby="htv2-invest-h">/.test(sec) && /<h2 id="htv2-invest-h">[\s\S]*Invest a little now, or a lot later<\/h2>/.test(sec), 'a a named section with its heading: "Invest a little now, or a lot later"');
@@ -102,18 +102,18 @@ ok(KEPT.every((k) => tokens.has(k)), 'c the kept figures are on the page: ' + KE
 const DROPPED = ['31', '22,600', '1,500', '67,600', '52', '2,000', '8,000', '4,000', '100,000'];
 ok(DROPPED.every((k) => !tokens.has(k)) && !/Lottie|Help at home|Live-in carer|heart disease|in the UK\. One in seven/.test(T), 'c the dropped figures are not: no Lottie price, no "52 studies", no unconverted UK price, no "heart disease"');
 ok(T.includes('across 34 studies') && T.includes('cardiovascular disease') && T.includes('65-year-olds in England') && T.includes('$10,420 or more'), 'c the words the sources asked for: "across 34 studies", "cardiovascular disease", "in England", "or more"');
-ok(D.bars.length === 3 && D.bars.every((b) => T.includes(deltaOf(b))) && ['40% less', '+10.7 years', '43% higher'].every((d) => T.includes(d)), 'c each result follows from its bars: 40% less, +10.7 years, 43% higher');
+ok(D.bars.length === 3 && D.bars.every((b) => T.includes(deltaOf(b))) && ['41% less', '+7.6 years', '43% higher'].every((d) => T.includes(d)), 'c each result follows from its bars (plan 40: men\'s figures on the first two): 41% less, +7.6 years, 43% higher');
 const widthsOk = D.bars.every((b) => {
   const col = sec.split('class="htv2-inv-col"')[D.bars.indexOf(b) + 1] || '', w = [...col.matchAll(/width:([\d.]+)%/g)].map((m) => +m[1]), mx = Math.max(...b.vals);
   return w.length === 2 && b.vals.every((v, i) => Math.abs(w[i] - 100 * v / mx) < 0.06);
 });
 ok(widthsOk, 'c each bar\'s length is its figure over the larger of its pair');
-ok(D.bars.map((b) => b.vals.map((v) => shown(b, v)).join(' / ')).join(' · ') === '$6,065 / $10,029 · 34.4 / 23.7 · 1.00× / 1.43×', 'c the three bar pairs, as drawn: $6,065 / $10,029 · 34.4 / 23.7 · 1.00× / 1.43×');
+ok(D.bars.map((b) => b.vals.map((v) => shown(b, v)).join(' / ')).join(' · ') === '$7,569 / $12,811 · 31.1 / 23.5 · 1.00× / 1.43×', 'c the three bar pairs, as drawn (plan 40: men\'s figures on the first two): $7,569 / $12,811 · 31.1 / 23.5 · 1.00× / 1.43×');
 
 /* ---------- d. compact, in-page notes ---------- */
 const visible = text(sec.replace(/<(p|div)\b[^>]*\shidden[^>]*>[\s\S]*?<\/\1>/g, ' '));
 ['Invest a little now, or a lot later', 'Looked after their health in midlife', 'Did not', 'Healthcare costs a year, after 65', 'Years free of major disease, from 50', 'Risk of moving into a nursing home',
-  '$6,065', '$10,029', '34.4', '23.7', '1.00×', '1.43×', '40% less', '+10.7 years', '43% higher', 'Paying later can mean', 'Stairlift', 'Care home', 'Investing early asks for', 'Time', 'Effort', 'across 34 studies']
+  '$7,569', '$12,811', '31.1', '23.5', '1.00×', '1.43×', '41% less', '+7.6 years', '43% higher', 'Paying later can mean', 'Stairlift', 'Care home', 'Investing early asks for', 'Time', 'Effort', 'across 34 studies']
   .forEach((s) => ok(visible.includes(s), 'd shown by default: "' + s + '"'));
 const notes = entries.filter((e) => e.info || (e.label && e.text));
 ok(notes.length === 7 && notes.every((e) => !visible.includes(e.info || e.text)) && !visible.includes(RATE), 'd every note is hidden by default: the three study notes, the four button notes and the rate (' + notes.length + ')');

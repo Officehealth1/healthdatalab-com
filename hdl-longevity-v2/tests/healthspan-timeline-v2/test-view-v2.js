@@ -15,9 +15,10 @@
  *   g  "Edit people" and "Remove" are never hidden by a breakpoint
  *   h  storage: today's saved shape loads, and the new view saves the same shape
  *   i  today's path is the fixed reference
- *   j  year ticks and decade numbers under every lane
+ *   j  year lines inside every lane bar (plan 40: they replace the tick row under it), decade numbers under it
  *   k  the disclaimer in a <details> with its summary named; today's sources sentence kept
- *   l  preview: loved ones blurred, the server's lock line and button; links and pack lines when on
+ *   l  preview: loved ones veiled, today's lock box gone (plan 40: one pop-up, test-call-1205.js P); links and
+ *      pack lines when on
  *
  * Run:  node tests/healthspan-timeline-v2/test-view-v2.js
  */
@@ -181,8 +182,8 @@ ok(/"md5": "79828cf2d87f35ed4f9b9740414a0139"/.test(read('tests/healthspan-timel
 const at = s => page.indexOf(s);
 ok(at('class="ht-top"') > -1 && at('class="ht-top"') < at('htv2-hero') && at('htv2-hero') < at('id="htv2-current"') && at('id="htv2-current"') < at('id="htv2-shift"')
   && at('id="htv2-shift"') < at('id="htv2-loved"') && at('id="htv2-loved"') < at('id="htv2-disc"'), 'd sections in the mock-up\'s order: header, hero, current path, shifting, loved ones, disclaimer');
-ok(at('id="htv2-current"') < at('class="htv2-side"') && at('class="htv2-side"') < at('id="htv2-shift"'), 'd the side panel comes right after "Your current path" (its place on a phone)');
-ok(/<h2[^>]*>.*Your current path<\/h2>/.test(page) && /<h2[^>]*>.*How shifting your path affects you<\/h2>/.test(page) && /<h2[^>]*>.*Time with the people you love<\/h2>/.test(page), 'd the mock-up\'s headings');
+ok(at('id="htv2-current"') < at('class="htv2-side"') && at('class="htv2-side"') < at('id="htv2-shift"'), 'd the side panel comes right after "Probable path" (its place on a phone)');
+ok(/<h2[^>]*>.*Probable path<\/h2>/.test(page) && /<h2[^>]*>.*Potential<\/h2>/.test(page) && /<h2[^>]*>.*Time with loved ones<\/h2>/.test(page), 'd the headings from Matthew\'s 12-05 call (plan 40; the mock-up\'s were "Your current path", "How shifting your path affects you", "Time with the people you love")');
 ok(/id="htv2-shift" class="[^"]*htv2-band-shift/.test(page) && /id="htv2-loved" class="[^"]*htv2-band-loved/.test(page) && /id="htv2-disc" class="[^"]*htv2-band-off/.test(page), 'd band classes on the three bands');
 const tok = name => { const m = css.match(new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})')); return m ? m[1].toLowerCase() : null; };
 ok(tok('v2-band-shift') === '#e9f4f1' && tok('v2-band-loved') === '#fbeeee' && tok('v2-off') === '#f9f7f4', 'd band colours: faint teal-green #e9f4f1, faint pink #fbeeee, off-white #f9f7f4');
@@ -275,7 +276,7 @@ P = person(58, 'F', 1.1);
 page = V.pageHtml(P.cfg);
 const lanes = page.split('class="htv2-lane').slice(1);
 ok(lanes.length === 1 + P.S.people.length, 'j one lane for you and one for each loved one (' + lanes.length + ')');
-ok(lanes.every(l => /class="htv2-ticks" style="--n:\d+"/.test(l)), 'j year ticks under every lane');
+ok(lanes.every(l => /<div class="htv2-lbar"[^>]*>[\s\S]*?<i class="htv2-yl" style="left:[\d.]+%;width:[\d.]+%;--n:\d+"><\/i>[\s\S]*?<\/div>/.test(l) && !/htv2-ticks/.test(l)), 'j year lines inside every lane bar, no tick row under it (plan 40, test-call-1205 B1)');
 const you = P.S.you, lh = V.laneHtml(you, NOW_Y, NOW_Y + 40);
 const decs = (lh.match(/class="htv2-dec" style="left:[\d.]+%">(\d+)</g) || []).map(s => +s.match(/>(\d+)</)[1]);
 const lc = V.laneStages(you, NOW_Y, NOW_Y + 40, false), lr = V.laneStages(you, NOW_Y, NOW_Y + 40, true), alive = v => v >= 1 && v <= 5;
@@ -297,8 +298,8 @@ ok(want && text(disc).includes(text(want.replace(/'/g, '&#39;'))), 'k today\'s n
 P = person(58, 'F', 1.1, { mode: 'preview' });
 page = V.pageHtml(P.cfg);
 const others = (page.match(/<div class="htv2-others[^"]*"[^>]*>/) || [''])[0];
-ok(/htv2-blur/.test(others) && /aria-hidden="true"/.test(others) && / inert/.test(others), 'l preview: the loved ones are blurred, hidden from screen readers and inert');
-ok(page.includes(M.lockHtml(OFFER)), 'l preview: today\'s lock line and button, from the server');
+ok(/htv2-veil/.test(others) && /aria-hidden="true"/.test(others) && / inert/.test(others), 'l preview: the loved ones are veiled, hidden from screen readers and inert');
+ok(!page.includes(M.lockHtml(OFFER)) && !/class="htv2-lock"/.test(page) && (page.match(/class="htv2-pop"/g) || []).length === 1, 'l preview: today\'s lock box is gone, one pop-up in its place (plan 40 A8; its words: test-call-1205.js P)');
 ok(!/htv2-edit/.test(page), 'l preview: no "Edit people" (nothing to edit until bought)');
 ok(page.includes('id="htv2-y-rate0"') && page.includes('id="htv2-y-born"'), 'l preview: the name, born, sex and pace fields');
 P = person(58, 'F', 1.1, { mode: 'preview', cfg: { wait_line: 'Your report is being written.' } });

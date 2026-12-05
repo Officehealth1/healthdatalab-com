@@ -5,8 +5,15 @@
  * Plan 37: on model 3 (hdlv2_ht_model = '3') the side panel asks "What if you wait?", and the page adds the green
  * share, the 112-hour line and one disclaimer sentence; on models 1 and 2 the page is Part A's.
  * That file stays idle on this page (it boots on #hdlv2-ht-root; this root is #hdlv2-ht-root-v2).
- * Same data (window.HDLV2_HT), same saved state (hs-state-<id>, today's shape), same lock line, links
- * and family pack. tests/healthspan-timeline-v2 pins the figures to today's view.
+ * Same data (window.HDLV2_HT), same saved state (hs-state-<id>, today's shape), same links and family
+ * pack. tests/healthspan-timeline-v2 pins the figures to today's view.
+ * Plan 40 (Matthew's call, 2026-12-05): his headings and his "Potential" paragraph, the panel "Change your numbers";
+ * the words wait his written OK for LIVE, so they show only where this design is switched on. "Your trajectory" is
+ * back: the report's chart engine (hdl-trajectory-chart-hero.js, shared, never edited) and the new path's line from
+ * hdlv2-healthspan-timeline-traj.js, both loaded before this file.
+ * Plan 40 (A5): a short film per section where hdlv2_ht_films names one, played as the Stage 1 guide plays its own.
+ * Plan 40 (A8): the free view veils Potential's figures, the other lanes and the panel's controls, with one pop-up
+ * built here from HDLV2_HT.offer.kind; the lock words stay today's, as the old look prints them.
  */
 (function (root) {
   'use strict';
@@ -53,9 +60,10 @@
   }
   // Today's path keeps its width (half the track: room for a path twice as long); only a chosen path that would not fit rescales both.
   function barScale(tot, rtot) { var span = Math.max(2 * rtot, tot) || 1; return { cur: 100 * tot / span, ref: 100 * rtot / span }; }
-  // one stage per calendar year at mid-year, as today's lanes draw a year cell (JS:343-345); only the buyer's new path waits
-  function laneStages(p, from, to, ref) {
-    var out = [], r = ref ? rate0Of(p) : rateOf(p), r0 = rate0Of(p), fs = ref ? 0 : fsFrac(), D = !ref && p === S.you ? delay() : 0;
+  // one stage per calendar year at mid-year, as today's lanes draw a year cell (JS:343-345); only the buyer's new path waits.
+  // noSci: the new path without future science, what the years science adds are counted against
+  function laneStages(p, from, to, ref, noSci) {
+    var out = [], r = ref ? rate0Of(p) : rateOf(p), r0 = rate0Of(p), fs = ref || noSci ? 0 : fsFrac(), D = !ref && p === S.you ? delay() : 0;
     for (var y = from; y < to; y++) out.push(M.stageAtRate(p, y + 0.5, r, r0, fs, D));
     return out;
   }
@@ -65,23 +73,59 @@
     pin: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     rise: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    chart: '<path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 6-6"/>',
     sliders: '<path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="16" r="2"/>'
   };
   function icon(k) { return '<svg class="htv2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICON[k] + '</svg>'; }
+
+  /* ---------- plan 40 (A5): a section's film, the Stage 1 guide's picture and play mark (altituding report-start) ---------- */
+  // each film is named for its section by the section's heading; the intro, for the page, in the design's words (v8 L442)
+  var FILMS = { intro: 'how to use your timeline', probable: 'Probable path', potential: 'Potential', loved: 'Time with loved ones', invest: 'Invest a little now, or a lot later', panel: 'Change your numbers' };
+  var PLAY = '<svg aria-hidden="true" focusable="false" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20"/><path d="M16 12l13 8-13 8z"/></svg>';
+  // The server has checked the id and the picture; checked again here, so a bad one prints nothing. Before a press the page
+  // asks the video host for nothing: the player keeps its address in data-src, and the picture is the server's or none.
+  function filmHtml(key) {
+    var f = CFG.films && CFG.films[key], id = f && typeof f.id === 'string' ? f.id : '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return '';
+    var img = typeof f.image === 'string' && /^https:\/\//i.test(f.image) ? f.image : '', name = esc(FILMS[key]);
+    return '<details class="htv2-film' + (key === 'intro' ? ' htv2-film-intro' : '') + '"><summary><span class="htv2-film-pic' + (img ? '' : ' htv2-film-plain') + '">'
+      + (img ? '<img src="' + esc(img) + '" alt="" width="160" height="90" loading="lazy">' : '') + PLAY + '</span>'
+      + '<span class="htv2-sr htv2-film-on">Play the video: ' + name + '</span><span class="htv2-film-off">Close the video<span class="htv2-sr">: ' + name + '</span></span></summary>'
+      + '<iframe data-src="' + esc('https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&cc_load_policy=1') + '" title="Video: ' + name
+      + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></details>';
+  }
+  // The guide's way: the address on open; on close an empty copy of the player, so the film stops and Back stays one step.
+  function filmToggle() {
+    var frame = this.querySelector('iframe');
+    if (this.open) { if (!frame.hasAttribute('src')) frame.setAttribute('src', frame.getAttribute('data-src')); return; }
+    var empty = frame.cloneNode(false); empty.removeAttribute('src'); frame.parentNode.replaceChild(empty, frame);
+  }
   function seg(v, i, share, label) {
     return '<i class="htv2-seg' + (i === 3 ? ' htv2-seg-r' : '') + '" style="--c:' + STAGES[i].hex + ';width:' + share.toFixed(2) + '%">' + (label ? '<span class="htv2-seg-l">' + v.toFixed(0) + 'y</span>' : '') + '</i>';
   }
-  // A path as one bar: each stage its share; the label is today's ("Ny", 2 years or more) where the part is wide enough to hold it.
-  function stackBar(vals, cls, width) {
-    var t = sum(vals) || 1;
-    return '<div class="htv2-bar ' + cls + '" style="width:' + width.toFixed(2) + '%">' + vals.map(function (v, i) { return seg(v, i, 100 * v / t, v >= 2 && v / t * width >= 7); }).join('') + '</div>';
+  // plan 40: inside every bar a fine line at the end of each year and a darker one at each decade of age (design v8 L342-343)
+  var decLine = function (x) { return '<i class="htv2-dl" style="left:' + x.toFixed(2) + '%"></i>'; };
+  // A path as one bar: each stage its share, then the years future science adds to it (add, science on) in purple stripes
+  // (design v8 L725-726). The label is today's ("Ny", 2 years or more) where the stage's solid part is wide enough to hold it.
+  function stackBar(vals, cls, width, add) {
+    var t = sum(vals), u = t || 1, age = NOW_F - S.you.born, out = '';
+    vals.forEach(function (v, i) {
+      var a = add ? add[i] : 0;
+      out += seg(v, i, 100 * (v - a) / u, v >= 2 && (v - a) / u * width >= 7);
+      if (a) out += '<i class="htv2-seg htv2-plus" style="--c:' + STAGES[i].hex + ';width:' + (100 * a / u).toFixed(2) + '%"></i>';
+    });
+    if (t) out += '<i class="htv2-yl" style="--n:' + t.toFixed(3) + '"></i>';
+    for (var d = Math.ceil((age + 0.5) / 10) * 10; d - age < t; d += 10) out += decLine(100 * (d - age) / u); // none within half a year of today
+    return '<div class="htv2-bar ' + cls + '" style="width:' + width.toFixed(2) + '%">' + out + '</div>';
   }
-  function legendHtml() { return '<p class="htv2-legend">' + STAGES.map(function (s) { return '<span><i style="--c:' + s.hex + '"></i>' + s.name + ' · ' + s.label + '</span>'; }).join('') + '</p>'; }
+  // the purple's word (addendum 8: colour alone is not enough), only while the science slider is above 0
+  var SCI_KEY = '<span><i style="--c:var(--v2-purple)"></i>Purple: years future science may add</span>';
+  function legendHtml(sci) { return '<p class="htv2-legend">' + STAGES.map(function (s) { return '<span><i style="--c:' + s.hex + '"></i>' + s.name + ' · ' + s.label + '</span>'; }).join('') + (sci ? SCI_KEY : '') + '</p>'; }
   function lifeHtml(Y) {
     return Y.life != null ? '<span>lifestyle <b>' + Y.life + '/5</b></span>' : S.mode === 'preview' ? '<span>lifestyle · with the ' + rn('paid', 'Full Report') + '</span>' : '';
   }
 
-  /* ---------- "Your current path" ---------- */
+  /* ---------- "Probable path" ---------- */
   function currentBody(F) {
     var Y = S.you, st = F.stage, pill = st >= 1 && st <= 5 ? '<span class="htv2-pill" style="--c:' + STAGES[st - 1].hex + '">' + STAGES[st - 1].name + ' · ' + STAGES[st - 1].label + '</span>' : '';
     var span = F.rtot || 1, ages = '<span style="left:0">today</span>';
@@ -103,19 +147,68 @@
       + M.waitHtml(S.wait);
   }
 
-  /* ---------- "How shifting your path affects you" ---------- */
+  /* ---------- "Your trajectory" (plan 40): the report's chart, the first block of the main column ---------- */
+  var NEW_PATH = '#3d8da0'; // the new path's line and its key, the old look's teal
+  // what the drawing stands for, for screen readers: today's path, and the new path once one is drawn
+  function trajSum(F) {
+    var s = 'Today\'s path at ' + F.r0.toFixed(2) + '×: ' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green.';
+    var D = delay(), start = D > 0 && F.r < F.r0 ? ', starting in ' + yrs(D) : ''; // the model's rule 1: a wait counts only on a slower path
+    return S.mode !== 'full' || Math.abs(F.r - F.r0) < 0.005 ? s
+      : s + ' New path at ' + F.r.toFixed(2) + '×' + (S.fs ? ' with future science' : '') + start + ': ' + F.tot.toFixed(0) + ' years left, ' + F.cur[0].toFixed(0) + ' of them green.';
+  }
+  function trajHtml(F) {
+    return '<section id="htv2-traj" class="htv2-sec" aria-labelledby="htv2-traj-h"><div class="htv2-head-row"><h2 id="htv2-traj-h">' + icon('chart') + 'Your trajectory</h2>' + filmHtml('intro') + '</div>'
+      + '<p class="htv2-sr" id="htv2-traj-sum">' + esc(trajSum(F)) + '</p><div class="htv2-traj-box" id="htv2-traj-box" aria-hidden="true"></div></section>';
+  }
+  // The engine is drawn once per age and today's pace, as the old look draws it (renderTraj, hdlv2-healthspan-timeline.js),
+  // and is never touched after. Only the new-path line moves, on a pace or a path press: the traj file takes no input for
+  // future science or the wait. The free view draws today's curve only.
+  var trajKey = '', trajLine = null, trajLast = null, trajRate = null;
+  function renderTraj(F) {
+    var E = root.HDLTrajectoryChart, T = root.HDLV2HealthspanTimelineTraj, box = E && $('#htv2-traj-box');
+    if (!box) return;
+    $('#htv2-traj-sum').textContent = trajSum(F);
+    var age = NOW_Y - S.you.born, r0 = +S.you.rate0;
+    if (age + '|' + r0 !== trajKey) {
+      E.render(box, { chronoAge: age, agingRate: r0, showBands: true, showProjections: true });
+      trajKey = age + '|' + r0; trajLine = trajLast = trajRate = null;
+      // the engine leaves its two callouts at opacity 0 for the landing page's fade; nothing fades them in here
+      box.querySelectorAll('[data-hdl="green-callout"],[data-hdl="red-callout"]').forEach(function (g) { g.setAttribute('opacity', '1'); });
+      var svg = box.querySelector('svg'), key = box.querySelector('[data-hdl="legend"]');
+      if (T && svg && S.mode === 'full') {
+        trajLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        [['data-ht', 'new-path'], ['fill', 'none'], ['stroke', NEW_PATH], ['stroke-width', '3']].forEach(function (a) { trajLine.setAttribute(a[0], a[1]); });
+        svg.appendChild(trajLine);
+        if (key) {
+          var it = document.createElement('div');
+          it.setAttribute('data-ht', 'new-path-key'); it.style.cssText = 'display:flex;align-items:center;gap:6px;';
+          it.innerHTML = '<span style="display:inline-block;width:18px;height:0;border-top:3px solid ' + NEW_PATH + ';"></span><span>New path</span>';
+          key.appendChild(it);
+        }
+      }
+    }
+    if (trajLine && +S.you.rate !== trajRate) {
+      var next = T.points(age, r0, +S.you.rate);
+      T.tween(trajLine, trajLast, next);
+      trajLast = next; trajRate = +S.you.rate;
+    }
+  }
+
+  /* ---------- "Potential" ---------- */
   var greenShare = function (y) { var t = sum(y); return t ? Math.round(100 * y[0] / t) : 0; };
   function shiftBody(F) {
     var w = barScale(F.tot, F.rtot), dg = F.cur[0] - F.ref[0], cur = F.cur, ref = F.ref;
     var dep = cur[2] + cur[3] + cur[4], rdep = ref[2] + ref[3] + ref[4];
     var rows = STAGES.map(function (s, i) { return '<tr><th scope="row">' + s.label + '</th><td>' + ref[i].toFixed(1) + ' y</td><td>' + cur[i].toFixed(1) + ' y</td></tr>'; }).join('');
+    // science on: what it adds to each stage of the new path, against the same pace and wait without it (half a month or more)
+    var add = S.fs ? M.yearsByStage(S.you, F.r, F.r0, 0, delay()).map(function (v, i) { var a = cur[i] - v; return a > 0.04 ? a : 0; }) : null;
     return '<p class="htv2-cmp">' + (Math.abs(dg) < 0.5 ? 'Same as today\'s path. Pick a new path to see what shifts.' : '<b>' + (dg > 0 ? '+' : '') + dg.toFixed(1) + ' green years</b> and <b>' + ((F.tot - F.rtot) >= 0 ? '+' : '') + (F.tot - F.rtot).toFixed(1) + ' years</b> in total compared with today\'s path.') + '</p>'
       + (MODEL3 ? '<div class="htv2-tiles"><div class="htv2-tile"><span class="htv2-tile-l">Share of your years that are green</span><b class="htv2-tv">' + greenShare(ref) + '% → ' + greenShare(cur) + '%</b></div></div>' : '')
       + '<div class="htv2-stack"><div class="htv2-lbl"><b>New path · ' + F.r.toFixed(2) + '×' + (S.fs ? ' + science' : '') + '</b><span>' + F.tot.toFixed(0) + ' years left, ' + cur[0].toFixed(0) + ' of them green</span></div>'
-      + stackBar(cur, 'htv2-bar-new', w.cur)
+      + stackBar(cur, 'htv2-bar-new', w.cur, add)
       + '<div class="htv2-lbl"><b>Today\'s path · ' + F.r0.toFixed(2) + '×</b><span>' + F.rtot.toFixed(0) + ' years, ' + ref[0].toFixed(0) + ' green</span></div>'
       + stackBar(ref, 'htv2-bar-ref', w.ref) + '</div>'
-      + legendHtml()
+      + legendHtml(S.fs > 0)
       + '<details class="htv2-more"><summary>See every stage, in years</summary><table class="htv2-table"><thead><tr><th scope="col">Stage</th><th scope="col">Today\'s path</th><th scope="col">New path</th></tr></thead><tbody>' + rows + '</tbody></table></details>'
       + '<div class="htv2-dep"><h3>Years you depend on others</h3><p class="htv2-lead">Orange, red and grey are the years someone has to feed you, wash you and run your day. Yellow is not counted; limits are present, but you still run your own life.</p>'
       + '<p class="htv2-big">' + dep.toFixed(1) + '<small> years needing help</small></p>' + (M.depBarHtml({ orange: cur[2], red: cur[3], grey: cur[4] }) || '<p class="htv2-note">none on this path</p>')
@@ -123,22 +216,53 @@
       + '<p class="htv2-cmp">' + (dep < rdep - 0.3 ? '<b>' + (rdep - dep).toFixed(1) + ' fewer years</b> your family carries you.' : dep > rdep + 0.3 ? '<b>' + (dep - rdep).toFixed(1) + ' more years</b> your family carries you.' : 'Same as today\'s path.') + '</p></div>';
   }
 
+  /* ---------- plan 40 (A8): the free view, one veil and one pop-up ---------- */
+  // a part seen through the mist, out of reach of the keyboard and of screen readers
+  function veil(html, cls) { return '<div class="' + (cls ? cls + ' ' : '') + 'htv2-veil" aria-hidden="true" inert>' + html + '</div>'; }
+  // Over Potential's veil, from the server's offer.kind: Matthew's words and button (plan 40, row 30) without the report
+  // ('full'), today's line and button for a buyer without the Timeline ('upgrade'), the waiting line alone ('wait'), his
+  // words alone with no link ('none'). No kind is an older server's data: its own line and button. A button only with an
+  // https link.
+  function popHtml() {
+    var o = CFG.offer || {}, k = o.kind, paid = rn('paid', 'Full Report'), url = /^https:\/\//i.test(o.url || '') ? o.url : '';
+    var words = k === 'full' || k === 'none' || !o.line ? 'Get the ' + paid + ' plus the Timeline to get a much clearer idea of your different future possible paths.' : o.line;
+    var btn = k === 'full' ? 'Take me to the ' + paid + ' plus Timeline' : k === 'wait' || k === 'none' ? '' : o.button || '';
+    return '<div class="htv2-pop"><div class="htv2-pop-card"><p>' + esc(words) + '</p>'
+      + (btn && url ? '<a class="ht-btn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(btn) + '</a>' : '') + '</div></div>';
+  }
+
   /* ---------- lanes ---------- */
-  function segsHtml(stages, n) {
+  // runs of one stage; plus marks the years future science adds (their own run, a purple top)
+  function segsHtml(stages, n, plus) {
     var out = '', i = 0;
     while (i < stages.length) {
-      var s = stages[i], j = i; while (j < stages.length && stages[j] === s) j++;
-      if (alive(s)) out += '<i class="htv2-seg" style="--c:' + STAGES[s - 1].hex + ';left:' + (100 * i / n).toFixed(2) + '%;width:' + (100 * (j - i) / n).toFixed(2) + '%"></i>';
+      var s = stages[i], f = !!(plus && plus[i]), j = i; while (j < stages.length && stages[j] === s && !!(plus && plus[j]) === f) j++;
+      if (alive(s)) out += '<i class="htv2-seg' + (f ? ' htv2-plus' : '') + '" style="--c:' + STAGES[s - 1].hex + ';left:' + (100 * i / n).toFixed(2) + '%;width:' + (100 * (j - i) / n).toFixed(2) + '%"></i>';
       i = j;
     }
     return out;
   }
+  // The years future science adds to a lane (design v8 L771, by year): stage by stage, the years it has in a stage beyond the
+  // years it has in that stage at the same pace and wait without science; the later ones, as each stage runs on longer.
+  function plusYears(cur, base) {
+    var have = [0, 0, 0, 0, 0, 0, 0], seen = [0, 0, 0, 0, 0, 0, 0];
+    base.forEach(function (s) { have[s]++; });
+    return cur.map(function (s) { return alive(s) && seen[s]++ >= have[s]; });
+  }
   function laneHtml(p, from, to, F) {
     var you = p === S.you, n = to - from, cur = laneStages(p, from, to, false), ref = laneStages(p, from, to, true);
+    var plus = S.fs ? plusYears(cur, laneStages(p, from, to, false, true)) : null, nAdd = plus ? plus.filter(Boolean).length : 0;
     var said = STAGES.map(function (s, i) { var c = cur.filter(function (v) { return v === i + 1; }).length; return c ? s.label + ' ' + c + ' years' : ''; }).filter(Boolean).join(', ');
-    var decs = '';
-    // the person's age at each decade, while they are alive on either path
-    for (var y = from; y < to; y++) if (y - p.born > 0 && (y - p.born) % 10 === 0 && (alive(cur[y - from]) || alive(ref[y - from]))) decs += '<span class="htv2-dec" style="left:' + (100 * (y - from) / n).toFixed(2) + '%">' + (y - p.born) + '</span>';
+    // science on: the label says how many of the years are science's, none included, as the purple tops show them
+    var per = !nAdd ? '' : ': ' + STAGES.map(function (s, i) { var c = cur.filter(function (v, k) { return plus[k] && v === i + 1; }).length; return c ? s.label + ' ' + c : ''; }).filter(Boolean).join(', ');
+    var added = plus ? '. Future science may add ' + nAdd + ' of these years' + per : '';
+    var decs = '', on = cur.map(alive), a = on.indexOf(true), b = on.lastIndexOf(true);
+    var lines = a < 0 ? '' : '<i class="htv2-yl" style="left:' + (100 * a / n).toFixed(2) + '%;width:' + (100 * (b - a + 1) / n).toFixed(2) + '%;--n:' + (b - a + 1) + '"></i>';
+    // the person's age at each decade, while they are alive on either path; a darker line in the bar where it draws them
+    for (var y = from; y < to; y++) if (y - p.born > 0 && (y - p.born) % 10 === 0 && (on[y - from] || alive(ref[y - from]))) {
+      decs += '<span class="htv2-dec" style="left:' + (100 * (y - from) / n).toFixed(2) + '%">' + (y - p.born) + '</span>';
+      if (on[y - from]) lines += decLine(100 * (y - from) / n);
+    }
     var age = NOW_Y - p.born, fig;
     if (you) {
       F = F || figures();
@@ -152,9 +276,9 @@
       you ? '' : (K.DEFAULT_HRS[p.rel] != null ? K.DEFAULT_HRS[p.rel] : 2) + ' h/week usual']).filter(Boolean).join(' · ');
     return '<div class="htv2-lane' + (you ? ' htv2-lane-you' : '') + '" data-lane="' + (you ? 'you' : esc(p.id)) + '">'
       + '<div class="htv2-ln-name"><b>' + esc(p.name) + '</b><small>' + esc(sub) + '</small></div>'
-      + '<div class="htv2-track"><div class="htv2-lbar" role="img" aria-label="' + esc(p.name) + ', from today: ' + (said || 'no years ahead on this path') + '">' + segsHtml(cur, n) + '</div>'
+      + '<div class="htv2-track"><div class="htv2-lbar" role="img" aria-label="' + esc(p.name) + ', from today: ' + (said || 'no years ahead on this path') + added + '">' + segsHtml(cur, n, plus) + lines + '</div>'
       + '<div class="htv2-ref" aria-hidden="true">' + segsHtml(ref, n) + '</div>'
-      + '<div class="htv2-ticks" style="--n:' + n + '" aria-hidden="true"></div><div class="htv2-decs" aria-hidden="true">' + decs + '</div></div>'
+      + '<div class="htv2-decs" aria-hidden="true">' + decs + '</div></div>'
       + '<div class="htv2-ln-fig">' + fig + '</div></div>';
   }
   // from today to the last year anyone on the page is alive on either path (at most 120 years)
@@ -178,8 +302,8 @@
       ? M.groupLanes(rest).map(function (g) { return '<p class="htv2-group">' + g.title + ' · ' + g.people.length + '</p>' + g.people.slice().sort(byBorn).map(lane).join(''); }).join('')
       : rest.slice().sort(byBorn).map(lane).join('');
     return '<div class="htv2-tl"><div class="htv2-axis" aria-hidden="true"><i></i><div class="htv2-ruler">' + axis + '</div><i></i></div>' + lane(S.you)
-      + (preview ? '<div class="htv2-lockwrap"><div class="htv2-others htv2-blur" aria-hidden="true" inert>' + restHtml + '</div><div class="htv2-lock">' + M.lockHtml(CFG.offer) + '</div></div>'
-        : '<div class="htv2-others">' + restHtml + '</div>') + '</div>'
+      + (preview ? veil(restHtml, 'htv2-others') : '<div class="htv2-others">' + restHtml + '</div>') + '</div>'
+      + (S.fs ? '<p class="htv2-legend">' + SCI_KEY + '</p>' : '')
       + '<p class="htv2-note">' + esc(preview ? M.sampleNote(S.people, 'preview')
         : S.people.length && S.people.every(function (p) { return p.sample === true; }) ? 'Sample people. Press Edit people to change them or add your own.' : '') + '</p>';
   }
@@ -267,21 +391,21 @@
     $('#htv2-wait-sum').textContent = v.sum; $('#htv2-wait-line').textContent = v.line;
   }
   function panelHtml(F) {
-    return '<aside class="htv2-side" aria-labelledby="htv2-side-h"><div class="htv2-card">'
-      + '<h2 id="htv2-side-h">' + icon('sliders') + 'Shift your path</h2><p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
+    var ctl = '<p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
       + '<div class="htv2-sl"><label for="htv2-rate">New pace</label><output id="htv2-rate-out" for="htv2-rate">' + (+S.you.rate).toFixed(2) + '×</output>'
       + '<input id="htv2-rate" type="range" min="0.6" max="1.6" step="0.01" value="' + (+S.you.rate) + '"><div class="htv2-ends" aria-hidden="true"><span>Slower</span><span>Faster</span></div></div>'
       + '<div class="htv2-presets" role="group" aria-label="Paths">' + presetsHtml() + '</div>'
       + '<div class="htv2-result" id="htv2-result">' + resultHtml(F) + '</div><p class="htv2-note" id="htv2-rate-note">' + esc(rateNote()) + '</p>'
       + '<button type="button" class="htv2-reset" id="htv2-reset">Back to my current path</button>'
       + (MODEL3 ? waitHtml() : '')
-      + (SCIENCE ? '<details class="htv2-acc"' + (S.fs ? ' open' : '') + '><summary>Future science <span id="htv2-fs-word">' + fsLabel(S.fs) + '</span></summary>'
+      + (SCIENCE ? '<details class="htv2-acc htv2-sci"' + (S.fs ? ' open' : '') + '><summary>Future science <span id="htv2-fs-word">' + fsLabel(S.fs) + '</span></summary>'
         + '<div class="htv2-sl"><label for="htv2-fs">How much could it help?</label><output id="htv2-fs-out" for="htv2-fs">' + fsLabel(S.fs) + '</output><input id="htv2-fs" type="range" min="0" max="100" step="1" value="' + S.fs + '"></div>'
         + '<p class="htv2-note" id="htv2-fs-note">' + esc(fsNote()) + '</p><p class="htv2-spec">Speculative, not hocus-pocus</p>'
         + '<p>Regenerative medicine, cellular reprogramming, better diagnostics. We reliably underestimate exponential change, so the "Future science" slider lets you stretch the picture from cautious to wild.</p>'
         + '<p>Whatever arrives will work best on a body that is already well kept. A solid foundation improves life now, improves it later, and raises the odds that the next tools work on you.</p>'
-        + '<p>The aim is not more years. It is more good years and fewer in the suffering phase. Length tends to follow as a side effect.</p><p class="htv2-note" id="htv2-fs-detail">' + esc(fsDetail()) + '</p></details>' : '')
-      + '</div></aside>';
+        + '<p>The aim is not more years. It is more good years and fewer in the suffering phase. Length tends to follow as a side effect.</p><p class="htv2-note" id="htv2-fs-detail">' + esc(fsDetail()) + '</p></details>' : '');
+    return '<aside class="htv2-side" aria-labelledby="htv2-side-h"><div class="htv2-card"><h2 id="htv2-side-h">' + icon('sliders') + 'Change your numbers</h2>' + filmHtml('panel')
+      + (S.mode === 'full' ? ctl : veil(ctl)) + '</div></aside>';
   }
   // Today's note, word for word (renderStatic, JS:522), with the model's sources sentence (discSources).
   var DISC_SOURCES_1 = 'Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the';
@@ -322,30 +446,33 @@
       + '<p>That is what we are here for: helping people who are keen to change, and looking at you as a whole person. Your body, your routines and your reasons.</p>'
       + '<div class="htv2-offer"><p class="htv2-offer-eye">Want the best odds of making it stick?</p><h3>The Comprehensive Longevity Report</h3>'
       + '<ul><li>Two consultations with a longevity expert, Matthew D\'haemer</li><li>A more in-depth report on what is ageing you fastest</li><li>A 6-week flight plan that adapts to you</li></ul>'
-      + '<p class="htv2-offer-price"><b>' + esc(c.price) + '</b> your investment' + (c.was ? ' <span>(normally <s>' + esc(c.was) + '</s>)</span>' : '') + '</p>'
+      + '<p class="htv2-offer-price"><b>' + esc(c.price) + '</b> ' + esc(c.note || 'your investment') + (c.was ? ' <span>(normally <s>' + esc(c.was) + '</s>)</span>' : '') + '</p>'
       + '<a class="ht-btn htv2-offer-btn" href="' + esc(c.url) + '">Book my Comprehensive Report</a></div></section>';
   }
   function titleHtml(t) { var w = String(t || 'Healthspan Timeline').split(' '), last = w.pop(); return (w.length ? esc(w.join(' ')) + ' ' : '') + '<em>' + esc(last) + '</em>'; }
   function pageHtml(cfg) {
     cfg = cfg || CFG;
-    var F = figures(), full = S.mode === 'full';
+    var F = figures(), full = S.mode === 'full', I = root.HDLV2HealthspanTimelineInvest;
     return '<header class="ht-top"><div id="htv2-brand"></div><h1 id="ht-title">' + titleHtml(cfg.title) + '</h1>'
       // the subtitle is HDLV2_Healthspan_Timeline::SUBTITLE, as today's shellHtml prints it
       + '<p class="ht-sub">In relation to the people you love. Take stock of where you are, see where today\'s path leads, then change the path and watch what moves.</p></header>'
       + heroHtml()
-      + '<section id="htv2-current" class="htv2-sec" aria-labelledby="htv2-current-h"><h2 id="htv2-current-h">' + icon('pin') + 'Your current path</h2>'
+      + '<section id="htv2-current" class="htv2-sec" aria-labelledby="htv2-current-h"><div class="htv2-head-row"><h2 id="htv2-current-h">' + icon('pin') + 'Probable path</h2>' + filmHtml('probable') + '</div><p class="htv2-lead">The path your current data seems to be pointing to</p>'
       + (full ? '<p class="htv2-who"><b>' + esc(S.you.name) + '</b> · ' + (S.you.sex === 'M' ? 'Male' : 'Female') + '</p>' : youFieldsHtml())
       + '<div id="htv2-current-body">' + currentBody(F) + '</div></section>'
       + '<div class="htv2-grid">' + panelHtml(F) + '<div class="htv2-main">'
-      + '<section id="htv2-shift" class="htv2-sec htv2-band-shift" aria-labelledby="htv2-shift-h"><h2 id="htv2-shift-h">' + icon('rise') + 'How shifting your path affects you</h2>'
-      + '<p class="htv2-lead">What is left, stage by stage, on the new path. Today\'s path keeps its width, so the difference is visible.</p><div id="htv2-shift-body">' + shiftBody(F) + '</div></section>'
-      + '<section id="htv2-loved" class="htv2-sec htv2-band-loved" aria-labelledby="htv2-loved-h"><div class="htv2-head-row"><h2 id="htv2-loved-h">' + icon('heart') + 'Time with the people you love</h2>'
+      + (root.HDLTrajectoryChart ? trajHtml(F) : '') // only with the chart engine on the page: no empty section
+      + '<section id="htv2-shift" class="htv2-sec htv2-band-shift" aria-labelledby="htv2-shift-h"><div class="htv2-head-row"><h2 id="htv2-shift-h">' + icon('rise') + 'Potential</h2>' + filmHtml('potential') + '</div>'
+      + '<p class="htv2-lead">No guarantees, but it might be possible to make a real impact on your future quality of life and change these probabilities. The body adapts to the demands we put on it (hormesis). If you ask more than you currently ask of your body, you start building excess capacity, redundancy and reserve capabilities. This is what makes the difference between decrepit at 70 or vigorous well into your 90s and beyond.</p>'
+      + '<p class="htv2-lead">What is left, stage by stage, on the new path. Today\'s path keeps its width, so the difference is visible.</p>'
+      + (full ? '<div id="htv2-shift-body">' + shiftBody(F) + '</div>' : '<div class="htv2-lockwrap">' + veil('<div id="htv2-shift-body">' + shiftBody(F) + '</div>') + popHtml() + '</div>') + '</section>'
+      + '<section id="htv2-loved" class="htv2-sec htv2-band-loved" aria-labelledby="htv2-loved-h"><div class="htv2-head-row"><h2 id="htv2-loved-h">' + icon('heart') + 'Time with loved ones</h2>' + filmHtml('loved')
       + (full ? (FAMILY ? M.groupSwitchHtml(!!S.group) : '') + '<button type="button" class="ht-btn htv2-edit" id="htv2-edit" aria-expanded="false" aria-controls="htv2-editor">Edit people</button>' : '') + '</div>'
       + (full ? '<div class="htv2-editor" id="htv2-editor" hidden>' + editorHtml() + '</div>' : '')
       + '<p class="htv2-lead">Full weeks of real time together, from today. Green, yellow and orange all count; in orange the hours are fewer and more of them are care. Closer relationships hold up; more distant ones thin out as you decline. Every relationship is different. The thin bar under each lane is today\'s path.</p>'
       + (MODEL3 ? '<p class="htv2-note">A week here means 112 hours together: seven days of 16 waking hours.</p>' : '')
       + '<div id="htv2-lanes">' + lanesHtml(F) + '</div></section>'
-      + (root.HDLV2HealthspanTimelineInvest ? root.HDLV2HealthspanTimelineInvest.html() : '') // plan 37: loaded only with hdlv2_ff_ht_invest on
+      + (I ? I.html().replace(I.FILM_SLOT, function () { return filmHtml('invest'); }) : '') // plan 37: loaded only with hdlv2_ff_ht_invest on
       + closeHtml()
       + '<section id="htv2-disc" class="htv2-sec htv2-band-off">' + discHtml() + '</section>'
       + '</div></div>'
@@ -395,6 +522,7 @@
     rootEl.querySelectorAll('.htv2-preset').forEach(function (b) { b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.r - S.you.rate) < 0.005)); });
     if ($('#htv2-fs')) { $('#htv2-fs-note').textContent = fsNote(); $('#htv2-fs-detail').textContent = fsDetail(); }
     if (MODEL3) renderWait();
+    renderTraj(F);
   }
   function setRate(v) { S.you.rate = v; var el = $('#htv2-rate'); el.value = v; M.paintRange(el); $('#htv2-rate-out').value = v.toFixed(2) + '×'; save(); renderLive(); }
   function renderEditor() {
@@ -493,6 +621,7 @@
     restoreInto(saved);
     rootEl.innerHTML = pageHtml(cfg); // built whole first: if anything throws, the first paint (title + skeleton) stays
     if (root.HDLV2HealthspanTimelineInvest) root.HDLV2HealthspanTimelineInvest.bind($('#htv2-invest'));
+    rootEl.querySelectorAll('.htv2-film').forEach(function (d) { d.ontoggle = filmToggle; }); // toggle does not bubble: one each
 
     var brand = $('#htv2-brand'), pracId = cfg.mode !== 'full' && cfg.rest ? M.fragmentPrac(root.location.hash) : '';
     if ((cfg.prac && cfg.prac.name) || pracId) brand.className = 'ht-brand-wait'; // the row's height held before it lands: no layout shift
@@ -538,6 +667,7 @@
       };
       if (highlightPace) $('#htv2-y-rate0').focus({ preventScroll: true });
     }
+    renderTraj(figures()); // last, so the controls work even if the chart cannot draw
   }
 
   root.HDLV2HealthspanTimelineV2 = {

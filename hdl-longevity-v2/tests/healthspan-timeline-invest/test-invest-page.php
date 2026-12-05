@@ -108,7 +108,7 @@ check( 'the section\'s two files exist', is_readable( "$root/$js_rel" ) && is_re
 foreach ( array( 'absent' => null, '"0"' => '0' ) as $tag => $sw ) {
     $on = render( true, $sw );
     check( "a1 switch $tag, the new design: no section script, no section stylesheet, nothing named invest in the HTML", $none( $on ) );
-    check( "a1 switch $tag, the new design: the new view still depends on the model alone", array( 'hdlv2-healthspan-timeline' ) === ( $on['by']['script:hdlv2-healthspan-timeline-v2'][3] ?? null ) );
+    check( "a1 switch $tag, the new design: the new view depends on the model and the trajectory's two files (plan 40)", array( 'hdlv2-healthspan-timeline', 'hdl-trajectory-chart', 'hdlv2-ht-traj' ) === ( $on['by']['script:hdlv2-healthspan-timeline-v2'][3] ?? null ) );
     check( "a1 switch $tag, the new design: the printed data names no invest", false === stripos( $on['data'], 'invest' ) );
     check( "a1 switch $tag, today's design: nothing of the section", $none( render( false, $sw ) ) );
 }
@@ -121,9 +121,9 @@ $c  = $on['by']['style:hdlv2-ht-invest'] ?? null;
 $v  = $on['by']['script:hdlv2-healthspan-timeline-v2'] ?? null;
 check( 'a2 switch on: the section\'s script is enqueued in the footer, ?ver= its own md5, no dependency', $s && HDLV2_PLUGIN_URL . $js_rel === $s[2] && array() === $s[3] && $ver_of( $js_rel ) === $s[4] && true === $s[5] );
 check( 'a2 switch on: the section\'s stylesheet is enqueued after the page\'s, ?ver= its own md5', $c && HDLV2_PLUGIN_URL . $css_rel === $c[2] && array( 'hdlv2-healthspan-timeline-v2' ) === $c[3] && $ver_of( $css_rel ) === $c[4] );
-check( 'a2 switch on: the new view loads after the section\'s script (so the section is drawn in the page)', $v && array( 'hdlv2-healthspan-timeline', 'hdlv2-ht-invest' ) === $v[3] && $s[9] < $v[9] );
+check( 'a2 switch on: the new view loads after the section\'s script (so the section is drawn in the page)', $v && array( 'hdlv2-healthspan-timeline', 'hdl-trajectory-chart', 'hdlv2-ht-traj', 'hdlv2-ht-invest' ) === $v[3] && $s[9] < $v[9] );
 $strip = function ( $r ) { return array_values( array_filter( $r['assets'], function ( $a ) { return 'hdlv2-ht-invest' !== $a[1]; } ) ); };
-$plain = array_map( function ( $a ) { if ( 'hdlv2-healthspan-timeline-v2' === $a[1] && 'script' === $a[0] ) { $a[3] = array( 'hdlv2-healthspan-timeline' ); } return $a; }, $strip( $on ) );
+$plain = array_map( function ( $a ) { if ( 'hdlv2-healthspan-timeline-v2' === $a[1] && 'script' === $a[0] ) { $a[3] = array( 'hdlv2-healthspan-timeline', 'hdl-trajectory-chart', 'hdlv2-ht-traj' ); } return $a; }, $strip( $on ) );
 check( 'a2 switch on: every other enqueue, the HTML and the printed data are the switch-off page\'s', $plain === $off['assets'] && $on['html'] === $off['html'] && $on['data'] === $off['data'] );
 
 // ── a3: switch on, today's design or an expired link ────────────────────────
