@@ -11,6 +11,8 @@
  * evidence/2026-12-05_plan_40/agents/a4-traj.md traces each one to its line.
  * Plan 43, behind hdlv2_ff_ht_traj_two_lines: arc() draws a path as one plain curve from today's point down to the floor
  * in the year the Timeline model gives, so the engine's two lines can stay and follow; no engine curve maths is copied.
+ * Plan 44: the curve leaves today's point in the blue line's own direction (scaled by the path's pace), so there is no
+ * corner at the dot; the engine is read only through interpolateHealthForRate.
  */
 (function (root) {
   'use strict';
@@ -112,14 +114,24 @@
     return (target < rate0 ? generateOptimistic : generatePessimistic)(chronoAge, startHealth, rate0, target).points;
   }
 
-  // Plan 43: a path with `years` left, as one arc from today's point to the floor at today's age + years:
-  // h0 x (1 - (t / years)^BEND) every half year, then one last point at the end, cut at the chart's edge.
+  // Plan 44: how fast today's blue line is falling at the dot, in points a year (never below 0: under 28 it still
+  // rises); null where the engine has no number for today or half a year ago.
+  function blueFall(E, chronoAge, rate0) {
+    var now = E.interpolateHealthForRate(chronoAge, rate0), before = E.interpolateHealthForRate(chronoAge - 0.5, rate0);
+    return now === null || before === null ? null : Math.max(0, (before - now) / 0.5);
+  }
+
+  // Plan 43, plan 44: a path at `pace` with `years` left, as one arc from today's point to the floor at today's age +
+  // years. It leaves the point falling s a year, the blue line's fall x pace / rate0 (never more than h0 / years, so it
+  // never rises; with no blue fall to read, h0 / years), then bends with BEND: h0 - s t - (h0 - s years)(t / years)^BEND
+  // every half year, then one last point at the end, cut at the chart's edge.
   // null without the engine, for a number that is missing, under half a year, or at the chart's edge.
-  function arc(chronoAge, rate0, years) {
+  function arc(chronoAge, rate0, years, pace) {
     var E = root.HDLTrajectoryChart;
-    if (!E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(years) || years < 0.5 || chronoAge >= TRAJ.maxAge) return null;
+    if (!E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(years) || !isFinite(pace) || years < 0.5 || chronoAge >= TRAJ.maxAge) return null;
     var h0 = todayHealth(E, chronoAge, rate0), end = Math.min(TRAJ.maxAge, chronoAge + years), pts = [];
-    var at = function (age) { return { age: age, health: h0 * (1 - Math.pow((age - chronoAge) / years, BEND)) }; };
+    var sb = blueFall(E, chronoAge, rate0), s = sb === null ? h0 / years : Math.min(sb * pace / rate0, h0 / years);
+    var at = function (age) { var t = age - chronoAge; return { age: age, health: h0 - s * t - (h0 - s * years) * Math.pow(t / years, BEND) }; };
     for (var i = 0; chronoAge + i * 0.5 < end; i++) pts.push(at(chronoAge + i * 0.5));
     pts.push(at(end));
     return pts;

@@ -196,11 +196,21 @@
   }
   // As the engine places its callouts: on the line's middle point, 25 above a slower path, 22 below a faster one; the
   // box kept inside the plot, its tie still on the point. The words are the engine's own for the chosen pace.
+  // Plan 44 (switch on): the engine's pace box sits left of and under today's dot, so the label never starts left of
+  // the "Now" line + 12; with no room for it there, it sits above the dot at the plot's right edge. The tie leaves the
+  // label's edge that faces the point.
   function placeLabel(g, pts, rate, r0) {
     var T = root.HDLV2HealthspanTimelineTraj, B = T.TRAJ, p = T.xy(pts[Math.floor(pts.length / 2)]), up = rate < r0;
     var cx = Math.max(B.left + 100, Math.min(B.left + B.w - 100, p.x)), cy = Math.max(B.top + 12, Math.min(B.top + B.h - 12, p.y + (up ? -25 : 22)));
+    var tx = p.x, ty = cy + (up ? 12 : -12);
+    if (TWO) {
+      var dot = T.xy(pts[0]), right = B.left + B.w;
+      if (dot.x + 12 + 200 <= right) cx = Math.min(right - 100, Math.max(p.x, dot.x + 112));
+      else { cx = right - 100; cy = Math.max(B.top, dot.y - 44) + 12; }
+      tx = Math.max(cx - 90, Math.min(cx + 90, p.x)); ty = p.y < cy ? cy - 12 : cy + 12;
+    }
     var tie = g.querySelector('line'), rect = g.querySelector('rect'), words = g.querySelector('text');
-    [['x1', p.x], ['y1', cy + (up ? 12 : -12)], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
+    [['x1', tx], ['y1', ty], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
     rect.setAttribute('x', (cx - 100).toFixed(1)); rect.setAttribute('y', (cy - 12).toFixed(1));
     words.setAttribute('x', cx.toFixed(1)); words.setAttribute('y', (cy + 4).toFixed(1));
     words.textContent = root.HDLTrajectoryChart.rateLabel(rate);
@@ -217,7 +227,7 @@
         .forEach(function (a) { p.setAttribute(a[0], a[1]); });
       svg.insertBefore(p, under);
       if (l.chosen) trajLine = p;
-      else { trajRef = p; trajRtot = F.rtot; trajRefLast = T.arc(age, r0, F.rtot); p.setAttribute('d', T.pathD(trajRefLast)); }
+      else { trajRef = p; trajRtot = F.rtot; trajRefLast = T.arc(age, r0, F.rtot, r0); p.setAttribute('d', T.pathD(trajRefLast)); }
       if (!key) return;
       var it = document.createElement('div'), mark = document.createElement('span'), words = document.createElement('span');
       it.setAttribute('data-ht', l.ht + '-key'); it.style.cssText = 'display:flex;align-items:center;gap:6px;';
@@ -230,12 +240,12 @@
   function twoLines(F, age, r0) {
     var T = root.HDLV2HealthspanTimelineTraj;
     if (trajRef && F.rtot !== trajRtot) {
-      var ref = T.arc(age, r0, F.rtot);
+      var ref = T.arc(age, r0, F.rtot, r0);
       T.tween(trajRef, trajRefLast, ref);
       trajRefLast = ref; trajRtot = F.rtot;
     }
     if (trajLine && (F.tot !== trajTot || F.r !== trajRate)) {
-      var next = sameAsToday(F) ? null : T.arc(age, r0, F.tot);
+      var next = sameAsToday(F) ? null : T.arc(age, r0, F.tot, F.r);
       T.tween(trajLine, trajLast, next);
       trajLast = next; trajTot = F.tot; trajRate = F.r;
       if (next) placeLabel(trajLabel, next, F.r, r0); else trajLabel.setAttribute('display', 'none');
