@@ -27,6 +27,9 @@
  *                           play card. The video host is asked for nothing until a visitor presses play
  *   hdlv2_ff_ht_bars_v2     1 = the bar-maths proposal, rules R1-R3 in the model file (plan 40, new design
  *                           only); absent = today's maths. Test site until Matthew signs the numbers
+ *   hdlv2_ff_ht_traj_two_lines 1 = "Your trajectory" keeps both dashed lines, each one arc that follows the
+ *                           sliders (plan 43, new design only); absent = plan 42's chart. Test site until
+ *                           Matthew signs the shape
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -67,6 +70,8 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_NOTES  = 'hdlv2_ff_ht_method_notes';
     /** Plan 40 A9: the bar-maths proposal (rules R1-R3 in the model file), new design only. */
     const FLAG_BARS_V2 = 'hdlv2_ff_ht_bars_v2';
+    /** Plan 43: the trajectory's two lines stay and follow, one arc each (the traj file's arc()), new design only. */
+    const FLAG_TRAJ_TWO_LINES = 'hdlv2_ff_ht_traj_two_lines';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     const CLOSE_NOTE  = '/^.{1,40}$/u'; // characters, not bytes; text that is not UTF-8 never matches
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
@@ -462,6 +467,9 @@ class HDLV2_Healthspan_Timeline {
             }
             if ( get_option( self::FLAG_BARS_V2, false ) ) {
                 $data['bars_v2'] = true;
+            }
+            if ( get_option( self::FLAG_TRAJ_TWO_LINES, false ) ) {
+                $data['traj_two_lines'] = true;
             }
             $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;
             if ( $close ) {

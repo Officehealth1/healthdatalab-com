@@ -9,6 +9,8 @@
  * that blend is the sudden drop. Every number is the engine's except MS (the addendum's "about 300 ms") and 0.005
  * (the old look's own "same pace" test in hdlv2-healthspan-timeline.js); the vault log
  * evidence/2026-12-05_plan_40/agents/a4-traj.md traces each one to its line.
+ * Plan 43, behind hdlv2_ff_ht_traj_two_lines: arc() draws a path as one plain curve from today's point down to the floor
+ * in the year the Timeline model gives, so the engine's two lines can stay and follow; no engine curve maths is copied.
  */
 (function (root) {
   'use strict';
@@ -16,6 +18,8 @@
   // The engine's plot box (MARGIN, CW, CH, CHART_MAX_AGE; the old look keeps the same mirror); a test pins it.
   var TRAJ = { left: 55, top: 30, w: 780 - 55 - 30, h: 440 - 30 - 50, maxAge: 120 };
   var MS = 300;
+  // The engine's DECLINE_EXPONENT (:16, not exported), the bend of its band curves; a test pins the two equal.
+  var BEND = 1.8;
   var running = new WeakMap();
 
   // generateOptimistic (:71-108) aimed at `target`. The engine keys the rise to today's pace (:73-77), so even a tiny
@@ -96,13 +100,29 @@
     return { points: points, endAge: effectiveEnd, worsenedRate: worsenedRate };
   }
 
+  // The engine's own today point (render(), :223): where it has no number, it draws the dot at 50.
+  function todayHealth(E, chronoAge, rate0) { return E.interpolateHealthForRate(chronoAge, rate0) || 50; }
+
   // The new path for the slider's pace: null at today's own pace (the panel's "Same as today's path"), else the
   // engine's line for a slower or a faster pace, from the engine's own today point (render(), :223).
   function points(chronoAge, rate0, target) {
     var E = root.HDLTrajectoryChart;
     if (!E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(target) || Math.abs(target - rate0) < 0.005) return null;
-    var startHealth = E.interpolateHealthForRate(chronoAge, rate0) || 50;
+    var startHealth = todayHealth(E, chronoAge, rate0);
     return (target < rate0 ? generateOptimistic : generatePessimistic)(chronoAge, startHealth, rate0, target).points;
+  }
+
+  // Plan 43: a path with `years` left, as one arc from today's point to the floor at today's age + years:
+  // h0 x (1 - (t / years)^BEND) every half year, then one last point at the end, cut at the chart's edge.
+  // null without the engine, for a number that is missing, under half a year, or at the chart's edge.
+  function arc(chronoAge, rate0, years) {
+    var E = root.HDLTrajectoryChart;
+    if (!E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(years) || years < 0.5 || chronoAge >= TRAJ.maxAge) return null;
+    var h0 = todayHealth(E, chronoAge, rate0), end = Math.min(TRAJ.maxAge, chronoAge + years), pts = [];
+    var at = function (age) { return { age: age, health: h0 * (1 - Math.pow((age - chronoAge) / years, BEND)) }; };
+    for (var i = 0; chronoAge + i * 0.5 < end; i++) pts.push(at(chronoAge + i * 0.5));
+    pts.push(at(end));
+    return pts;
   }
 
   // sx and sy (:163-164): a point's place in the engine's plot box; the line and its label (plan 42) both use it.
@@ -153,5 +173,5 @@
     state.id = root.requestAnimationFrame(frame);
   }
 
-  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, xy: xy, pathD: pathD, tween: tween };
+  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, arc: arc, xy: xy, pathD: pathD, tween: tween };
 })(window);
