@@ -14,6 +14,8 @@
  * Plan 40 (A5): a short film per section where hdlv2_ht_films names one, played as the Stage 1 guide plays its own.
  * Plan 40 (A8): the free view veils Potential's figures, the other lanes and the panel's controls, with one pop-up
  * built here from HDLV2_HT.offer.kind; the lock words stay today's, as the old look prints them.
+ * Plan 43: with HDLV2_HT.traj_two_lines (hdlv2_ff_ht_traj_two_lines) the chart keeps both dashed lines and they follow
+ * the sliders, each one arc from the traj file to the year the model gives; off, the chart is plan 42's.
  */
 (function (root) {
   'use strict';
@@ -31,7 +33,7 @@
   ];
   var REL = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'];
 
-  var S = null, CFG = {}, MODEL2 = false, MODEL3 = false, SCIENCE = false, fixedYou = false, highlightPace = false;
+  var S = null, CFG = {}, MODEL2 = false, MODEL3 = false, SCIENCE = false, fixedYou = false, highlightPace = false, TWO = false;
   var LINKS = null, FAMILY = false, OWNER = '', STORE = 'hs-state-preview', rootEl = null;
   var $ = function (s) { return rootEl.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -151,11 +153,13 @@
   var NEW_PATH = '#3d8da0'; // the new path's line and its key, the old look's teal
   // plan 42: the label's box, the brand's dark teal; white 11 px words on NEW_PATH itself are under 4.5:1
   var NEW_PATH_LABEL = '#004f59';
+  // plan 43: the chosen path is today's own (no "With Changes" line): today's pace, and the same years
+  function sameAsToday(F) { return Math.abs(F.r - F.r0) < 0.005 && Math.abs(F.tot - F.rtot) < 0.05; }
   // what the drawing stands for, for screen readers: today's path, and the new path once one is drawn
   function trajSum(F) {
     var s = 'Today\'s path at ' + F.r0.toFixed(2) + '×: ' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green.';
     var D = delay(), start = D > 0 && F.r < F.r0 ? ', starting in ' + yrs(D) : ''; // the model's rule 1: a wait counts only on a slower path
-    return S.mode !== 'full' || Math.abs(F.r - F.r0) < 0.005 ? s
+    return S.mode !== 'full' || (TWO ? sameAsToday(F) : Math.abs(F.r - F.r0) < 0.005) ? s
       : s + ' New path at ' + F.r.toFixed(2) + '×' + (S.fs ? ' with future science' : '') + start + ': ' + F.tot.toFixed(0) + ' years left, ' + F.cur[0].toFixed(0) + ' of them green.';
   }
   function trajHtml(F) {
@@ -167,7 +171,15 @@
   // future science or the wait. The free view draws today's curve only.
   // Plan 42: off today's pace the box takes is-new-pace, and the stylesheet fades the engine's two projections, which
   // describe today's pace only; the new line carries one label in the engine's callout look (:500-516).
+  // Plan 43 (switch on): the engine without its projections; the view owns both lines in the engine's own two styles
+  // (:435-441, :459-465) and key items (:628-650). Today's line is redrawn only when today's years change; the chosen
+  // line (trajLine, plan 42's label on it) follows the pace, future science and the wait.
   var trajKey = '', trajLine = null, trajLabel = null, trajLast = null, trajRate = null;
+  var trajRef = null, trajRefLast = null, trajTot = null, trajRtot = null;
+  var TWO_LINES = [
+    { ht: 'with-changes', words: 'With Changes', chosen: true, stroke: '#27ae60', width: '2.4', dash: '5,2,5,2', opacity: '0.8', glow: 'hdl-hero-greenGlow' },
+    { ht: 'without-changes', words: 'Without Changes', chosen: false, stroke: '#d94f4f', width: '2.2', dash: '8,4', opacity: '0.75', glow: 'hdl-hero-redGlow' }
+  ];
   var SVG_NS = 'http://www.w3.org/2000/svg';
   function svgKid(parent, tag, attrs) {
     var e = document.createElementNS(SVG_NS, tag);
@@ -184,15 +196,60 @@
   }
   // As the engine places its callouts: on the line's middle point, 25 above a slower path, 22 below a faster one; the
   // box kept inside the plot, its tie still on the point. The words are the engine's own for the chosen pace.
+  // Plan 44 (switch on): the engine's pace box sits left of and under today's dot, so the label never starts left of
+  // the "Now" line + 12; with no room for it there, it sits above the dot at the plot's right edge. The tie leaves the
+  // label's edge that faces the point.
   function placeLabel(g, pts, rate, r0) {
     var T = root.HDLV2HealthspanTimelineTraj, B = T.TRAJ, p = T.xy(pts[Math.floor(pts.length / 2)]), up = rate < r0;
     var cx = Math.max(B.left + 100, Math.min(B.left + B.w - 100, p.x)), cy = Math.max(B.top + 12, Math.min(B.top + B.h - 12, p.y + (up ? -25 : 22)));
+    var tx = p.x, ty = cy + (up ? 12 : -12);
+    if (TWO) {
+      var dot = T.xy(pts[0]), right = B.left + B.w;
+      if (dot.x + 12 + 200 <= right) cx = Math.min(right - 100, Math.max(p.x, dot.x + 112));
+      else { cx = right - 100; cy = Math.max(B.top, dot.y - 44) + 12; }
+      tx = Math.max(cx - 90, Math.min(cx + 90, p.x)); ty = p.y < cy ? cy - 12 : cy + 12;
+    }
     var tie = g.querySelector('line'), rect = g.querySelector('rect'), words = g.querySelector('text');
-    [['x1', p.x], ['y1', cy + (up ? 12 : -12)], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
+    [['x1', tx], ['y1', ty], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
     rect.setAttribute('x', (cx - 100).toFixed(1)); rect.setAttribute('y', (cy - 12).toFixed(1));
     words.setAttribute('x', cx.toFixed(1)); words.setAttribute('y', (cy + 4).toFixed(1));
     words.textContent = root.HDLTrajectoryChart.rateLabel(rate);
     g.removeAttribute('display');
+  }
+  // Plan 43: both lines under today's blue line and dot, as the engine stacks its own; the free view, today's only.
+  // Today's line is drawn at once (no grow on load); the chosen one starts empty and twoLines() moves it.
+  function drawTwo(svg, key, F, age, r0) {
+    var T = root.HDLV2HealthspanTimelineTraj, under = svg.querySelector('[data-hdl="user-line"]');
+    TWO_LINES.forEach(function (l) {
+      if (l.chosen && S.mode !== 'full') return;
+      var p = document.createElementNS(SVG_NS, 'path');
+      [['data-ht', l.ht], ['fill', 'none'], ['stroke', l.stroke], ['stroke-width', l.width], ['stroke-dasharray', l.dash], ['opacity', l.opacity], ['filter', 'url(#' + l.glow + ')']]
+        .forEach(function (a) { p.setAttribute(a[0], a[1]); });
+      svg.insertBefore(p, under);
+      if (l.chosen) trajLine = p;
+      else { trajRef = p; trajRtot = F.rtot; trajRefLast = T.arc(age, r0, F.rtot, r0); p.setAttribute('d', T.pathD(trajRefLast)); }
+      if (!key) return;
+      var it = document.createElement('div'), mark = document.createElement('span'), words = document.createElement('span');
+      it.setAttribute('data-ht', l.ht + '-key'); it.style.cssText = 'display:flex;align-items:center;gap:6px;';
+      mark.style.cssText = 'display:inline-block;width:18px;height:0;border-top:2px dashed ' + l.stroke + ';';
+      words.textContent = l.words;
+      it.appendChild(mark); it.appendChild(words); key.appendChild(it);
+    });
+    if (trajLine) trajLabel = newLabel(svg);
+  }
+  function twoLines(F, age, r0) {
+    var T = root.HDLV2HealthspanTimelineTraj;
+    if (trajRef && F.rtot !== trajRtot) {
+      var ref = T.arc(age, r0, F.rtot, r0);
+      T.tween(trajRef, trajRefLast, ref);
+      trajRefLast = ref; trajRtot = F.rtot;
+    }
+    if (trajLine && (F.tot !== trajTot || F.r !== trajRate)) {
+      var next = sameAsToday(F) ? null : T.arc(age, r0, F.tot, F.r);
+      T.tween(trajLine, trajLast, next);
+      trajLast = next; trajTot = F.tot; trajRate = F.r;
+      if (next) placeLabel(trajLabel, next, F.r, r0); else trajLabel.setAttribute('display', 'none');
+    }
   }
   function renderTraj(F) {
     var E = root.HDLTrajectoryChart, T = root.HDLV2HealthspanTimelineTraj, box = E && $('#htv2-traj-box');
@@ -200,13 +257,15 @@
     $('#htv2-traj-sum').textContent = trajSum(F);
     var age = NOW_Y - S.you.born, r0 = +S.you.rate0;
     if (age + '|' + r0 !== trajKey) {
-      E.render(box, { chronoAge: age, agingRate: r0, showBands: true, showProjections: true });
+      E.render(box, { chronoAge: age, agingRate: r0, showBands: true, showProjections: !(TWO && T) });
       trajKey = age + '|' + r0; trajLine = trajLabel = trajLast = trajRate = null;
+      trajRef = trajRefLast = trajTot = trajRtot = null;
       box.classList.remove('is-new-pace');
       // the engine leaves its two callouts at opacity 0 for the landing page's fade; nothing fades them in here
       box.querySelectorAll('[data-hdl="green-callout"],[data-hdl="red-callout"]').forEach(function (g) { g.setAttribute('opacity', '1'); });
       var svg = box.querySelector('svg'), key = box.querySelector('[data-hdl="legend"]');
-      if (T && svg && S.mode === 'full') {
+      if (T && svg && TWO) drawTwo(svg, key, F, age, r0);
+      else if (T && svg && S.mode === 'full') {
         trajLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         [['data-ht', 'new-path'], ['fill', 'none'], ['stroke', NEW_PATH], ['stroke-width', '3']].forEach(function (a) { trajLine.setAttribute(a[0], a[1]); });
         svg.appendChild(trajLine);
@@ -219,7 +278,8 @@
         }
       }
     }
-    if (trajLine && +S.you.rate !== trajRate) {
+    if (TWO) twoLines(F, age, r0);
+    else if (trajLine && +S.you.rate !== trajRate) {
       var next = T.points(age, r0, +S.you.rate);
       T.tween(trajLine, trajLast, next);
       trajLast = next; trajRate = +S.you.rate;
@@ -540,7 +600,7 @@
   /* ---------- the model's state, the server's data ---------- */
   function use(state, cfg, o) {
     o = o || {}; S = state; CFG = cfg || {};
-    MODEL2 = CFG.model >= 2; MODEL3 = CFG.model === 3; SCIENCE = !!CFG.show_science;
+    MODEL2 = CFG.model >= 2; MODEL3 = CFG.model === 3; SCIENCE = !!CFG.show_science; TWO = CFG.traj_two_lines === true;
     fixedYou = o.fixedYou != null ? !!o.fixedYou : !!(CFG.you && CFG.you.rate0);
     LINKS = o.links || null; FAMILY = !!o.family;
   }
