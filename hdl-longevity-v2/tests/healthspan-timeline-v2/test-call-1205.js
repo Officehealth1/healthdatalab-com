@@ -48,6 +48,13 @@
  *       line, no button. P6 no link ('none', or no https address): the words only. P7 the open page: the visitor's
  *       numbers drive Probable path and the chart, the link as sent. T3, V3 in every free state. The stylesheet: a blur
  *       and a light mist, the pop-up centred, text 4.5:1, ring 3:1, no motion, no rail, no dialog
+ *   N   plan 42: off today's pace (a path press or the slider) the box takes the class is-new-pace; one rule fades exactly the
+ *       engine's two projections (lines, fills, callouts, "Peak") and one dims the legend's "With Changes" and "Without
+ *       Changes"; one label on the new line in the engine's callout look with the engine's own words for the chosen pace,
+ *       above a slower path and below a faster one, inside the plot, white words >= 4.5:1; Optimal, Healthy, Average and
+ *       Poor give four lines; "Back to my current path" and the slider at today's pace restore today's chart; the fade has
+ *       no transition under reduced motion; the free view has neither; future science and the wait move neither (N8);
+ *       the engine's markup and md5 unchanged (Demo Buyer's case, 52, F, 1.05×, model 3)
  *
  * Run:  node tests/healthspan-timeline-v2/test-call-1205.js
  */
@@ -366,9 +373,9 @@ let FAKE = null; // T's small DOM and boot, lent to V
       this.style = st;
     }
     get children() { return this.childNodes.filter(c => c.nodeType === 1); }
-    setAttribute(k, v) { const a = this.attrs.find(x => x[0] === k); if (a) a[1] = String(v); else this.attrs.push([k, String(v)]); this.doc.writes.push(this); }
+    setAttribute(k, v) { const a = this.attrs.find(x => x[0] === k); if (a) a[1] = String(v); else this.attrs.push([k, String(v)]); this.doc.writes.push(this); this.doc.keys.push([this, k]); }
     getAttribute(k) { const a = this.attrs.find(x => x[0] === k); return a ? a[1] : null; }
-    removeAttribute(k) { this.attrs = this.attrs.filter(x => x[0] !== k); this.doc.writes.push(this); }
+    removeAttribute(k) { this.attrs = this.attrs.filter(x => x[0] !== k); this.doc.writes.push(this); this.doc.keys.push([this, k]); }
     hasAttribute(k) { return this.getAttribute(k) !== null; }
     cloneNode(deep) { const c = new Nd(this.doc, this.tagName, this.data); c.attrs = this.attrs.map(a => a.slice()); c.style.cssText = this.style.cssText; if (deep) this.childNodes.forEach(x => c.appendChild(x.cloneNode(true))); return c; }
     replaceChild(n, o) { const i = this.childNodes.indexOf(o); if (i < 0) throw new Error('fake DOM: not a child'); if (n.parentNode) n.parentNode.removeChild(n); this.childNodes[this.childNodes.indexOf(o)] = n; n.parentNode = this; o.parentNode = null; return o; }
@@ -389,7 +396,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
     get dataset() { const o = {}; this.attrs.forEach(([k, v]) => { if (k.indexOf('data-') === 0) o[k.slice(5).replace(/-(\w)/g, (m, c) => c.toUpperCase())] = v; }); return o; }
     get classList() {
       const list = () => (this.getAttribute('class') || '').split(/\s+/).filter(Boolean);
-      return { contains: c => list().includes(c), add: c => { if (!list().includes(c)) this.setAttribute('class', list().concat(c).join(' ')); }, remove: c => this.setAttribute('class', list().filter(x => x !== c).join(' ')) };
+      const add = c => { if (!list().includes(c)) this.setAttribute('class', list().concat(c).join(' ')); }, remove = c => this.setAttribute('class', list().filter(x => x !== c).join(' '));
+      return { contains: c => list().includes(c), add, remove, toggle: (c, on) => { on = on === undefined ? !list().includes(c) : !!on; if (on) add(c); else remove(c); return on; } };
     }
     querySelectorAll(sel) { const m = matcher(sel), out = []; (function walk(e) { e.childNodes.forEach(c => { if (c.nodeType === 1) { if (m(c)) out.push(c); walk(c); } }); })(this); return out; }
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
@@ -412,7 +420,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     if (stack.length > 1) throw new Error('fake DOM: <' + stack[stack.length - 1].tagName + '> left open');
   }
   function makeDoc() {
-    const doc = { writes: [], readyState: 'complete', addEventListener() {} };
+    const doc = { writes: [], keys: [], readyState: 'complete', addEventListener() {} }; // keys: [element, attribute] per write
     doc.body = new Nd(doc, 'body');
     doc.createElement = t => new Nd(doc, String(t).toLowerCase());
     doc.createElementNS = (ns, t) => new Nd(doc, t);
@@ -455,12 +463,12 @@ let FAKE = null; // T's small DOM and boot, lent to V
     return { ctx, doc, F, calls, $, cfg, root: rootEl, box: $('#htv2-traj-box'), T: ctx.HDLV2HealthspanTimelineTraj, V: ctx.HDLV2HealthspanTimelineV2, S: () => ctx.HDLV2HealthspanTimeline.state() };
   }
   const tryBoot = (cfg, reduced, extra) => { try { return { P: bootPage(cfg, reduced, extra) }; } catch (e) { return { err: e }; } };
-  FAKE = { tryBoot };
+  FAKE = { tryBoot, cfgOf: (...a) => cfgOf(...a), drawn: P => drawn(P), engineMd5: () => engineMd5(), ENGINE_MD5 };
   const cfgOf = (age, sex, r0, o) => JSON.parse(JSON.stringify(person(age, sex, r0, o).cfg));
   const optsOk = (o, age, r0) => !!o && Object.keys(o).sort().join() === 'agingRate,chronoAge,showBands,showProjections' && o.chronoAge === age && o.agingRate === r0 && o.showBands === true && o.showProjections === true;
   const named = P => ['user-line', 'optimistic-line', 'pessimistic-line'].map(k => { const e = P.box.querySelector('[data-hdl="' + k + '"]'); return e ? e.getAttribute('d') : 'none'; })
     .concat(P.box.querySelectorAll('[data-hdl="anchor-dot"]').map(c => c.getAttribute('cx') + ',' + c.getAttribute('cy'))).join('|');
-  const drawn = P => P.box.childNodes.map(c => ser(c, P.box.querySelectorAll('[data-ht="new-path"],[data-ht="new-path-key"]'))).join(''); // the engine's own markup
+  const drawn = P => P.box.childNodes.map(c => ser(c, P.box.querySelectorAll('[data-ht="new-path"],[data-ht="new-path-key"],[data-ht="new-path-label"]'))).join(''); // the engine's own markup
   const inside = (box, e) => { for (; e; e = e.parentNode) if (e === box) return true; return false; };
   const sumOf = P => { const e = P.$('#htv2-traj-sum'); return e ? e.textContent : null; };
   function wantSum(P) {
@@ -494,8 +502,9 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(callouts.length === 2 && callouts.every(g => g.getAttribute('opacity') === '1'), 'T the engine\'s two callouts are made visible, as the old look does (the engine leaves them at 0 for the landing page\'s fade)');
 
     const svg0 = A.box.querySelector('svg'), line = A.box.querySelector('[data-ht="new-path"]'), key = A.box.querySelector('[data-ht="new-path-key"]'), lg = A.box.querySelector('[data-hdl="legend"]');
-    ok(!!line && svg0.childNodes[svg0.childNodes.length - 1] === line && line.getAttribute('fill') === 'none' && line.getAttribute('stroke') === NEW && line.getAttribute('stroke-width') === '3' && A.box.querySelectorAll('[data-ht="new-path"]').length === 1,
-      'T one new-path line, the chart\'s last child, ' + NEW + ', 3 wide, no fill');
+    const label0 = A.box.querySelector('[data-ht="new-path-label"]'), n0 = svg0.childNodes.length;
+    ok(!!line && svg0.childNodes[n0 - 2] === line && svg0.childNodes[n0 - 1] === label0 && line.getAttribute('fill') === 'none' && line.getAttribute('stroke') === NEW && line.getAttribute('stroke-width') === '3' && A.box.querySelectorAll('[data-ht="new-path"]').length === 1,
+      'T one new-path line, ' + NEW + ', 3 wide, no fill; it and then its label (plan 42) are the chart\'s last children');
     ok(!!key && !!lg && lg.children[lg.children.length - 1] === key && key.textContent === 'New path' && ser(key, []).includes('border-top:3px solid ' + NEW), 'T the legend ends with a "New path" item in the same colour');
     ok(!!line && line.getAttribute('d') === '' && A.F.pending() === 0, 'T1 at today\'s own pace there is no new path (empty d) and no frame runs');
     const sumEl = A.$('#htv2-traj-sum');
@@ -508,7 +517,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
       const dot = () => { const d = A.box.querySelector('[data-hdl="anchor-dot"]'); return 'M' + (+d.getAttribute('cx')).toFixed(1) + ',' + (+d.getAttribute('cy')).toFixed(1) + ' '; };
       const preset = r => A.root.querySelectorAll('.htv2-preset').find(b => +b.dataset.r === r);
       const press = r => A.$('.htv2-presets').onclick({ target: preset(r).querySelector('b') });
-      A.doc.writes.length = 0;
+      A.doc.writes.length = 0; A.doc.keys.length = 0;
       const rate = A.$('#htv2-rate');
       rate.value = '0.9'; rate.oninput();
       ok(A.F.pending() === 1 && line.getAttribute('d') === '', 'T2 the pace slider asks for one frame and draws nothing before it');
@@ -533,8 +542,10 @@ let FAKE = null; // T's small DOM and boot, lent to V
       ok(A.calls.length === 1 && A.box.querySelector('svg') === svg0, 'T4 no move drew the engine again (one render call, the same svg)');
       ok(named(A) === named0, 'T4 the history line d, today\'s dot cx/cy and the two projection lines are byte-identical to the first render');
       ok(drawn(A) === before, 'T4 every element the engine drew is byte-identical to the first render (' + before.length + ' chars)');
-      const stray = A.doc.writes.filter(e => inside(A.box, e) && e !== line);
-      ok(!stray.length, 'T4 every write inside the chart went to the new path (' + A.doc.writes.filter(e => e === line).length + ' to it, ' + stray.length + ' elsewhere)');
+      // plan 42: the box's class and the label's place and display are the view's own too; nothing else is written
+      const LABEL_KEYS = ['x', 'y', 'x1', 'y1', 'x2', 'y2', 'display'];
+      const stray = A.doc.keys.filter(([e, k]) => inside(A.box, e) && !(e === line && k === 'd') && !(e === A.box && k === 'class') && !(inside(label0, e) && LABEL_KEYS.includes(k)));
+      ok(!stray.length, 'T4 every write inside the chart is the new path\'s d, the box\'s class or the label\'s place and display (' + A.doc.writes.filter(e => e === line).length + ' to the line, ' + stray.length + ' elsewhere: ' + stray.map(([e, k]) => e.tagName + '.' + k).join(', ') + ')');
     }
   }
 
@@ -864,6 +875,112 @@ let FAKE = null; // T's small DOM and boot, lent to V
     'P1 no motion (nothing to calm under reduced motion) and no rail on the veil or the pop-up');
   ok(!/htv2-blur/.test(bare) && !/\.htv2-lock(?![\w-])/.test(bare) && !/\bhtv2-lock"/.test(viewSrc) && !/lockHtml/.test(viewSrc), 'P1 today\'s lock box is gone from the view, its rules from the stylesheet');
   ok(![viewSrc, spage(LOCK.full), spage(LOCK.upgrade)].some(s => /<dialog|aria-modal|role="dialog"|\balert\(|\bconfirm\(|\bprompt\(/.test(s)), 'P1 no native popup and no modal: the pop-up is part of the page');
+}
+
+/* ---------- N. plan 42: off today's pace the engine's two projections fade and the new line carries its own words ---------- */
+{
+  const OLD7 = ['optimistic-line', 'optimistic-fill', 'optimistic-peak', 'green-callout', 'pessimistic-line', 'pessimistic-fill', 'red-callout'];
+  const LEG = n => '[data-hdl="legend"]>:nth-child(' + n + ')';
+  const sels = r => r.sel.split(',').map(x => x.trim()).sort();
+  const want = pre => OLD7.map(t => pre + '[data-hdl="' + t + '"]').concat([3, 4].map(n => pre + LEG(n))).sort().join('|');
+  const BASE = '.hdlv2-ht--v2 .htv2-traj-box ', ON = '.hdlv2-ht--v2 .htv2-traj-box.is-new-pace ';
+  // N1 the stylesheet: one rule fades exactly the seven, one dims the legend's third and fourth items, nothing else
+  const onNew = desk.concat(phone).filter(r => /is-new-pace/.test(r.sel));
+  const fade = onNew.filter(r => /(^|;)\s*opacity:\s*0\s*(;|$)/.test(r.body)), dim = onNew.filter(r => /legend/.test(r.sel));
+  ok(fade.length === 1 && sels(fade[0]).join('|') === OLD7.map(t => ON + '[data-hdl="' + t + '"]').sort().join('|'),
+    'N1 one rule under .htv2-traj-box.is-new-pace gives opacity 0 to exactly ' + OLD7.join(', '));
+  const dimOp = dim.length === 1 ? +((dim[0].body.match(/(?:^|;)\s*opacity:\s*([\d.]+)/) || [])[1]) : NaN;
+  ok(dim.length === 1 && sels(dim[0]).join('|') === [3, 4].map(n => ON + LEG(n)).join('|') && dimOp > 0 && dimOp < 1, 'N1 one rule dims the legend\'s third and fourth items (opacity ' + dimOp + ')');
+  ok(onNew.length === 2, 'N1 the class touches nothing else (' + onNew.length + ' rules)');
+  // N6 the stylesheet: the fade is a transition, and reduced motion takes it away
+  const glide = desk.concat(phone).filter(r => /(^|;)\s*transition:\s*opacity\s/.test(r.body) && /htv2-traj-box/.test(r.sel));
+  ok(glide.length === 1 && sels(glide[0]).join('|') === want(BASE), 'N6 the seven and the two legend items fade with an opacity transition');
+  const rm = (bare.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/) || [])[1] || '';
+  const rmRules = [...rm.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] })).filter(r => /htv2-traj-box/.test(r.sel));
+  ok(rmRules.length === 1 && /(^|;)\s*transition:\s*none/.test(rmRules[0].body) && sels(rmRules[0]).join('|') === want(BASE), 'N6 under prefers-reduced-motion: reduce the same elements have no transition');
+
+  if (FAKE && FAKE.cfgOf) {
+    const { tryBoot, cfgOf, drawn, engineMd5, ENGINE_MD5 } = FAKE;
+    const DARK = '#004f59';
+    const ser8 = g => g ? g.attrs.map(a => a.join('=')).join(' ') + '|' + g.children.map(c => c.attrs.map(a => a.join('=')).join(' ') + ':' + c.textContent).join('|') : 'none';
+    const inside8 = (b, e) => { for (; e; e = e.parentNode) if (e === b) return true; return false; };
+    const blend = (hex, a) => '#' + [1, 3, 5].map(i => Math.round(a * parseInt(hex.slice(i, i + 2), 16) + (1 - a) * 255).toString(16).padStart(2, '0')).join('');
+    [false, true].forEach(reduced => {
+      const tag = reduced ? ' (reduced motion)' : '', r = tryBoot(cfgOf(52, 'F', 1.05, { model: 3 }), reduced), P = r.P;
+      ok(!!P && !!P.box, 'N boots Demo Buyer\'s case (52, F, 1.05×, model 3)' + tag + (r.err ? ': ' + r.err.message : ''));
+      if (!P || !P.box) return;
+      const E = P.ctx.HDLTrajectoryChart, T = P.T, B = T.TRAJ, box = P.box, line = box.querySelector('[data-ht="new-path"]');
+      const lab = () => box.querySelector('[data-ht="new-path-label"]');
+      const on = () => box.classList.contains('is-new-pace'), seen = () => !!lab() && lab().getAttribute('display') !== 'none';
+      const preset = v => P.root.querySelectorAll('.htv2-preset').find(b => +b.dataset.r === v);
+      const tap = v => P.$('.htv2-presets').onclick({ target: preset(v).querySelector('b') });
+      const press = v => { tap(v); P.F.settle(); };
+      const before = drawn(P), legend = box.querySelector('[data-hdl="legend"]');
+      ok(!on() && !!lab() && !seen(), 'N2 at today\'s pace: no class on the box, the label is there and hidden' + tag);
+      ok(!!legend && legend.children.length === 5 && legend.children[2].textContent === 'With Changes' && legend.children[3].textContent === 'Without Changes',
+        'N1 the legend\'s third and fourth items are the engine\'s "With Changes" and "Without Changes" (the order the rule relies on)' + tag);
+
+      // N6 the class and the label come at once; with motion the line still glides into place
+      tap(0.7);
+      ok(on() && seen() && P.F.pending() === (reduced ? 0 : 1), 'N6 a press of Optimal sets the class and the label at once (' + P.F.pending() + ' frame pending for the line)' + tag);
+      P.F.settle();
+
+      // N3 the label's words, colours and place, at a slower and a faster pace
+      [[0.7, true], [1.25, false]].forEach(([v, slower]) => {
+        press(v);
+        const g = lab(), rect = g && g.querySelector('rect'), txt = g && g.querySelector('text'), tie = g && g.querySelector('line');
+        if (!rect || !txt || !tie) { ok(false, 'N3 at ' + v.toFixed(2) + '× a label with its box, words and tie' + tag); return; }
+        const pts = T.points(52, 1.05, v), mid = pts[Math.floor(pts.length / 2)];
+        const px = B.left + mid.age / B.maxAge * B.w, py = B.top + B.h - mid.health / 100 * B.h;
+        const x = +rect.getAttribute('x'), y = +rect.getAttribute('y'), cy = y + 12, fill = rect.getAttribute('fill');
+        ok(!!txt && txt.textContent === E.rateLabel(v), 'N3 at ' + v.toFixed(2) + '× the label reads the engine\'s own words: "' + (txt && txt.textContent) + '"' + tag);
+        ok(rect.getAttribute('width') === '200' && rect.getAttribute('height') === '24' && rect.getAttribute('rx') === '4' && fill === DARK && rect.getAttribute('opacity') === '0.9'
+          && txt.getAttribute('fill') === 'white' && txt.getAttribute('font-size') === '11' && txt.getAttribute('font-weight') === '500' && txt.getAttribute('text-anchor') === 'middle',
+          'N3 the engine\'s callout look: 200 × 24, rx 4, white 11 px words, weight 500' + tag);
+        const bg = blend(DARK, 0.9);
+        ok(ratio('#ffffff', bg) >= 4.5 && tie.getAttribute('stroke') === '#3d8da0' && tie.getAttribute('stroke-dasharray') === '3,2',
+          'N3 its box in the brand\'s dark teal, white words ' + ratio('#ffffff', bg).toFixed(2) + ':1 (the line\'s own teal gives ' + ratio('#ffffff', blend('#3d8da0', 0.9)).toFixed(2) + ':1); its dashed tie in the line\'s teal' + tag);
+        ok(slower ? cy < py : cy > py, 'N3 ' + (slower ? 'a slower pace: the label sits above' : 'a faster pace: the label sits below') + ' the line\'s middle point (' + cy.toFixed(1) + ' vs ' + py.toFixed(1) + ')' + tag);
+        ok(x >= B.left && x + 200 <= B.left + B.w && y >= B.top && y + 24 <= B.top + B.h, 'N3 the label\'s box is inside the plot (' + x.toFixed(1) + ', ' + y.toFixed(1) + ')' + tag);
+        ok(Math.abs(+tie.getAttribute('x2') - px) < 0.06 && Math.abs(+tie.getAttribute('y2') - py) < 0.06, 'N3 its tie ends on the line\'s middle point' + tag);
+      });
+      const xy = T.xy && T.xy({ age: 60, health: 50 });
+      ok(!!xy && T.pathD([{ age: 60, health: 50 }]) === 'M' + xy.x.toFixed(1) + ',' + xy.y.toFixed(1), 'N3 the traj file\'s xy() is the plot maths its pathD() uses' + tag);
+
+      // N7 four paths, four lines, the class on at each
+      const ds = [0.7, 0.85, 1, 1.25].map(v => { press(v); return { v, d: line.getAttribute('d'), on: on(), seen: seen() }; });
+      ok(ds.every(o => o.on && o.seen && o.d) && new Set(ds.map(o => o.d)).size === 4, 'N7 Optimal, Healthy, Average, Poor: four different lines, the class and one label at each' + tag);
+
+      // N2 back to today's chart, by the button and by the slider
+      P.$('#htv2-reset').onclick(); P.F.settle();
+      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 "Back to my current path": no class, the label hidden, no new line' + tag);
+      press(0.7);
+      const rate = P.$('#htv2-rate'); rate.value = '1.05'; rate.oninput(); P.F.settle();
+      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 the slider back at today\'s 1.05×: the same' + tag);
+      ok(box.querySelectorAll('[data-ht="new-path-label"]').length === 1, 'N3 one label, never two' + tag);
+
+      // N8 future science and the wait (model 3) at a new pace: the class, the label and every write inside the chart stay as they are
+      press(0.85);
+      const g8 = lab(), at8 = ser8(g8), w8 = P.doc.writes.length, fs8 = P.$('#htv2-fs');
+      fs8.value = '100'; fs8.oninput();
+      P.$('#htv2-wgrid').onclick({ target: P.root.querySelectorAll('.htv2-wbtn').find(x => x.dataset.d === '5') });
+      P.F.settle();
+      ok(P.S().fs === 100 && P.S().delay === 5 && on() && seen() && ser8(lab()) === at8 && !P.doc.writes.slice(w8).some(e => inside8(box, e)),
+        'N8 future science "wild" and a 5-year wait at 0.85×: the class and the label as they were, nothing written inside the chart' + tag);
+      fs8.value = '0'; fs8.oninput();
+      P.$('#htv2-wgrid').onclick({ target: P.root.querySelectorAll('.htv2-wbtn').find(x => x.dataset.d === '0') });
+
+      // N5 the engine is untouched
+      ok(drawn(P) === before && P.calls.length === 1 && engineMd5() === ENGINE_MD5, 'N5 every element the engine drew is byte-identical after every press; one render; engine md5 ' + ENGINE_MD5 + tag);
+    });
+
+    // N4 the free view: no class, no label
+    const f = tryBoot(cfgOf(52, 'F', 1.05, { model: 3, mode: 'preview' })), Fv = f.P;
+    if (Fv && Fv.box) {
+      const rate = Fv.$('#htv2-rate'); rate.value = '0.7'; rate.oninput(); Fv.F.settle();
+      ok(!Fv.box.classList.contains('is-new-pace') && !Fv.box.querySelector('[data-ht="new-path-label"]'), 'N4 the free view: no class and no label, even after a pace move');
+    } else ok(false, 'N4 the free view boots' + (f.err ? ': ' + f.err.message : ''));
+  } else ok(false, 'N the trajectory section lent its page boot');
 }
 
 finish();

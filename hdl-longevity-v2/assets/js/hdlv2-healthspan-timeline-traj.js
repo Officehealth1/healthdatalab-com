@@ -105,11 +105,15 @@
     return (target < rate0 ? generateOptimistic : generatePessimistic)(chronoAge, startHealth, rate0, target).points;
   }
 
+  // sx and sy (:163-164): a point's place in the engine's plot box; the line and its label (plan 42) both use it.
+  function xy(pt) { return { x: TRAJ.left + pt.age / TRAJ.maxAge * TRAJ.w, y: TRAJ.top + TRAJ.h - pt.health / 100 * TRAJ.h }; }
+
   // makePath (:166-174) in the engine's plot box: the same "Mx,y Lx,y" to one decimal.
   function pathD(pts) {
     var d = '';
     for (var i = 0; pts && i < pts.length; i++) {
-      d += (d ? ' L' : 'M') + (TRAJ.left + pts[i].age / TRAJ.maxAge * TRAJ.w).toFixed(1) + ',' + (TRAJ.top + TRAJ.h - pts[i].health / 100 * TRAJ.h).toFixed(1);
+      var p = xy(pts[i]);
+      d += (d ? ' L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1);
     }
     return d;
   }
@@ -149,5 +153,5 @@
     state.id = root.requestAnimationFrame(frame);
   }
 
-  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, pathD: pathD, tween: tween };
+  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, xy: xy, pathD: pathD, tween: tween };
 })(window);

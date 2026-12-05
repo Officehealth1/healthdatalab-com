@@ -101,6 +101,15 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
    Its figures are in a summary for screen readers, hidden from sight only. */
 .hdlv2-ht--v2 .htv2-traj-box{margin-top:18px}
 .hdlv2-ht--v2 .htv2-traj-box svg{display:block;width:100%;height:auto}
+/* plan 42: off today's pace (the view's class is-new-pace) the engine's two projections, their callouts and "Peak" fade,
+   and their legend items ("With Changes", "Without Changes", the engine's 3rd and 4th) go pale: they describe today's
+   pace only, so the new path's line and its label are all that speak for the chosen one. The engine's markup is untouched. */
+.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="red-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(4){transition:opacity .3s ease}
+.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="red-callout"]{opacity:0}
+.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="legend"]>:nth-child(4){opacity:.4}
+@media (prefers-reduced-motion:reduce){
+  .hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="red-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(4){transition:none}
+}
 .hdlv2-ht--v2 .htv2-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* bars: today's path keeps its width (barScale); labels in dark ink, white only on red */

@@ -149,6 +149,8 @@
 
   /* ---------- "Your trajectory" (plan 40): the report's chart, the first block of the main column ---------- */
   var NEW_PATH = '#3d8da0'; // the new path's line and its key, the old look's teal
+  // plan 42: the label's box, the brand's dark teal; white 11 px words on NEW_PATH itself are under 4.5:1
+  var NEW_PATH_LABEL = '#004f59';
   // what the drawing stands for, for screen readers: today's path, and the new path once one is drawn
   function trajSum(F) {
     var s = 'Today\'s path at ' + F.r0.toFixed(2) + '×: ' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green.';
@@ -163,7 +165,35 @@
   // The engine is drawn once per age and today's pace, as the old look draws it (renderTraj, hdlv2-healthspan-timeline.js),
   // and is never touched after. Only the new-path line moves, on a pace or a path press: the traj file takes no input for
   // future science or the wait. The free view draws today's curve only.
-  var trajKey = '', trajLine = null, trajLast = null, trajRate = null;
+  // Plan 42: off today's pace the box takes is-new-pace, and the stylesheet fades the engine's two projections, which
+  // describe today's pace only; the new line carries one label in the engine's callout look (:500-516).
+  var trajKey = '', trajLine = null, trajLabel = null, trajLast = null, trajRate = null;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  function svgKid(parent, tag, attrs) {
+    var e = document.createElementNS(SVG_NS, tag);
+    attrs.forEach(function (a) { e.setAttribute(a[0], a[1]); });
+    parent.appendChild(e);
+    return e;
+  }
+  function newLabel(svg) {
+    var g = svgKid(svg, 'g', [['data-ht', 'new-path-label'], ['display', 'none']]);
+    svgKid(g, 'line', [['stroke', NEW_PATH], ['stroke-width', '0.8'], ['stroke-dasharray', '3,2'], ['opacity', '0.4']]);
+    svgKid(g, 'rect', [['width', '200'], ['height', '24'], ['rx', '4'], ['fill', NEW_PATH_LABEL], ['opacity', '0.9']]);
+    svgKid(g, 'text', [['text-anchor', 'middle'], ['font-size', '11'], ['fill', 'white'], ['font-weight', '500']]);
+    return g;
+  }
+  // As the engine places its callouts: on the line's middle point, 25 above a slower path, 22 below a faster one; the
+  // box kept inside the plot, its tie still on the point. The words are the engine's own for the chosen pace.
+  function placeLabel(g, pts, rate, r0) {
+    var T = root.HDLV2HealthspanTimelineTraj, B = T.TRAJ, p = T.xy(pts[Math.floor(pts.length / 2)]), up = rate < r0;
+    var cx = Math.max(B.left + 100, Math.min(B.left + B.w - 100, p.x)), cy = Math.max(B.top + 12, Math.min(B.top + B.h - 12, p.y + (up ? -25 : 22)));
+    var tie = g.querySelector('line'), rect = g.querySelector('rect'), words = g.querySelector('text');
+    [['x1', p.x], ['y1', cy + (up ? 12 : -12)], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
+    rect.setAttribute('x', (cx - 100).toFixed(1)); rect.setAttribute('y', (cy - 12).toFixed(1));
+    words.setAttribute('x', cx.toFixed(1)); words.setAttribute('y', (cy + 4).toFixed(1));
+    words.textContent = root.HDLTrajectoryChart.rateLabel(rate);
+    g.removeAttribute('display');
+  }
   function renderTraj(F) {
     var E = root.HDLTrajectoryChart, T = root.HDLV2HealthspanTimelineTraj, box = E && $('#htv2-traj-box');
     if (!box) return;
@@ -171,7 +201,8 @@
     var age = NOW_Y - S.you.born, r0 = +S.you.rate0;
     if (age + '|' + r0 !== trajKey) {
       E.render(box, { chronoAge: age, agingRate: r0, showBands: true, showProjections: true });
-      trajKey = age + '|' + r0; trajLine = trajLast = trajRate = null;
+      trajKey = age + '|' + r0; trajLine = trajLabel = trajLast = trajRate = null;
+      box.classList.remove('is-new-pace');
       // the engine leaves its two callouts at opacity 0 for the landing page's fade; nothing fades them in here
       box.querySelectorAll('[data-hdl="green-callout"],[data-hdl="red-callout"]').forEach(function (g) { g.setAttribute('opacity', '1'); });
       var svg = box.querySelector('svg'), key = box.querySelector('[data-hdl="legend"]');
@@ -179,6 +210,7 @@
         trajLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         [['data-ht', 'new-path'], ['fill', 'none'], ['stroke', NEW_PATH], ['stroke-width', '3']].forEach(function (a) { trajLine.setAttribute(a[0], a[1]); });
         svg.appendChild(trajLine);
+        trajLabel = newLabel(svg);
         if (key) {
           var it = document.createElement('div');
           it.setAttribute('data-ht', 'new-path-key'); it.style.cssText = 'display:flex;align-items:center;gap:6px;';
@@ -191,6 +223,9 @@
       var next = T.points(age, r0, +S.you.rate);
       T.tween(trajLine, trajLast, next);
       trajLast = next; trajRate = +S.you.rate;
+      // the label moves at once, the line glides into it
+      box.classList.toggle('is-new-pace', !!next);
+      if (next) placeLabel(trajLabel, next, trajRate, r0); else trajLabel.setAttribute('display', 'none');
     }
   }
 
