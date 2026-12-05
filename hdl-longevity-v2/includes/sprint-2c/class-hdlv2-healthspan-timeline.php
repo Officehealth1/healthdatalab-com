@@ -25,6 +25,8 @@
  *                           11-character YouTube id, else that section has no film; image optional, a
  *                           plugin file (assets/…) or an https address off the video host, else a plain
  *                           play card. The video host is asked for nothing until a visitor presses play
+ *   hdlv2_ff_ht_bars_v2     1 = the bar-maths proposal, rules R1-R3 in the model file (plan 40, new design
+ *                           only); absent = today's maths. Test site until Matthew signs the numbers
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -63,6 +65,8 @@ class HDLV2_Healthspan_Timeline {
      */
     const FLAG_CLOSE  = 'hdlv2_ff_ht_close_offer';
     const FLAG_NOTES  = 'hdlv2_ff_ht_method_notes';
+    /** Plan 40 A9: the bar-maths proposal (rules R1-R3 in the model file), new design only. */
+    const FLAG_BARS_V2 = 'hdlv2_ff_ht_bars_v2';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     const CLOSE_NOTE  = '/^.{1,40}$/u'; // characters, not bytes; text that is not UTF-8 never matches
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
@@ -456,8 +460,7 @@ class HDLV2_Healthspan_Timeline {
             if ( get_option( self::FLAG_NOTES, false ) ) {
                 $data['notes'] = true;
             }
-            // Plan 40 A9: the bar-maths proposal (rules R1-R3 in the model file), test site until Matthew signs the numbers.
-            if ( get_option( 'hdlv2_ff_ht_bars_v2', false ) ) {
+            if ( get_option( self::FLAG_BARS_V2, false ) ) {
                 $data['bars_v2'] = true;
             }
             $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;

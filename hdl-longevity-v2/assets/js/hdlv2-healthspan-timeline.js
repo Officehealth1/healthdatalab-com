@@ -143,11 +143,11 @@
   function split(sex, B) {
     var L = ex(sex, B), c = bothSexes(sex) ? { low: (K.CARE.M.low + K.CARE.F.low) / 2, medium: (K.CARE.M.medium + K.CARE.F.medium) / 2, high: (K.CARE.M.high + K.CARE.F.high) / 2 } : K.CARE[sex];
     var grey = Math.min(c.high, L), red = Math.min(c.medium, L - grey), orange = Math.min(c.low, L - grey - red), rest = L - grey - red - orange, green = Math.min(hle(sex, B), rest);
-    // R3: with no room left for yellow, the care years shrink in proportion (the care table's ratios) so that yellow keeps
-    // its share of the years after green at biological age 60, the plan's age (test M3c: no sex runs out of room by 60)
-    if (BARS2 && c.low + c.medium + c.high + hle(sex, B) > L) {
-      var a = split(sex, 60), y = (L - green) * a[1] / (a[1] + a[2] + a[3] + a[4]), k = (L - green - y) / (c.low + c.medium + c.high);
-      return [green, y, c.low * k, c.medium * k, c.high * k];
+    // R3, a floor: past biological age 60 (the plan's age) yellow keeps at least its share at 60 of the years after green;
+    // the care years give the difference back in the care table's ratios, so there is no step (tests M3, M3c, M3d)
+    if (BARS2 && B > 60) {
+      var a = split(sex, 60), P = L - green, y = P * a[1] / (a[1] + a[2] + a[3] + a[4]), k = (P - y) / (c.low + c.medium + c.high);
+      if (rest - green < y) return [green, y, c.low * k, c.medium * k, c.high * k];
     }
     return [green, rest - green, orange, red, grey];
   }
@@ -219,10 +219,12 @@
     while (tg < NOW_F + 140 && bio(tg + skip) < T0) tg += 1 / 12;
     var w = q.slice(1), W = w[0] + w[1] + w[2] + w[3];
     var s = !fs || NOW_F >= K.fsStart + 30 ? 0 : dividend(rp, fs) * Math.max(0, Math.min(1, (tg - K.fsStart) / 30));
-    // R1: under 1.00 orange's exponent is 1 (the table's own), so a better pace shrinks orange with red and grey
-    var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, BARS2 ? 1 : 0, 3, 8] : [-0.5, 0, 1, 1.5];
+    var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];
     var wf = w.map(function (v, i) { return v * Math.pow(rL, e[i]); }), F = wf[0] + wf[1] + wf[2] + wf[3];
     var d = wf.map(function (v) { return F > 0 ? v * W / F : 0; });
+    // R1, a cap: a better pace never gives orange more years than today's path; the years over go to yellow, so the
+    // years after green keep their total (test M1). With science, R2 below starts from this capped path.
+    if (BARS2 && r < r0 && !fs) { var o = path3(p, r0, r0, 0, 0).d[1]; if (d[1] > o) { d[0] += d[1] - o; d[1] = o; } }
     if (BARS2 && fs) { // R2: the path without science, plus the green years science adds here, shared out
       var h0 = path3(p, r, r0, 0, D), a = shareAdded(Math.max(0, tg - h0.tg));
       tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; });

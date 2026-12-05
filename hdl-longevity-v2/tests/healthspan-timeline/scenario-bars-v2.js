@@ -4,11 +4,11 @@
  * model script in a vm as test-model.js loads it. The clock is fixed (15 Dec 2026) so the snapshot holds on any day.
  *
  *   M1  model 3 (R1's model), every pace 0.70–1.50 (0.05 steps) against every slower today's pace, ages 40–85, both
- *       sexes: red and grey never longer than today's path, green never shorter; orange is the rule's aim, measured
+ *       sexes: orange, red and grey never longer than today's path, green never shorter
  *   M2  models 2 and 3, science off → wild: where science adds a year or more, added green ≥ yellow ≥ orange ≥ red > 0
  *       and grey no longer (one month's slack: the page counts months); model 3's path exactly, no slack
- *   M3  yellow > 0 on today's path wherever R3 acts; the whole grid (models 2 and 3, ages 40–85, paces 0.70–1.50,
- *       both sexes, science off and wild) measured
+ *   M3  yellow > 0 on today's path on the whole grid (models 2 and 3, ages 40–85, paces 0.70–1.50, both sexes,
+ *       science off and wild); M3d no step in yellow from biological age 60 to 100
  *   M4  switch absent: every number equals the snapshot taken at 4c8a73e before any edit (fixtures/bars-v2-off-4c8a73e.json)
  *   A   switch on: the lanes (a stage a calendar year, as the view draws them) agree with yearsByStage
  *
@@ -98,10 +98,13 @@ for (const model of [2, 3]) for (const fsv of [0, WILD]) for (const sex of SEXES
   m3n++;
   if (roomless(sex, B)) { m3r++; if (!(y[1] > 0)) m3bad.push(tag); } else if (!(y[1] > 0)) m3open.push(tag);
 }
-ok(m3r > 0 && m3bad.length === 0, 'M3 yellow > 0 on today\'s path in all ' + m3r + ' cases where R3 acts' + (m3bad.length ? ' (' + m3bad.length + ' not, e.g. ' + m3bad.slice(0, 3).join('; ') + ')' : ''));
-// R3 as the plan words it leaves the band just under its own trigger alone, where yellow is under a month and the page
-// counts none. Measured, not asserted: the open item for the planner (a floor from 60 needs no new number).
-console.log('OPEN  M3 all ' + m3n + ' cases: yellow counted as 0 in ' + m3open.length + (m3open.length ? ', all where R3 does not act (model/fs/sex/age/pace/bio: ' + m3open.join('; ') + ')' : ''));
+ok(m3r > 0 && m3bad.length === 0, 'M3 yellow > 0 on today\'s path in all ' + m3r + ' cases past R3\'s first trigger (care plus healthy years over the years left)' + (m3bad.length ? ' (' + m3bad.length + ' not, e.g. ' + m3bad.slice(0, 3).join('; ') + ')' : ''));
+// R3 as a floor from biological age 60 (handoff v1 task 2): yellow is never counted as 0 anywhere on the grid
+ok(m3open.length === 0, 'M3 all ' + m3n + ' cases: yellow counted above 0 in every one' + (m3open.length ? ' (' + m3open.length + ' not, model/fs/sex/age/pace/bio: ' + m3open.slice(0, 5).join('; ') + ')' : ''));
+// …and yellow has no step anywhere from 60 to 100: R3 as first worded added about 1.7 years in one step at its trigger
+M.reset({ mode: 'full', model: 2, bars_v2: true, you: { name: 'You', born: M.NOW_Y - 60, sex: 'M', rate0: 1 } });
+const steps = ['M', 'F', ''].map((s) => { let w = 0, at = 0; for (let b = 6000; b < 10000; b++) { const d = Math.abs(M.split(s, (b + 1) / 100)[1] - M.split(s, b / 100)[1]); if (d > w) { w = d; at = b / 100; } } return { s: s || 'not set', w: w, at: at }; });
+ok(steps.every((t) => t.w < 0.05), 'M3d yellow moves by under 0.05 y for each 0.01 of biological age from 60 to 100 (largest: ' + steps.map((t) => t.s + ' ' + t.w.toFixed(3) + ' y at ' + t.at).join('; ') + ')');
 // R3 reads each sex's split at 60: no sex may run out of room for yellow by then, or the rule would read itself
 M.reset({ mode: 'full', model: 2, bars_v2: true, you: { name: 'You', born: M.NOW_Y - 60, sex: 'M', rate0: 1 } });
 const on60 = ['M', 'F', ''].map((s) => JSON.stringify(M.split(s, 60)));
@@ -126,9 +129,8 @@ for (const sex of SEXES) for (const age of AGES) for (const r0 of PACES) {
 ok(m1.green.length === 0, 'M1 model 3, ' + m1n + ' pairs: green never shorter than today\'s path' + (m1.green.length ? ' (' + m1.green.length + ' not, e.g. ' + m1.green.slice(0, 3).join('; ') + ')' : ''));
 ok(m1.red.length === 0, 'M1 model 3: red never longer than today\'s path (one month\'s slack)' + (m1.red.length ? ' (' + m1.red.length + ' not, e.g. ' + m1.red.slice(0, 3).join('; ') + ')' : ''));
 ok(m1.grey.length === 0, 'M1 model 3: grey never longer than today\'s path (one month\'s slack)' + (m1.grey.length ? ' (' + m1.grey.length + ' not, e.g. ' + m1.grey.slice(0, 3).join('; ') + ')' : ''));
-// R1 (orange's exponent 0 → 1 under 1.00) is the plan's rule; with the later stages' total fixed it cannot keep orange
-// from growing by itself. Measured, not asserted: the open item for the planner (no new number may be typed).
-console.log('OPEN  M1 orange: longer than today\'s path by more than a month in ' + orange.n + ' of ' + m1n + ' pairs; worst +' + orange.worst.toFixed(2) + ' y (' + orange.at + ')');
+// R1 as a cap (handoff v1 task 2): a better pace never gives orange more than today's path, within the page's month
+ok(orange.n === 0, 'M1 model 3: orange never longer than today\'s path (one month\'s slack)' + (orange.n ? ' (' + orange.n + ' of ' + m1n + ' not; worst +' + orange.worst.toFixed(2) + ' y, ' + orange.at + ')' : ''));
 
 // M2 — science off → wild, where it adds a year or more
 let m2n = 0; const m2 = [];
@@ -136,7 +138,7 @@ for (const model of [2, 3]) for (const sex of SEXES) for (const age of AGES) for
   const p = you(model, true, sex, age, r0), y0 = years(p, r0, r0, 0), y1 = years(p, r0, r0, WILD), d = y1.map((v, i) => v - y0[i]);
   if (sum(d) < 1) continue;
   m2n++;
-  const good = d[0] >= d[1] - MONTH && d[1] >= d[2] - MONTH && d[2] >= d[3] - MONTH && d[3] > 0 && d[4] <= MONTH + 1e-9;
+  const good = d[0] >= d[1] - MONTH - 1e-9 && d[1] >= d[2] - MONTH - 1e-9 && d[2] >= d[3] - MONTH - 1e-9 && d[3] > 0 && d[4] <= MONTH + 1e-9; // 1e-9: month sums carry float noise
   if (!good) m2.push(model + ' ' + sex + ' ' + age + ' ' + r0 + ' +' + d.map((v) => v.toFixed(2)).join('/'));
 }
 ok(m2n > 0 && m2.length === 0, 'M2 models 2 and 3, ' + m2n + ' cases where wild science adds a year or more: added green ≥ yellow ≥ orange ≥ red > 0, grey no longer' + (m2.length ? ' (' + m2.length + ' not, e.g. ' + m2.slice(0, 3).join('; ') + ')' : ''));
