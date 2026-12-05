@@ -20,6 +20,13 @@
  *                           tables with plan 37's number rules (waiting, later stages, science), on the
  *                           test site until Matthew agrees; anything else = the 0.48.60 model
  *   hdlv2_ff_ht_invest      1 = the invest section (plan 37, new design only); absent = off
+ *   hdlv2_ht_films          JSON {section: {id, image}}: a short film per section of the new design
+ *                           (plan 40); sections intro, probable, potential, loved, invest, panel; id = an
+ *                           11-character YouTube id, else that section has no film; image optional, a
+ *                           plugin file (assets/…) or an https address off the video host, else a plain
+ *                           play card. The video host is asked for nothing until a visitor presses play
+ *   hdlv2_ff_ht_bars_v2     1 = the bar-maths proposal, rules R1-R3 in the model file (plan 40, new design
+ *                           only); absent = today's maths. Test site until Matthew signs the numbers
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -52,10 +59,16 @@ class HDLV2_Healthspan_Timeline {
      * "How this is calculated" (new design only; absent = off). The card also needs its page's https address and
      * its price in an amount's shape ("$297"); the struck "was" price is optional, in the same shape. The notes have
      * their own switch, so either can be turned on without the other.
+     * Plan 40: the words after the price come from hdlv2_ht_close_offer_note ("founding price"), one line of plain
+     * text up to 40 characters, so a founding price ends without a code change; absent, empty or longer, the card
+     * reads today's "your investment".
      */
     const FLAG_CLOSE  = 'hdlv2_ff_ht_close_offer';
     const FLAG_NOTES  = 'hdlv2_ff_ht_method_notes';
+    /** Plan 40 A9: the bar-maths proposal (rules R1-R3 in the model file), new design only. */
+    const FLAG_BARS_V2 = 'hdlv2_ff_ht_bars_v2';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
+    const CLOSE_NOTE  = '/^.{1,40}$/u'; // characters, not bytes; text that is not UTF-8 never matches
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
     const HERO_V2 = 'assets/images/healthspan-fork-2026-12';
 
@@ -215,11 +228,16 @@ class HDLV2_Healthspan_Timeline {
             return '<div class="hdlv2-ht-msg" role="status"><p>' . esc_html( self::EXPIRED ) . '</p></div>';
         }
         if ( $v2 ) {
-            // The model file is today's, unchanged; its own boot finds no #hdlv2-ht-root and draws nothing. No chart engine: the design has no trajectory chart.
+            // The model file is today's, unchanged; its own boot finds no #hdlv2-ht-root and draws nothing.
+            // Plan 40: "Your trajectory" is the report's chart engine, enqueued as the report page enqueues it (the file is
+            // shared and never edited), plus the new path's line from its own file; both load before the view.
             wp_enqueue_style( 'hdlv2-ht-fonts-v2', 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap', array(), null );
             wp_enqueue_style( 'hdlv2-healthspan-timeline-v2', HDLV2_PLUGIN_URL . self::CSS_V2, array(), self::asset_ver( self::CSS_V2 ) );
             wp_enqueue_script( 'hdlv2-healthspan-timeline', HDLV2_PLUGIN_URL . self::JS_MODEL, array(), self::asset_ver( self::JS_MODEL ), true );
-            $view_deps = array( 'hdlv2-healthspan-timeline' );
+            $traj_js = 'assets/js/hdlv2-healthspan-timeline-traj.js';
+            wp_enqueue_script( 'hdl-trajectory-chart', HDLV2_PLUGIN_URL . 'assets/js/hdl-trajectory-chart-hero.js', array(), HDLV2_VERSION, true );
+            wp_enqueue_script( 'hdlv2-ht-traj', HDLV2_PLUGIN_URL . $traj_js, array( 'hdl-trajectory-chart' ), self::asset_ver( $traj_js ), true );
+            $view_deps = array( 'hdlv2-healthspan-timeline', 'hdl-trajectory-chart', 'hdlv2-ht-traj' );
             if ( get_option( self::FLAG_INVEST, false ) ) {
                 wp_enqueue_style( 'hdlv2-ht-invest', HDLV2_PLUGIN_URL . self::CSS_INVEST, array( 'hdlv2-healthspan-timeline-v2' ), self::asset_ver( self::CSS_INVEST ) );
                 wp_enqueue_script( 'hdlv2-ht-invest', HDLV2_PLUGIN_URL . self::JS_INVEST, array(), self::asset_ver( self::JS_INVEST ), true );
@@ -431,7 +449,7 @@ class HDLV2_Healthspan_Timeline {
             }
         } elseif ( '' !== $paid && 'preview' === $mode ) {
             // DA2 stands (the report is the gate): a buyer is not sold the report again while it is written.
-            $data['offer']     = array( 'line' => self::wait_line( $paid ), 'wait' => true );
+            $data['offer']     = array( 'line' => self::wait_line( $paid ), 'wait' => true, 'kind' => 'wait' );
             $data['wait_line'] = self::wait_line( $paid );
         }
         $card = self::card();
@@ -442,18 +460,56 @@ class HDLV2_Healthspan_Timeline {
             if ( get_option( self::FLAG_NOTES, false ) ) {
                 $data['notes'] = true;
             }
+            if ( get_option( self::FLAG_BARS_V2, false ) ) {
+                $data['bars_v2'] = true;
+            }
             $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;
             if ( $close ) {
                 $data['close'] = $close;
+            }
+            $films = self::films();
+            if ( $films ) {
+                $data['films'] = $films;
             }
         }
         return $data;
     }
 
     /**
+     * Plan 40 (A5) — the section films from hdlv2_ht_films. Only the six sections and an id in YouTube's 11-character
+     * shape; a picture only as a plugin file that exists or an https address off the video host, because a visitor's
+     * browser must ask the video host for nothing before they press play. No good id = no film for that section.
+     */
+    private static function films() {
+        $raw = get_option( 'hdlv2_ht_films', '' );
+        if ( is_string( $raw ) ) {
+            $raw = json_decode( $raw, true );
+        }
+        $films = array();
+        foreach ( array( 'intro', 'probable', 'potential', 'loved', 'invest', 'panel' ) as $key ) {
+            $f  = is_array( $raw ) && isset( $raw[ $key ] ) && is_array( $raw[ $key ] ) ? $raw[ $key ] : array();
+            $id = isset( $f['id'] ) && is_string( $f['id'] ) ? $f['id'] : '';
+            if ( ! preg_match( '/^[A-Za-z0-9_-]{11}$/D', $id ) ) {
+                continue;
+            }
+            $films[ $key ] = array( 'id' => $id );
+            $img  = isset( $f['image'] ) && is_string( $f['image'] ) ? trim( $f['image'] ) : '';
+            $host = strtolower( (string) parse_url( $img, PHP_URL_HOST ) ); // as the browser reads it, past any user name
+            if ( preg_match( '#^assets/[A-Za-z0-9_/-]+\.(jpe?g|png|webp)$#D', $img ) && is_readable( dirname( __DIR__, 2 ) . '/' . $img ) ) {
+                $films[ $key ]['image'] = HDLV2_PLUGIN_URL . $img;
+            } elseif ( preg_match( '/^[a-z0-9.-]+$/D', $host ) && preg_match( '#^https://[^\s"\'<>\\\\]+$#iD', $img ) // a plain host only: the browser decodes %79 and full-width letters
+                && ! preg_match( '/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|ggpht\.com|googlevideo\.com)\.?$/D', $host ) ) {
+                $films[ $key ]['image'] = esc_url_raw( $img );
+            }
+        }
+        return $films;
+    }
+
+    /**
      * Plan 39 — the closing card's address and prices, or null. Shown on the open page and to an Altituding buyer
      * (a live Full Report ticket) of the offer's practitioner; never to a practitioner's own client (no ticket), so
-     * no button appears that the settings do not back.
+     * no button appears that the settings do not back. `note` (plan 40) is present only when its setting holds
+     * plain text in CLOSE_NOTE's shape, so without it the card's data is byte for byte plan 39's.
      *
      * @param object|null $row             null = the open page (no token).
      * @param int|null    $practitioner_id null = no token.
@@ -462,6 +518,7 @@ class HDLV2_Healthspan_Timeline {
         $url   = (string) get_option( 'hdlv2_ht_close_offer_url', '' );
         $price = trim( (string) get_option( 'hdlv2_ht_close_offer_price', '' ) );
         $was   = trim( (string) get_option( 'hdlv2_ht_close_offer_was', '' ) );
+        $note  = sanitize_text_field( (string) get_option( 'hdlv2_ht_close_offer_note', '' ) );
         if ( ! preg_match( '#^https://#i', $url ) || ! preg_match( self::CLOSE_PRICE, $price ) ) {
             return null;
         }
@@ -471,29 +528,36 @@ class HDLV2_Healthspan_Timeline {
         if ( $row && ! ( class_exists( 'HDLV2_Timeline_Upgrade' ) && HDLV2_Timeline_Upgrade::tickets( $row->client_email ?? '' ) ) ) {
             return null;
         }
-        return array(
+        $close = array(
             'url'   => esc_url_raw( $url ),
             'price' => $price,
             'was'   => preg_match( self::CLOSE_PRICE, $was ) ? $was : '',
         );
+        if ( preg_match( self::CLOSE_NOTE, $note ) ) {
+            $close['note'] = $note;
+        }
+        return $close;
     }
 
     /**
      * The lock line and its button, from the one offer setting. The code word goes into the
      * link only for a known client (as the dashboard's offer card), never on the open page.
+     * Plan 40 (A8): every lock array names its state in `kind` ('none', 'full', 'upgrade', 'wait'),
+     * which only the new design's pop-up reads; today's look prints the same words as before.
      *
      * @param int|null $practitioner_id null = no token (an anonymous visitor).
      */
     private static function offer( $practitioner_id ) {
         $o = HDLV2_Offer::get();
         if ( '' === $o['url'] || ( null !== $practitioner_id && ! HDLV2_Offer::applies_to( $practitioner_id ) ) ) {
-            return array( 'line' => 'Your loved ones unlock with the ' . HDLV2_Report_Names::say( 'paid', 'full report' ) . '.' );
+            return array( 'line' => 'Your loved ones unlock with the ' . HDLV2_Report_Names::say( 'paid', 'full report' ) . '.', 'kind' => 'none' );
         }
         // v0.48.73 — one price for everyone (no code), so the open page and a known client see the same line.
         return array(
             'line'   => 'Your loved ones unlock with the ' . HDLV2_Report_Names::say( 'paid', 'full report' ) . ' (today ' . HDLV2_Offer::money( $o['full_today_price'], $o ) . ').',
             'button' => 'Get the ' . HDLV2_Report_Names::say( 'paid', 'full report' ),
             'url'    => $o['url'],
+            'kind'   => 'full',
         );
     }
 
@@ -509,13 +573,13 @@ class HDLV2_Healthspan_Timeline {
         }
         if ( $row && '' !== $paid && ! HDLV2_Timeline_Upgrade::owned( $row ) ) {
             $o    = HDLV2_Timeline_Upgrade::offer_for( $row, time() );
-            $lock = array( 'line' => 'Your loved ones unlock with the Healthspan Timeline.' );
+            $lock = array( 'line' => 'Your loved ones unlock with the Healthspan Timeline.', 'kind' => 'upgrade' );
             if ( $o && '' !== $o['ends'] ) {
-                $lock = array( 'line' => 'Your loved ones unlock with the Timeline upgrade: ' . $o['price'] . ' until ' . $o['ends'] . '.', 'button' => 'Upgrade for ' . $o['price'], 'url' => $o['url'] );
+                $lock = array( 'line' => 'Your loved ones unlock with the Timeline upgrade: ' . $o['price'] . ' until ' . $o['ends'] . '.', 'button' => 'Upgrade for ' . $o['price'], 'url' => $o['url'], 'kind' => 'upgrade' );
             } elseif ( $o && '' !== $o['worth'] ) {
-                $lock = array( 'line' => 'Your loved ones unlock with the Timeline upgrade (' . $o['price'] . ').', 'button' => 'Upgrade for ' . $o['price'], 'url' => $o['url'] );
+                $lock = array( 'line' => 'Your loved ones unlock with the Timeline upgrade (' . $o['price'] . ').', 'button' => 'Upgrade for ' . $o['price'], 'url' => $o['url'], 'kind' => 'upgrade' );
             } elseif ( $o ) {
-                $lock = array( 'line' => 'Your loved ones unlock with the Healthspan Timeline (' . $o['price'] . ').', 'button' => 'Get the Timeline', 'url' => $o['url'] );
+                $lock = array( 'line' => 'Your loved ones unlock with the Healthspan Timeline (' . $o['price'] . ').', 'button' => 'Get the Timeline', 'url' => $o['url'], 'kind' => 'upgrade' );
             }
             return array( 'offer' => $lock, 'lock_note' => 'Sample people. Your own unlock with the Timeline upgrade.' );
         }
@@ -528,6 +592,7 @@ class HDLV2_Healthspan_Timeline {
             'line'   => 'Your loved ones unlock with the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' and the Timeline upgrade (' . HDLV2_Offer::money( floor( $sum ) == $sum ? (string) (int) $sum : number_format( $sum, 2, '.', '' ), $offer ) . ' together).',
             'button' => 'Get the ' . HDLV2_Report_Names::say( 'paid', 'full report' ),
             'url'    => $offer['url'],
+            'kind'   => 'full',
         ) );
     }
 

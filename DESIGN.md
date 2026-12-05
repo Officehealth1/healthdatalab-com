@@ -208,9 +208,14 @@ because the buyer arrives from altituding.com and the page should read as the sa
   `#4a5568`, navy `#1b2a4a` (focus ring too), terracotta `#c45d2c` for line icons and the title's last
   word only, buttons `#a84d24` (the sales site's accent-dark: white on the terracotta itself is 4.24:1
   and fails), control outlines `#6b7280`.
-- Bands run the full width: white for the top and "Your current path", `#e9f4f1` for "How shifting
-  your path affects you", `#fbeeee` for "Time with the people you love", `#f9f7f4` for the disclaimer.
-  No outlined boxes; one white side panel with a soft shadow.
+- Bands run the full width: white for the top, "Probable path" and "Your trajectory", `#e9f4f1` for
+  "Potential", `#fbeeee` for "Time with loved ones", `#f9f7f4` for the disclaimer. No outlined boxes
+  in the bands. The side panel, "Change your numbers", is white with a darker two-layer shadow
+  (`--v2-panel-shadow`, kept on phones) and a 2 px purple border all round (`--v2-purple` `#8a6ad1`).
+  Inside it, "What if you wait?" is yellow (`--v2-wait-fill`) with a 2 px orange border all round
+  (`--v2-wait-line`, the stage orange darkened to 3:1 on the yellow) and "Future science" is pale
+  purple (`--v2-sci-fill`) with a 2 px purple border all round (plan 40, Matthew's call of 2026-12-05).
+  A border runs all the way round or not at all: never a bar on one side.
 - The top picture is `assets/images/healthspan-fork-2026-12.jpg` (a child at a fork: a green mountain
   path and a grey dead-tree path), chosen by Quim on 2026-12-03, with a 3:2 cut for phones
   (`-phone.jpg`). A new picture gets a new dated name, so no cache serves the old one.
@@ -218,7 +223,7 @@ because the buyer arrives from altituding.com and the page should read as the sa
   as data). Icons are 34 px line drawings, stroke 1.4, no tile.
 - The five stage colours stay as Matthew drew them. Labels on the bars are dark ink, white only on
   red; every lane also says its stages in words, so no stage is read by colour alone.
-- One breakpoint, 940 px: below it the panel is an ordinary section after "Your current path",
+- One breakpoint, 940 px: below it the panel is an ordinary section after "Probable path",
   never an overlay, and "Edit people" and "Remove" stay visible.
 
 ## Rules that win over any reference

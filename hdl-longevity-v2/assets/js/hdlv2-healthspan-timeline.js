@@ -75,6 +75,7 @@
   var CLOSE = { spouse: 'close', child: 'close', parent: 'close', grandchild: 'distant', sibling: 'distant', friend: 'distant', other: 'distant' };
 
   var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), 3 = model 2's tables with plan 37's number rules, else 0.48.60's model
+  var BARS2 = false; // plan 40 A9: the bar-maths proposal, rules R1-R3 (HDLV2_HT.bars_v2, option hdlv2_ff_ht_bars_v2, design v2 only); Matthew to sign
   function defaultPeople(you) {
     return [
       { id: 'p1', name: 'Spouse', rel: 'spouse', born: you.born + 5, sex: you.sex === 'F' ? 'M' : 'F', rate: 'same', sample: true },
@@ -142,6 +143,12 @@
   function split(sex, B) {
     var L = ex(sex, B), c = bothSexes(sex) ? { low: (K.CARE.M.low + K.CARE.F.low) / 2, medium: (K.CARE.M.medium + K.CARE.F.medium) / 2, high: (K.CARE.M.high + K.CARE.F.high) / 2 } : K.CARE[sex];
     var grey = Math.min(c.high, L), red = Math.min(c.medium, L - grey), orange = Math.min(c.low, L - grey - red), rest = L - grey - red - orange, green = Math.min(hle(sex, B), rest);
+    // R3, a floor: past biological age 60 (the plan's age) yellow keeps at least its share at 60 of the years after green;
+    // the care years give the difference back in the care table's ratios, so there is no step (tests M3, M3c, M3d)
+    if (BARS2 && B > 60) {
+      var a = split(sex, 60), P = L - green, y = P * a[1] / (a[1] + a[2] + a[3] + a[4]), k = (P - y) / (c.low + c.medium + c.high);
+      if (rest - green < y) return [green, y, c.low * k, c.medium * k, c.high * k];
+    }
     return [green, rest - green, orange, red, grey];
   }
   // the bounds from today's biological age (0 for someone not born yet); a pace stretches the decline by r^(1 + (compK − 1) × green share).
@@ -149,7 +156,7 @@
   // ponytail: the cache is emptied past 500 entries; read-only arrays, no caller changes them.
   var bounds2 = {}, bounds2N = 0;
   function stagesFor2(p, r) {
-    var B = Math.max(0, bioNow(p)), key = p.sex + '|' + B + '|' + r;
+    var B = Math.max(0, bioNow(p)), key = p.sex + '|' + B + '|' + r + (BARS2 ? '|b' : '');
     if (bounds2[key]) return bounds2[key];
     var q = split(p.sex, B), L = q[0] + q[1] + q[2] + q[3] + q[4];
     var f = Math.pow(Math.max(0.5, Math.min(1.6, r)), 1 + (K.compK - 1) * q[0] / L), T = [], acc = B;
@@ -162,13 +169,13 @@
   function stageOfBio(p, b, r) { var T = boundsFor(p, r); if (b >= T[4]) return 6; for (var i = 0; i < 4; i++) if (b < T[i]) return i + 1; return 5; }
   var stageAt = function (p, t) { return stageAtRate(p, t, rateOf(p), rate0Of(p), fsFrac()); };
   // D: the buyer's wait in years (model 3 only; plan 37)
-  var stageAtRate = function (p, t, r, r0, fs, D) { return MODEL === 3 ? stage3(p, path3(p, r, r0, fs, D), t, r, r0, fs) : t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
+  var stageAtRate = function (p, t, r, r0, fs, D) { return MODEL === 3 ? stage3(p, path3(p, r, r0, fs, D), t, r, r0, fs) : sci2(fs) ? stage3(p, path2(p, r, r0, fs), t, r, r0, fs) : t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
   // a stage of no length puts two points on one age: the later (lower) value wins (v0.48.61)
   function capability(p, b, r) { var T = boundsFor(p, r); var pts = [[30, 100], [T[0], 70], [T[1], 50], [T[2], 30], [T[3], 15], [T[4], 5]]; if (b <= 30) return 100; for (var i = 1; i < pts.length; i++) { if (b <= pts[i][0]) { while (i + 1 < pts.length && pts[i + 1][0] <= b) i++; if (b >= pts[i][0]) return pts[i][1]; var a0 = pts[i - 1][0], v0 = pts[i - 1][1], a1 = pts[i][0], v1 = pts[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } } return 5; }
   function multimorb(b) { var MM = K.MM; if (b <= 20) return 3; for (var i = 1; i < MM.length; i++) if (b <= MM[i][0]) { var a0 = MM[i - 1][0], v0 = MM[i - 1][1], a1 = MM[i][0], v1 = MM[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } return 92; }
   function difficulty(age, rate) { var d = 1 + Math.max(0, age - 30) / 8; d += Math.max(0, rate - 1) * 4; return Math.max(1, Math.min(10, d)); }
   function gainPotential(life) { var h = (5 - Math.min(5, Math.max(1, life))) / 4; return Math.round(100 * (1 - Math.exp(-2.2 * h)) / (1 - Math.exp(-2.2))); }
-  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : null; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
+  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : sci2(fs) ? path2(p, r, r0, fs) : null; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
   // weeks of real time together, bucketed by YOUR stage
   function weeksTogether(p, mode) { // mode "new" | "ref"
     var rY = mode === 'new' ? rateOf(S.you) : rate0Of(S.you), r0Y = rate0Of(S.you), fs = mode === 'new' ? fsFrac() : 0;
@@ -193,7 +200,7 @@
   var paths3 = {}, paths3N = 0;
   function path3(p, r, r0, fs, D) {
     if (!(r < r0) || !(D > 0)) D = 0; // rule 1: a wait only costs, so a worse or equal path ignores it
-    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|');
+    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '');
     if (paths3[key]) return paths3[key];
     var reach = 1, rp = r, bio = function (t) { return bioAtRate(p, t, r, r0, fs); };
     if (D > 0) { // the own pace until NOW + D, then the pace within reach; the years won back shrink with reach
@@ -215,9 +222,35 @@
     var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];
     var wf = w.map(function (v, i) { return v * Math.pow(rL, e[i]); }), F = wf[0] + wf[1] + wf[2] + wf[3];
     var d = wf.map(function (v) { return F > 0 ? v * W / F : 0; });
+    // R1, a cap: a better pace never gives orange more years than today's path; the years over go to yellow, so the
+    // years after green keep their total (test M1). With science, R2 below starts from this capped path.
+    if (BARS2 && r < r0 && !fs) { var o = path3(p, r0, r0, 0, 0).d[1]; if (d[1] > o) { d[0] += d[1] - o; d[1] = o; } }
+    if (BARS2 && fs) { // R2: the path without science, plus the green years science adds here, shared out
+      var h0 = path3(p, r, r0, 0, D), a = shareAdded(Math.max(0, tg - h0.tg));
+      tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; });
+    }
     if (r < r0) d[0] += Math.max(0, path3(p, r0, r0, fs, 0).tg - tg); // rule 2's belt: a healthier path never ends sooner (never fires: test d)
     if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
     return (paths3[key] = { tg: tg, d: d, r: rp, reach: reach });
+  }
+  /* ---------- plan 40 R2 (bars_v2): the years future science adds ---------- */
+  // Shared green, yellow, orange, red in the order of the close-relationship time shares (STAGE_TIME.close); grey gets none.
+  function shareAdded(add) { var w = K.STAGE_TIME.close, t = w[0] + w[1] + w[2] + w[3]; return [add * w[0] / t, add * w[1] / t, add * w[2] / t, add * w[3] / t, 0]; }
+  function sci2(fs) { return BARS2 && MODEL === 2 && fs > 0; }
+  // Model 2 with science as one path3-shaped path: the stages without science (yearsByStage's month steps), each in turn
+  // from today, plus the years science adds (the same steps with science) shared out. Kept as paths3 keeps model 3's.
+  function path2(p, r, r0, fs) {
+    var key = ['m2', p.sex, Math.max(0, bioNow(p)), p.born, r, r0, fs].join('|');
+    if (paths3[key]) return paths3[key];
+    var y = [0, 0, 0, 0, 0], all = 0, end0 = false, end1 = false;
+    for (var t = NOW_F; t < NOW_F + 140 && !(end0 && end1); t += 1 / 12) {
+      var s0 = end0 ? 6 : stageOfBio(p, bioAtRate(p, t, r, r0, 0), r), s1 = end1 ? 6 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r);
+      if (s0 === 6) end0 = true; else y[s0 - 1] += 1 / 12;
+      if (s1 === 6) end1 = true; else all += 1 / 12;
+    }
+    var a = shareAdded(Math.max(0, all - (y[0] + y[1] + y[2] + y[3] + y[4])));
+    if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
+    return (paths3[key] = { tg: NOW_F + y[0] + a[0], d: [y[1] + a[1], y[2] + a[2], y[3] + a[3], y[4]] });
   }
   // the stage at calendar t on one path3: the past as model 2 draws it, then green until tg, then the four later stages
   function stage3(p, h, t, r, r0, fs) {
@@ -808,7 +841,7 @@
   }
 
   /* ---------- boot ---------- */
-  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; S = fresh(cfg || {}); hover = null; return S; }
+  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); S = fresh(cfg || {}); hover = null; return S; }
   function boot() {
     rootEl = document.getElementById('hdlv2-ht-root');
     if (!rootEl) return;
