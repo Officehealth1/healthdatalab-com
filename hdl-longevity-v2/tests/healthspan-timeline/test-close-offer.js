@@ -62,7 +62,8 @@ for (const mode of ['full', 'preview']) {
   ok(t.includes('Want the best odds of making it stick?') && /<h3[^>]*>The Comprehensive Longevity Report<\/h3>/.test(s), row + ' eyebrow and card title');
   ok(["Two consultations with a longevity expert, Matthew D'haemer", 'A more in-depth report on what is ageing you fastest', 'A 6-week flight plan that adapts to you'].every((b) => t.includes(b)) && (s.match(/<li>/g) || []).length === 3, row + ' the three bullets');
   ok(t.replace(/\s+\)/g, ')').includes('$297 your investment (normally $397)') && /<s>\$397<\/s>/.test(s), row + ' price from close.price, struck price from close.was with the word "normally" read aloud');
-  ok(new RegExp('<a class="ht-btn htv2-offer-btn" href="' + CLOSE.url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '">Book my Comprehensive Report</a>').test(s), row + ' the button: a plain link to close.url');
+  // plan 45: it opens in a new tab and says so to screen readers
+  ok(new RegExp('<a class="ht-btn htv2-offer-btn" href="' + CLOSE.url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '" target="_blank" rel="noopener noreferrer">Book my Comprehensive Report<span class="htv2-sr"> \\(opens in a new tab\\)</span></a>').test(s), row + ' the button: a link to close.url, in a new tab');
   ok(!/mock-?up|goes nowhere|not built/i.test(s), row + ' no mock-up line');
   ok(at('id="htv2-loved"') < at('id="htv2-close"') && at('id="htv2-close"') < at('id="htv2-disc"'), row + ' after the loved ones, before "How this is calculated"');
 }
