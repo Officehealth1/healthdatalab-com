@@ -16,7 +16,7 @@
  * built here from HDLV2_HT.offer.kind; the lock words stay today's, as the old look prints them.
  * Plan 43: with HDLV2_HT.traj_two_lines (hdlv2_ff_ht_traj_two_lines) the chart keeps both dashed lines and they follow
  * the sliders, each one arc from the traj file to the year the model gives; off, the chart is plan 42's.
- * Plan 45 (Matthew's call, 2026-12-06): a film plays in the page's one <dialog>; "My current pace" on the slider; Potential's
+ * Plan 45 (Matthew's call, 2026-12-06): a film plays in the page's one <dialog>; a "My current pace" line on the slider; Potential's
  * "Details"; no group switch; the lanes grow on a scale that holds, a name and a bar each; a small dot box per loved one.
  */
 (function (root) {
@@ -502,7 +502,7 @@
   }
   // plan 45: the figures the buyer's lane printed, small, under the block, only off today's path (the block says them on it)
   function leftLine(F) { return atToday(F) ? '' : F.tot.toFixed(0) + ' years left · ' + F.rtot.toFixed(0) + ' on today\'s path'; }
-  // today's pace along the slider (0.6 to 1.6), for the "My current pace" line and button
+  // today's pace along the slider (0.6 to 1.6), for the "My current pace" line; no button (Quim, 2026-12-06): the reader drags back to it
   function nowAt() { return Math.max(0, Math.min(1, (+S.you.rate0 - 0.6) / (1.6 - 0.6))).toFixed(4); }
   function rateNote() {
     var Y = S.you, dr = Y.rate - Y.rate0;
@@ -542,7 +542,7 @@
     var ctl = '<p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
       + '<div class="htv2-sl"><label for="htv2-rate">New pace</label><output id="htv2-rate-out" for="htv2-rate">' + (+S.you.rate).toFixed(2) + '×</output>'
       + '<div class="htv2-pace" style="--f:' + nowAt() + '"><i class="htv2-now-line" aria-hidden="true"></i><input id="htv2-rate" type="range" min="0.6" max="1.6" step="0.01" value="' + (+S.you.rate) + '">'
-      + '<div class="htv2-ends" aria-hidden="true"><span>Slower</span><span>Faster</span></div><div class="htv2-now-row"><button type="button" class="htv2-now-btn" id="htv2-now">My current pace</button></div></div></div>'
+      + '<div class="htv2-ends" aria-hidden="true"><span>Slower</span><span>Faster</span></div><div class="htv2-now-row" aria-hidden="true"><span class="htv2-now-tag">My current pace</span></div></div></div>'
       + '<div class="htv2-presets" role="group" aria-label="Paths">' + presetsHtml() + '</div>'
       + '<div class="htv2-result" id="htv2-result">' + resultHtml(F) + '</div><p class="htv2-note" id="htv2-left">' + esc(leftLine(F)) + '</p><p class="htv2-note" id="htv2-rate-note">' + esc(rateNote()) + '</p>'
       + (MODEL3 ? waitHtml() : '')
@@ -788,7 +788,6 @@
     rate.oninput = function () { M.paintRange(rate); S.you.rate = +rate.value; $('#htv2-rate-out').value = S.you.rate.toFixed(2) + '×'; renderLive(); };
     rate.onchange = save;
     $('.htv2-presets').onclick = function (e) { var b = e.target.closest('.htv2-preset'); if (b) setRate(+b.dataset.r); };
-    $('#htv2-now').onclick = function () { S.delay = 0; setRate(+S.you.rate0); };
     if (MODEL3) $('#htv2-wgrid').onclick = function (e) { var b = e.target.closest('.htv2-wbtn'); if (b) { S.delay = +b.dataset.d; renderLive(); } };
     var fsEl = $('#htv2-fs');
     if (fsEl) {

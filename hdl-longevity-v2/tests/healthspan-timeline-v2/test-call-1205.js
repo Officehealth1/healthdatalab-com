@@ -26,8 +26,8 @@
  *       column, before Potential, with the panel beside it. The page boots with the REAL shared engine and the
  *       REAL traj file in a small DOM written here. E1: the engine is drawn once, with the report's own options, and
  *       its markup is the 4c8a73e fixture byte for byte; it is drawn again only when the age or today's pace
- *       change. T1: the new path starts at today's dot, follows the pace slider, the path buttons and "My current
- *       pace" (plan 45; it was "Back to my current path"), and is gone at today's pace; future science and the wait never move it. T2: reduced motion
+ *       change. T1: the new path starts at today's dot, follows the pace slider and the path buttons, and is gone at
+ *       today's pace (plan 45: no reset button; the slider dragged back to today's pace); future science and the wait never move it. T2: reduced motion
  *       sets it at once. T3: the free view draws today's curve only. T4: after every move the engine's history
  *       line, today's dot and its two projection lines are byte-identical to the first render, md5 unchanged.
  *       The screen-reader summary follows the figures, and is not a live region
@@ -53,7 +53,7 @@
  *       engine's two projections (lines, fills, callouts, "Peak") and one dims the legend's "With Changes" and "Without
  *       Changes"; one label on the new line in the engine's callout look with the engine's own words for the chosen pace,
  *       above a slower path and below a faster one, inside the plot, white words >= 4.5:1; Optimal, Healthy, Average and
- *       Poor give four lines; "My current pace" (plan 45) and the slider at today's pace restore today's chart; the fade has
+ *       Poor give four lines; the slider at today's pace restores today's chart (plan 45: no reset button); the fade has
  *       no transition under reduced motion; the free view has neither; future science and the wait move neither (N8);
  *       the engine's markup and md5 unchanged (Demo Buyer's case, 52, F, 1.05×, model 3)
  *
@@ -532,8 +532,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
       ok(A.F.pending() === 1, 'T1 a path pressed mid-move takes over: one frame pending');
       A.F.settle();
       ok(line.getAttribute('d') === want(0.7), 'T1 path button "Optimal" 0.70×: the line ends on its own d');
-      A.$('#htv2-now').onclick(); A.F.settle(); // plan 45: "My current pace" does what "Back to my current path" did
-      ok(line.getAttribute('d') === '' && sumOf(A) === wantSum(A) && !/New path/.test(sumOf(A)), 'T1 "My current pace": the line folds away, the summary gives today\'s path only');
+      rate.value = '1'; rate.oninput(); A.F.settle(); // plan 45: no reset button; the slider back on today's pace
+      ok(line.getAttribute('d') === '' && sumOf(A) === wantSum(A) && !/New path/.test(sumOf(A)), 'T1 the slider back at today\'s pace: the line folds away, the summary gives today\'s path only');
       rate.value = '0.8'; rate.oninput(); A.F.settle();
       const fsEl = A.$('#htv2-fs'), keep = line.getAttribute('d'), w0 = A.doc.writes.length;
       fsEl.value = '100'; fsEl.oninput();
@@ -566,8 +566,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(sumOf(B) === wantSum(B) && / New path at 1\.30×: /.test(sumOf(B)) && !/starting in/.test(sumOf(B)), 'T a faster path ignores the wait (the model\'s rule 1), so the summary does not name it: ' + sumOf(B));
     B.$('.htv2-presets').onclick({ target: B.root.querySelectorAll('.htv2-preset').find(x => +x.dataset.r === 1) });
     ok(B.F.pending() === 0 && line.getAttribute('d') === want(1), 'T2 reduced motion: a path button sets the line at once');
-    B.$('#htv2-now').onclick();
-    ok(B.F.pending() === 0 && line.getAttribute('d') === '', 'T2 reduced motion: "My current pace" removes the line at once');
+    rate.value = '1.2'; rate.oninput();
+    ok(B.F.pending() === 0 && line.getAttribute('d') === '', 'T2 reduced motion: the slider back at today\'s pace removes the line at once');
     ok(B.calls.length === 1 && named(B) === named0 && drawn(B) === before, 'T4 model 3, reduced motion: the engine is untouched after every move');
   }
 
@@ -697,8 +697,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
       rate.value = '0.9'; rate.oninput();
       VB.$('.htv2-presets').onclick({ target: VB.root.querySelectorAll('.htv2-preset').find(b => +b.dataset.r === 0.7).querySelector('b') });
       fsEl.value = '60'; fsEl.oninput();
-      VB.$('#htv2-now').onclick();
-      ok(btns().every((b, i) => b === b0[i]) && dlg.querySelector('iframe') === fr && fr.getAttribute('src') === PLAYER(ID), 'V1 the open film keeps playing through the pace slider, a path button, future science and "My current pace"');
+      rate.value = '1.1'; rate.oninput();
+      ok(btns().every((b, i) => b === b0[i]) && dlg.querySelector('iframe') === fr && fr.getAttribute('src') === PLAYER(ID), 'V1 the open film keeps playing through the pace slider, a path button, future science and the slider back at today\'s pace');
       dlg.close();
       const fr2 = dlg.querySelector('iframe');
       ok(fr.parentNode === null && !!fr2 && fr2 !== fr && !fr2.hasAttribute('src') && !dlg.open, 'V1 closing swaps in an empty player: the film stops');
@@ -819,7 +819,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     const inert = P.root.querySelectorAll('[inert]'), pops = P.root.querySelectorAll('.htv2-pop'), pop = pops[0];
     ok(P.root.querySelectorAll('.htv2-veil').length === 4 && inert.length === 4 && inert.every(e => isVeil(e) && e.getAttribute('aria-hidden') === 'true'), name + ': four veiled parts (plan 45: the loved ones\' boxes the fourth), each inert and hidden from screen readers; nothing else inert');
     const pv = P.$('.htv2-card .htv2-veil');
-    ok(!!pv && ['#htv2-rate', '.htv2-presets', '#htv2-result', '#htv2-now', '#htv2-fs'].every(s => pv.querySelector(s)) && clear(P, P.$('#htv2-side-h')) && clear(P, P.$('.htv2-card .htv2-film')),
+    ok(!!pv && ['#htv2-rate', '.htv2-presets', '#htv2-result', '.htv2-now-line', '#htv2-fs'].every(s => pv.querySelector(s)) && clear(P, P.$('#htv2-side-h')) && clear(P, P.$('.htv2-card .htv2-film')),
       name + ': the panel\'s controls are veiled; its title and its film stay clear');
     const sv = P.$('#htv2-shift .htv2-veil'), wrap = P.$('#htv2-shift .htv2-lockwrap'), kids = wrap ? wrap.children : [];
     ok(pops.length === 1 && !!sv && !!sv.querySelector('#htv2-shift-body .htv2-bar-new') && !!sv.querySelector('#htv2-shift-body .htv2-dep') && kids.length === 2 && kids[0] === sv && kids[1] === pop,
@@ -956,8 +956,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
       ok(ds.every(o => o.on && o.seen && o.d) && new Set(ds.map(o => o.d)).size === 4, 'N7 Optimal, Healthy, Average, Poor: four different lines, the class and one label at each' + tag);
 
       // N2 back to today's chart, by the button and by the slider
-      P.$('#htv2-now').onclick(); P.F.settle();
-      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 "My current pace": no class, the label hidden, no new line' + tag);
+      { const r = P.$('#htv2-rate'); r.value = String(P.S().you.rate0); r.oninput(); P.F.settle(); } // plan 45: no reset button
+      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 the slider back at today\'s pace: no class, the label hidden, no new line' + tag);
       press(0.7);
       const rate = P.$('#htv2-rate'); rate.value = '1.05'; rate.oninput(); P.F.settle();
       ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 the slider back at today\'s 1.05×: the same' + tag);

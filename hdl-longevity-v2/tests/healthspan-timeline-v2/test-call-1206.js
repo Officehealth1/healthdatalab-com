@@ -13,9 +13,10 @@
  *       each close it, leave the frame with no address, and put the focus back on the pressed button; no native popup;
  *       the page behind does not scroll while it is open
  *   V2  (view) the frame's shape is w / h from the server, or 16 / 9 with none or a bad pair; as large as fits
- *   V3  a mark on the slider at (rate0 - 0.6) / 1.0 along the thumb's travel; a button "My current pace" sets the pace to
- *       today's and the wait to 0, every figure as at first paint; no #htv2-reset and no "Back to my current path"; in
- *       the free view the mark is inside the veil and a new "pace of ageing" moves it
+ *   V3  a line on the slider at the reader's own pace, (rate0 - 0.6) / 1.0 along the thumb's travel, with the words "My
+ *       current pace" under it; no button (Quim, 2026-12-06: "remove the button, just show the line"), no #htv2-reset, no
+ *       "Back to my current path"; dragging back to the line (and "Start now") gives every figure as at first paint; in
+ *       the free view the line is inside the veil and a new "pace of ageing" moves it
  *   V4  Potential's dropdown reads "Details"; each stage row starts with its colour square; no colour key at science 0,
  *       only the purple key above 0; it stays open across a slider move; "Probable path" keeps its key
  *   V5  the stylesheet's space: sections 90 px (phones 66), "Probable path" 72 above, the last band 51 above and 90
@@ -230,6 +231,7 @@ const preset = (P, v) => { P.$('.htv2-presets').onclick({ target: P.root.querySe
 const slide = (P, v) => { const r = P.$('#htv2-rate'); r.value = String(v); r.oninput(); };
 const science = (P, v) => { const f = P.$('#htv2-fs'); f.value = String(v); f.oninput(); };
 const wait = (P, d) => P.$('#htv2-wgrid').onclick({ target: P.root.querySelectorAll('.htv2-wbtn').find(x => x.dataset.d === String(d)) });
+const home = P => { wait(P, 0); slide(P, P.S().you.rate0); }; // back on today's path: "Start now", the slider on the line
 const veiled = e => !!e && !!e.closest('.htv2-veil') && e.closest('.htv2-veil').hasAttribute('inert') && e.closest('.htv2-veil').getAttribute('aria-hidden') === 'true';
 const txt = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '(none)');
 // the stylesheet: a rule's body by its exact selector, on a laptop (before the 940px block) or on a phone (inside it)
@@ -298,33 +300,38 @@ if (FB) {
   ok(!!FV && FV.root.querySelectorAll('.htv2-film').every(b => !b.closest('.htv2-veil')) && !!FV.root.querySelector('dialog') && !FV.root.querySelector('dialog').closest('.htv2-veil'), 'V1 free view: every film and the dialog are outside the veil');
 }
 
-/* ---------- V3: "My current pace" ---------- */
-console.log('--- V3 "My current pace"');
+/* ---------- V3: the "My current pace" line ---------- */
+console.log('--- V3 the "My current pace" line');
 {
   const thumb = +((/::-webkit-slider-thumb\{[^}]*?width:(\d+)px/.exec(css) || [])[1]);
-  const mark = A.$('.htv2-now-line'), wrap = mark && mark.parentNode, btn = A.$('#htv2-now');
+  const mark = A.$('.htv2-now-line'), wrap = mark && mark.parentNode, tag = A.$('.htv2-now-tag');
   const fOf = e => (e.style['--f'] != null ? +e.style['--f'] : +((/--f:([\d.]+)/.exec(e.getAttribute('style') || '') || [])[1]));
   ok(!!mark && mark.getAttribute('aria-hidden') === 'true' && !!wrap && !!wrap.querySelector('#htv2-rate'), 'V3 the slider has a mark beside it, hidden from screen readers');
   ok(!!wrap && Math.abs(fOf(wrap) - (1.05 - 0.6) / 1.0) < 1e-4, 'V3 the mark\'s place is (rate0 - 0.6) / 1.0 = 0.45 (' + (wrap ? fOf(wrap) : '-') + ')');
   const ml = rule('.hdlv2-ht--v2 .htv2-now-line');
   ok(thumb === 22 && ml.includes('left:calc(' + thumb / 2 + 'px + (100% - ' + thumb + 'px) * var(--f))'), 'V3 the mark is placed along the thumb\'s travel (thumb ' + thumb + ' px: ' + ml + ')');
-  ok(!!btn && btn.tagName === 'button' && btn.getAttribute('type') === 'button' && txt(btn) === 'My current pace', 'V3 a button "My current pace"');
-  const nb = rule('.hdlv2-ht--v2 .htv2-now-btn');
-  ok(/min-height:44px/.test(nb), 'V3 the button is 44 px high to the finger');
+  ok(!!tag && tag.tagName === 'span' && txt(tag) === 'My current pace' && tag.closest('.htv2-now-row').getAttribute('aria-hidden') === 'true' && tag.closest('.htv2-pace') === wrap, 'V3 the words "My current pace" under the line, part of the mark');
+  ok(!!wrap && !wrap.querySelector('button') && !A.$('#htv2-now') && !A.root.querySelectorAll('button').some(b => /current pace/i.test(b.textContent)), 'V3 no button: the reader drags back to the line (Quim, 2026-12-06)');
+  ok(rule('.hdlv2-ht--v2 .htv2-now-tag').includes('calc(' + thumb / 2 + 'px + (100% - ' + thumb + 'px) * var(--f) - 55px)'), 'V3 the words sit centred under the line, kept inside the row');
   ok(!A.$('#htv2-reset') && !/Back to my current path/.test(viewSrc) && !/Back to my current path/.test(A.root.textContent), 'V3 no #htv2-reset and no words "Back to my current path" anywhere');
+  // the line follows each reader's own pace from their report, not a fixed place
+  [[1.3, 0.7], [0.75, 0.15], [1.6, 1]].forEach(([r0, f]) => {
+    const R = tryBoot(buyerCfg({ cfg: { you: { name: 'Kim', born: NOW - 52, sex: 'F', bio: Math.round(52 * r0 * 10) / 10, rate0: r0, life_scores: [] } } })).P, el = R && R.$('.htv2-pace');
+    const got = el ? fOf(el) : NaN;
+    ok(Math.abs(got - f) < 1e-4, 'V3 a reader at ' + r0.toFixed(2) + '×: the line sits at ' + got + ' of the track (' + f + ')');
+  });
   const IDS3 = ['#htv2-current-body', '#htv2-shift-body', '#htv2-lanes', '#htv2-result', '#htv2-rate-note', '#htv2-left', '#htv2-wait-sum', '#htv2-wait-line', '#htv2-traj-sum'];
   const snap = () => IDS3.map(s => ser(A.$(s))).join('\n');
   const first = snap();
   preset(A, 0.7); wait(A, 5); slide(A, 0.83);
   ok(snap() !== first, 'V3 a new pace and a wait change the figures');
-  if (btn) { click(btn); A.F.settle(); }
-  ok(A.S().you.rate === 1.05 && A.S().delay === 0, 'V3 pressing it sets the pace to today\'s (' + A.S().you.rate + ') and the wait to 0 (' + A.S().delay + ')');
-  ok(A.$('#htv2-rate').value === '1.05' && A.$('#htv2-rate-out').value === '1.05×', 'V3 the slider and its read-out are back at 1.05×');
+  home(A); A.F.settle();
+  ok(A.S().you.rate === 1.05 && A.S().delay === 0 && A.$('#htv2-rate').value === '1.05' && A.$('#htv2-rate-out').value === '1.05×', 'V3 the slider dragged back onto the line and "Start now": 1.05×, no wait');
   ok(snap() === first, 'V3 every figure is as at first paint');
   // the free view
   const fv = tryBoot(FREE()), FV = fv.P;
   const fm = FV && FV.$('.htv2-now-line');
-  ok(veiled(fm) && veiled(FV.$('#htv2-now')), 'V3 free view: the mark and the button are inside the veil');
+  ok(veiled(fm) && veiled(FV.$('.htv2-now-tag')), 'V3 free view: the line and its words are inside the veil');
   if (fm) {
     const r0 = FV.$('#htv2-y-rate0'); r0.value = '1.30'; fire(r0, 'change');
     ok(Math.abs(fOf(fm.parentNode) - 0.7) < 1e-4, 'V3 free view: a new "pace of ageing" (1.30) moves the mark to 0.70 (' + fOf(fm.parentNode) + ')');
@@ -432,7 +439,7 @@ console.log('--- V8 lanes');
     const who = [S.you].concat(S.people), got = A.root.querySelectorAll('.htv2-lbar').map(b => b.getAttribute('aria-label'));
     ok(got.length === 3 && who.every((p, i) => got[i] === oldLabel(p)), 'V8 ' + name + ': each bar\'s spoken label is as before (' + got[0] + ')');
   });
-  click(A.$('#htv2-now'));
+  home(A);
   const long = 'Bartholomew Montgomery-Fitzwilliam Smyth', lb = tryBoot(buyerCfg(), { store: keepWith([{ id: 'l', name: long, rel: 'friend', born: NOW - 40, sex: 'M', rate: 'same' }]) }), L = lb.P;
   const nm = L && L.$('.htv2-lane[data-lane="l"] .htv2-ln-name b');
   ok(long.length === 40 && !!nm && nm.getAttribute('title') === long && txt(nm) === long, 'V8 a 40-letter name: the whole name in the lane and in its title');
@@ -489,7 +496,7 @@ function boxCheck(P, label) {
 }
 {
   boxCheck(A, 'test buyer today');
-  preset(A, 0.7); boxCheck(A, 'test buyer at Optimal'); click(A.$('#htv2-now'));
+  preset(A, 0.7); boxCheck(A, 'test buyer at Optimal'); home(A);
   // the most weeks one box was found to need (planner-check part 2): 30, own pace 1.60, chosen 0.60, science wild, a spouse
   const big = tryBoot(buyerCfg({ cfg: { you: { name: 'Kim', born: NOW - 30, sex: 'F', bio: 48.0, rate0: 1.6, life_scores: [] } } }), { store: { 'hs-state-7': { people: [{ id: 's', name: 'Sam', rel: 'spouse', born: NOW - 27, sex: 'F', rate: 'same' }], rate: 0.6, fs: 100 } } }).P;
   const bw = big ? Math.round(sum(big.M.weeksTogether(big.S().people[0], 'new'))) : 0;
@@ -554,8 +561,8 @@ console.log('--- V11 the small line');
   });
   ok(!bad.length && n === 8, 'V11 it follows the pace, future science and the wait, and goes when the block reads "Your current path" (' + (bad.join('; ') || n + ' settings') + ')');
   ok(/^\d+ years left · \d+ on today's path$/.test((preset(A, 0.7), left() ? left().textContent : '')), 'V11 off today\'s path: "T years left · R on today\'s path"');
-  click(A.$('#htv2-now'));
-  ok(!!left() && left().textContent === '', 'V11 "My current pace": the line goes');
+  home(A);
+  ok(!!left() && left().textContent === '', 'V11 back on the "My current pace" line, the wait at 0: the small line goes');
   const FV = tryBoot(FREE()).P;
   ok(!!FV && veiled(FV.$('#htv2-left')), 'V11 free view: the line is inside the veil');
 }
