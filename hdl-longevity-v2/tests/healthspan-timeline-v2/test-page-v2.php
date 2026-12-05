@@ -274,6 +274,9 @@ check( '(d) a picture on the video host (also behind a user name or a backslash)
     && array( 'id' => $id ) === $img( 'https://example.test@i.ytimg.com/x.jpg' ) && array( 'id' => $id ) === $img( 'https://i.ytimg.com\\@example.test/x.jpg' )
     && array( 'id' => $id ) === $img( 'https://WWW.YouTube-NoCookie.com/x.jpg' ) && array( 'id' => $id ) === $img( 'http://example.test/a.jpg' )
     && array( 'id' => $id ) === $img( 'javascript:alert(1)' ) && array( 'id' => $id ) === $img( 'https://example.test/a.jpg" onerror="x' ) && array( 'id' => $id ) === $img( array( 'https://example.test/a.jpg' ) ) );
+check( '(d) a host the browser decodes onto the video host (percent signs, full-width letters): dropped (A10 review)',
+    array( 'id' => $id ) === $img( 'https://i.%79timg.com/vi/' . $id . '/0.jpg' ) && array( 'id' => $id ) === $img( 'https://i.ｙtimg.com/vi/' . $id . '/0.jpg' )
+    && array( 'id' => $id ) === $img( 'https://%69.ytimg.com/x.jpg' ) );
 
 // frame(): the films are printed with the new design only, for a free visitor and a buyer alike (V3)
 $data_of = function ( $design, $opt, $name = 'open' ) {

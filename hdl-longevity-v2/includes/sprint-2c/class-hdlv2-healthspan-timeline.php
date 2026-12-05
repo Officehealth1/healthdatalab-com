@@ -497,7 +497,7 @@ class HDLV2_Healthspan_Timeline {
             $host = strtolower( (string) parse_url( $img, PHP_URL_HOST ) ); // as the browser reads it, past any user name
             if ( preg_match( '#^assets/[A-Za-z0-9_/-]+\.(jpe?g|png|webp)$#D', $img ) && is_readable( dirname( __DIR__, 2 ) . '/' . $img ) ) {
                 $films[ $key ]['image'] = HDLV2_PLUGIN_URL . $img;
-            } elseif ( '' !== $host && preg_match( '#^https://[^\s"\'<>\\\\]+$#iD', $img )
+            } elseif ( preg_match( '/^[a-z0-9.-]+$/D', $host ) && preg_match( '#^https://[^\s"\'<>\\\\]+$#iD', $img ) // a plain host only: the browser decodes %79 and full-width letters
                 && ! preg_match( '/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|ggpht\.com|googlevideo\.com)\.?$/D', $host ) ) {
                 $films[ $key ]['image'] = esc_url_raw( $img );
             }
