@@ -444,8 +444,8 @@ if (A && A.box && hasArc) {
   A.F.settle();
   ok(W(A).getAttribute('d') === arcD(A, A.V.figures().tot, A.V.figures().r), 'U1 and ends on its own arc');
   // back to today
-  A.$('#htv2-reset').onclick(); A.F.settle();
-  ok(W(A).getAttribute('d') === '' && !seen(A) && WO(A).getAttribute('d') === refD, 'U4 "Back to my current path": one line again, the label hidden');
+  A.$('#htv2-now').onclick(); A.F.settle(); // plan 45: "My current pace" does what "Back to my current path" did
+  ok(W(A).getAttribute('d') === '' && !seen(A) && WO(A).getAttribute('d') === refD, 'U4 "My current pace": one line again, the label hidden');
   slide(A, 0.8); A.F.settle(); slide(A, 1.05); A.F.settle();
   ok(W(A).getAttribute('d') === '' && !seen(A), 'U4 the slider back at today\'s 1.05×: one line');
   // science at today's pace draws the chosen line, and the summary says so
@@ -493,8 +493,8 @@ console.log('--- Q7, Q8 reduced motion, science and the wait');
     ok(C.F.pending() === 0 && W(C).getAttribute('d') === arcD(C, F.tot, F.r), 'Q7 both back: the line is the 0.85× arc again');
     C.$('.htv2-presets').onclick({ target: preset(C, 1).querySelector('b') });
     ok(C.F.pending() === 0 && W(C).getAttribute('d') === arcD(C, C.V.figures().tot, C.V.figures().r), 'Q8 reduced motion: a path button sets the line at once');
-    C.$('#htv2-reset').onclick();
-    ok(C.F.pending() === 0 && W(C).getAttribute('d') === '' && !seen(C), 'Q8 reduced motion: "Back to my current path" takes the line away at once');
+    C.$('#htv2-now').onclick();
+    ok(C.F.pending() === 0 && W(C).getAttribute('d') === '' && !seen(C), 'Q8 reduced motion: "My current pace" takes the line away at once');
   }
 }
 

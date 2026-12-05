@@ -26,16 +26,17 @@
  *       column, before Potential, with the panel beside it. The page boots with the REAL shared engine and the
  *       REAL traj file in a small DOM written here. E1: the engine is drawn once, with the report's own options, and
  *       its markup is the 4c8a73e fixture byte for byte; it is drawn again only when the age or today's pace
- *       change. T1: the new path starts at today's dot, follows the pace slider, the path buttons and "Back to my
- *       current path", and is gone at today's pace; future science and the wait never move it. T2: reduced motion
+ *       change. T1: the new path starts at today's dot, follows the pace slider, the path buttons and "My current
+ *       pace" (plan 45; it was "Back to my current path"), and is gone at today's pace; future science and the wait never move it. T2: reduced motion
  *       sets it at once. T3: the free view draws today's curve only. T4: after every move the engine's history
  *       line, today's dot and its two projection lines are byte-identical to the first render, md5 unchanged.
  *       The screen-reader summary follows the figures, and is not a live region
  *   V   the section videos (rows 6, 7, 8, 28; addendum 7, 13). V1: a good id gives a small picture with a play mark in
  *       its section's heading row (the intro larger, beside "Your trajectory"; the panel's under its title), named
- *       for screen readers; the player gets youtube-nocookie with captions on only when opened, and an empty player
- *       when closed; nothing on the page points at the video host before a press; no stored picture = a plain play
- *       card; a slider move leaves an open film playing. V2: no good id = no video, the page byte for byte the page
+ *       for screen readers; plan 45: the picture is a button and the film plays in the page's one dialog
+ *       (test-call-1206.js V1 pins the dialog): youtube-nocookie with captions on only when opened, an empty player
+ *       when closed; nothing on the page names the video host before a press; no stored picture = a plain play card;
+ *       a slider move leaves an open film playing. V2: no good id = no video, the page byte for byte the page
  *       without films. V3: the free view shows and plays every film, outside anything blurred or inert
  *   P   the free view, one veil and one pop-up (rows 26-30; addendum 2, 4, 5, 6). The pop-up is built from the server's
  *       offer.kind (test-lock-kind.php pins the server's side). P1 Stage-1-only ('full'): Probable path, the chart, every
@@ -52,7 +53,7 @@
  *       engine's two projections (lines, fills, callouts, "Peak") and one dims the legend's "With Changes" and "Without
  *       Changes"; one label on the new line in the engine's callout look with the engine's own words for the chosen pace,
  *       above a slower path and below a faster one, inside the plot, white words >= 4.5:1; Optimal, Healthy, Average and
- *       Poor give four lines; "Back to my current path" and the slider at today's pace restore today's chart; the fade has
+ *       Poor give four lines; "My current pace" (plan 45) and the slider at today's pace restore today's chart; the fade has
  *       no transition under reduced motion; the free view has neither; future science and the wait move neither (N8);
  *       the engine's markup and md5 unchanged (Demo Buyer's case, 52, F, 1.05×, model 3)
  *
@@ -531,8 +532,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
       ok(A.F.pending() === 1, 'T1 a path pressed mid-move takes over: one frame pending');
       A.F.settle();
       ok(line.getAttribute('d') === want(0.7), 'T1 path button "Optimal" 0.70×: the line ends on its own d');
-      A.$('#htv2-reset').onclick(); A.F.settle();
-      ok(line.getAttribute('d') === '' && sumOf(A) === wantSum(A) && !/New path/.test(sumOf(A)), 'T1 "Back to my current path": the line folds away, the summary gives today\'s path only');
+      A.$('#htv2-now').onclick(); A.F.settle(); // plan 45: "My current pace" does what "Back to my current path" did
+      ok(line.getAttribute('d') === '' && sumOf(A) === wantSum(A) && !/New path/.test(sumOf(A)), 'T1 "My current pace": the line folds away, the summary gives today\'s path only');
       rate.value = '0.8'; rate.oninput(); A.F.settle();
       const fsEl = A.$('#htv2-fs'), keep = line.getAttribute('d'), w0 = A.doc.writes.length;
       fsEl.value = '100'; fsEl.oninput();
@@ -565,8 +566,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(sumOf(B) === wantSum(B) && / New path at 1\.30×: /.test(sumOf(B)) && !/starting in/.test(sumOf(B)), 'T a faster path ignores the wait (the model\'s rule 1), so the summary does not name it: ' + sumOf(B));
     B.$('.htv2-presets').onclick({ target: B.root.querySelectorAll('.htv2-preset').find(x => +x.dataset.r === 1) });
     ok(B.F.pending() === 0 && line.getAttribute('d') === want(1), 'T2 reduced motion: a path button sets the line at once');
-    B.$('#htv2-reset').onclick();
-    ok(B.F.pending() === 0 && line.getAttribute('d') === '', 'T2 reduced motion: "Back to my current path" removes the line at once');
+    B.$('#htv2-now').onclick();
+    ok(B.F.pending() === 0 && line.getAttribute('d') === '', 'T2 reduced motion: "My current pace" removes the line at once');
     ok(B.calls.length === 1 && named(B) === named0 && drawn(B) === before, 'T4 model 3, reduced motion: the engine is untouched after every move');
   }
 
@@ -627,8 +628,9 @@ let FAKE = null; // T's small DOM and boot, lent to V
     return JSON.parse(JSON.stringify(c));
   };
   const vpage = (films, mode) => { const c = vcfg(films, mode); VV.use(VM.reset(c), c); return VV.pageHtml(c); };
-  const filmsOf = h => [...h.matchAll(/<details class="htv2-film(?: htv2-film-intro)?">[\s\S]*?<\/details>/g)].map(m => ({ html: m[0], at: m.index }));
-  const nameOf = f => (f.html.match(/<span class="htv2-sr htv2-film-on">Play the video: ([^<]*)<\/span>/) || [])[1];
+  // plan 45: each film is a button; the player is the page's one dialog
+  const filmsOf = h => [...h.matchAll(/<button type="button" class="htv2-film(?: htv2-film-intro)?" data-film="[a-z]+" aria-haspopup="dialog">[\s\S]*?<\/button>/g)].map(m => ({ html: m[0], at: m.index }));
+  const nameOf = f => (f.html.match(/<span class="htv2-sr">Play the video: ([^<]*)<\/span>/) || [])[1];
   const attr = (tag, n) => (tag.match(new RegExp('\\s' + n + '="([^"]*)"')) || [])[1];
   ok(!!(VM && VV && VI) && VI.html.length === 0, 'V the model, the invest section and the view load; the section\'s html() still takes no input');
   ok(!!VI && VI.FILM_SLOT === '<!--htv2-film-->' && /<div class="htv2-head-row"><h2 id="htv2-invest-h">[\s\S]*?<\/h2><!--htv2-film--><\/div>/.test(VI.html()), 'V the invest section\'s heading sits in a heading row with one film slot');
@@ -645,23 +647,22 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(k === 'intro' || HS.some(x => x.id === HEAD[k] && x.words === NAMES[k]), `V1 ${k}: its name is its section's heading`);
     ok((k === 'panel' || before.slice(0, h2).endsWith('<div class="htv2-head-row">')) && P1.startsWith(NEXT[k], f.at + h.length),
       k === 'panel' ? 'V1 panel: under the panel\'s title, before its hint' : `V1 ${k}: in its heading's own row, before the section's body`);
-    ok((k === 'intro') === h.startsWith('<details class="htv2-film htv2-film-intro">'), `V1 ${k}: ${k === 'intro' ? 'the larger picture (htv2-film-intro)' : 'the small picture'}`);
-    ok(/^<details class="htv2-film(?: htv2-film-intro)?"><summary>/.test(h), `V1 ${k}: closed on load, its summary first`);
-    const sum = (h.match(/<summary>([\s\S]*?)<\/summary>/) || [])[1] || '';
-    ok(!/<(a|button|input|select|textarea|iframe)[\s>]|tabindex/.test(sum), `V1 ${k}: the summary is the only control: Tab reaches it, Enter or Space opens and closes it, nothing focusable inside`);
-    ok(sum.includes('<span class="htv2-sr htv2-film-on">Play the video: ' + NAMES[k] + '</span>') && sum.includes('<span class="htv2-film-off">Close the video<span class="htv2-sr">: ' + NAMES[k] + '</span></span>'),
-      `V1 ${k}: screen readers hear "Play the video: ${NAMES[k]}", and "Close the video: ${NAMES[k]}" once open`);
+    ok((k === 'intro') === h.startsWith('<button type="button" class="htv2-film htv2-film-intro"'), `V1 ${k}: ${k === 'intro' ? 'the larger picture (htv2-film-intro)' : 'the small picture'}`);
+    ok(h.startsWith('<button type="button" class="htv2-film' + (k === 'intro' ? ' htv2-film-intro' : '') + '" data-film="' + k + '" aria-haspopup="dialog">'), `V1 ${k}: a button that opens the page's video dialog (plan 45)`);
+    const sum = (h.match(/^<button[^>]*>([\s\S]*?)<\/button>$/) || [])[1] || '';
+    ok(!/<(a|button|input|select|textarea|iframe)[\s>]|tabindex/.test(sum), `V1 ${k}: the button is the only control: Tab reaches it, Enter or Space presses it, nothing focusable inside`);
+    ok(sum.includes('<span class="htv2-sr">Play the video: ' + NAMES[k] + '</span>'), `V1 ${k}: screen readers hear "Play the video: ${NAMES[k]}" (the Close button is the dialog's own)`);
     ok(/<svg aria-hidden="true" focusable="false"/.test(sum), `V1 ${k}: the play mark is hidden from screen readers`);
     ok(k === 'intro' ? sum.startsWith('<span class="htv2-film-pic"><img src="' + PIC + '" alt=""') : sum.startsWith('<span class="htv2-film-pic htv2-film-plain"><svg ') && !/<img/.test(sum),
       `V1 ${k}: ${k === 'intro' ? 'the stored picture, alt=""' : 'no stored picture: the plain play card, nothing fetched'}`);
-    const fr = (h.match(/<\/summary>(<iframe [^>]*><\/iframe>)<\/details>$/) || [])[1] || '';
-    ok(attr(fr, 'data-src') === PLAYER(ID).replace(/&/g, '&amp;') && !/\ssrc=/.test(fr), `V1 ${k}: the player holds the film in data-src only (youtube-nocookie, autoplay, playsinline, rel=0, captions on); no src before the press`);
-    ok(attr(fr, 'title') === 'Video: ' + NAMES[k] && /\sallowfullscreen[\s>]/.test(fr) && /autoplay/.test(attr(fr, 'allow') || '') && /encrypted-media/.test(attr(fr, 'allow') || '') && attr(fr, 'referrerpolicy') === 'strict-origin-when-cross-origin',
-      `V1 ${k}: the player is named for its section, may go full screen, and plays on the press`);
+    ok(!/<iframe|data-src|youtube/.test(h), `V1 ${k}: the button holds no player and no address: the film's address is made on the press (plan 45)`);
   });
+  const dlgs = P1.match(/<dialog [^>]*>[\s\S]*?<\/dialog>/g) || [], fr = ((dlgs[0] || '').match(/<iframe [^>]*><\/iframe>/) || [''])[0];
+  ok(dlgs.length === 1 && /\sallowfullscreen[\s>]/.test(fr) && /autoplay/.test(attr(fr, 'allow') || '') && /encrypted-media/.test(attr(fr, 'allow') || '') && attr(fr, 'referrerpolicy') === 'strict-origin-when-cross-origin' && !/\ssrc=/.test(fr),
+    'V1 the page\'s one player (plan 45: in its dialog) may go full screen and plays on the press; no src before it');
   const addrs = [...P1.matchAll(/\s(?:src|href|poster|srcset)="([^"]*)"/g)].map(m => m[1]);
   ok(addrs.length > 0 && addrs.every(s => !/youtube|youtu\.be|ytimg|googlevideo/i.test(s)), 'V1 nothing on the page points at the video host before a press: no src, href, poster or srcset (' + addrs.length + ' addresses read)');
-  ok((P1.match(/youtube/g) || []).length === 6 && (P1.match(/ data-src="https:\/\/www\.youtube-nocookie\.com\/embed\//g) || []).length === 6, 'V1 the video host is named only in the six players\' data-src');
+  ok(!/youtube/.test(P1), 'V1 the page never names the video host before a press (plan 45: not even in a data-src)');
   ok(!/ytimg|img\.youtube|hqdefault|maxresdefault|\/vi\//.test(viewSrc), 'V1 the view never makes a YouTube thumbnail address');
   ok(!/<!--htv2-film-->/.test(P1) && !/<!--htv2-film-->/.test(vpage(undefined)), 'V1 the invest section\'s slot is filled or emptied, never left in the page');
   const ev = vpage({ potential: { id: ID, image: 'https://example.test/a.jpg" onerror="alert(1)' } });
@@ -683,27 +684,27 @@ let FAKE = null; // T's small DOM and boot, lent to V
   const vb = FAKE ? FAKE.tryBoot(vcfg(ALL), false, [investSrc]) : { err: new Error('T did not run') }, VB = vb.P;
   ok(!!VB, 'V the view boots with six films' + (vb.err ? ': ' + vb.err.message : ''));
   if (VB) {
-    const dets = () => VB.root.querySelectorAll('details.htv2-film'), players = () => VB.root.querySelectorAll('iframe'), d0 = dets();
-    ok(d0.length === 6 && d0.every(d => typeof d.ontoggle === 'function'), 'V1 every film answers its own toggle, which a press, Enter and Space all fire');
-    ok(players().length === 6 && players().every(f => !f.hasAttribute('src')), 'V1 before any press no player has an address');
-    const pot = d0.find(d => d.querySelector('.htv2-film-on').textContent === 'Play the video: Potential'), fr = pot && pot.querySelector('iframe');
-    if (pot) {
-      pot.open = true; pot.ontoggle();
-      ok(fr.getAttribute('src') === PLAYER(ID) && fr.parentNode === pot, 'V1 opening "Potential" gives its player the film\'s address: the film starts');
-      ok(players().filter(f => f.hasAttribute('src')).length === 1, 'V1 only the pressed film loads');
-      pot.ontoggle();
-      ok(pot.querySelector('iframe') === fr && fr.getAttribute('src') === PLAYER(ID), 'V1 a second toggle event while open changes nothing');
+    // plan 45: this file's small DOM has no <dialog>; its two calls are stood in here (test-call-1206.js runs them as the browser does)
+    const dlg = VB.$('#htv2-film-dlg'), btns = () => VB.root.querySelectorAll('.htv2-film'), players = () => VB.root.querySelectorAll('iframe'), b0 = btns();
+    if (dlg) { dlg.showModal = function () { this.setAttribute('open', ''); }; dlg.close = function () { this.removeAttribute('open'); this.onclose(); }; }
+    ok(!!dlg && b0.length === 6 && b0.every(b => typeof b.onclick === 'function'), 'V1 every film answers its own press, which a click, Enter and Space all fire');
+    ok(players().length === 1 && !players()[0].hasAttribute('src'), 'V1 one player on the page; before any press it has no address');
+    const pot = b0.find(b => b.querySelector('.htv2-sr').textContent === 'Play the video: Potential'), fr = dlg && dlg.querySelector('iframe');
+    if (pot && dlg) {
+      pot.onclick();
+      ok(fr.getAttribute('src') === PLAYER(ID) && dlg.open && fr.getAttribute('title') === 'Video: Potential', 'V1 pressing "Potential" opens the dialog and gives its player the film\'s address: the film starts');
       const rate = VB.$('#htv2-rate'), fsEl = VB.$('#htv2-fs');
       rate.value = '0.9'; rate.oninput();
       VB.$('.htv2-presets').onclick({ target: VB.root.querySelectorAll('.htv2-preset').find(b => +b.dataset.r === 0.7).querySelector('b') });
       fsEl.value = '60'; fsEl.oninput();
-      VB.$('#htv2-reset').onclick();
-      ok(dets().every((d, i) => d === d0[i]) && pot.querySelector('iframe') === fr && fr.getAttribute('src') === PLAYER(ID), 'V1 the open film keeps playing through the pace slider, a path button, future science and "Back to my current path"');
-      pot.open = false; pot.ontoggle();
-      const fr2 = pot.querySelector('iframe');
-      ok(fr.parentNode === null && !!fr2 && fr2 !== fr && !fr2.hasAttribute('src') && fr2.getAttribute('data-src') === PLAYER(ID) && fr2.getAttribute('title') === 'Video: Potential', 'V1 closing swaps in an empty player with the same film and name: the film stops');
-      pot.open = true; pot.ontoggle();
-      ok(fr2.getAttribute('src') === PLAYER(ID), 'V1 opening it again plays it again');
+      VB.$('#htv2-now').onclick();
+      ok(btns().every((b, i) => b === b0[i]) && dlg.querySelector('iframe') === fr && fr.getAttribute('src') === PLAYER(ID), 'V1 the open film keeps playing through the pace slider, a path button, future science and "My current pace"');
+      dlg.close();
+      const fr2 = dlg.querySelector('iframe');
+      ok(fr.parentNode === null && !!fr2 && fr2 !== fr && !fr2.hasAttribute('src') && !dlg.open, 'V1 closing swaps in an empty player: the film stops');
+      pot.onclick();
+      ok(fr2.getAttribute('src') === PLAYER(ID), 'V1 pressing it again plays it again');
+      dlg.close();
     }
   }
 
@@ -713,24 +714,24 @@ let FAKE = null; // T's small DOM and boot, lent to V
   const fb = FAKE ? FAKE.tryBoot(vcfg(ALL, 'preview'), false, [investSrc]) : { err: new Error('T did not run') }, FB = fb.P;
   ok(!!FB, 'V3 the free view boots' + (fb.err ? ': ' + fb.err.message : ''));
   if (FB) {
-    const dets = FB.root.querySelectorAll('details.htv2-film');
+    const dets = FB.root.querySelectorAll('.htv2-film'), fdlg = FB.$('#htv2-film-dlg');
     const veiled = e => { for (let a = e; a && a !== FB.root; a = a.parentNode) if (a.getAttribute('inert') !== null || a.getAttribute('aria-hidden') === 'true' || / htv2-blur /.test(' ' + (a.getAttribute('class') || '') + ' ')) return true; return false; };
-    ok(dets.length === 6 && !dets.some(veiled), 'V3 all six films, none inside a blurred, inert or hidden part');
-    const pr = dets.find(d => d.querySelector('.htv2-film-on').textContent === 'Play the video: Probable path');
-    if (pr) { pr.open = true; pr.ontoggle(); }
-    ok(!!pr && pr.querySelector('iframe').getAttribute('src') === PLAYER(ID), 'V3 a free visitor can play a film');
+    ok(dets.length === 6 && !dets.some(veiled) && !!fdlg && !veiled(fdlg), 'V3 all six films and the dialog, none inside a blurred, inert or hidden part');
+    if (fdlg) fdlg.showModal = function () { this.setAttribute('open', ''); };
+    const pr = dets.find(d => d.querySelector('.htv2-sr').textContent === 'Play the video: Probable path');
+    if (pr && fdlg) pr.onclick();
+    ok(!!pr && !!fdlg && fdlg.querySelector('iframe').getAttribute('src') === PLAYER(ID), 'V3 a free visitor can play a film');
   }
 
   // the stylesheet: the Stage 1 guide's way in the page's tokens
-  const vr = sel => body(desk, sel), sumCss = vr('.htv2-film summary');
-  ok(/(^|;)\s*list-style:\s*none/.test(sumCss) && /\.htv2-film summary::-webkit-details-marker\{display:none\}/.test(bare), 'V1 no disclosure triangle: the picture and its play mark are the control');
+  const vr = sel => body(desk, sel), sumCss = vr('.htv2-film');
+  ok(/(^|;)\s*border:\s*0/.test(sumCss) && /(^|;)\s*background:\s*none/.test(sumCss), 'V1 the button has no frame of its own: the picture and its play mark are the control (plan 45)');
   ok(/(^|;)\s*min-height:\s*44px/.test(sumCss) && /(^|;)\s*cursor:\s*pointer/.test(sumCss), 'V1 the control is at least 44px tall');
   ok(/(^|;)\s*margin-right:\s*auto/.test(vr('.htv2-head-row .htv2-film')), 'V1 in a heading row the film sits right after the heading; the row\'s buttons stay at its end');
-  ok(/(^|;)\s*flex-basis:\s*100%/.test(vr('.htv2-film[open]')), 'V1 opened, the film takes its row\'s width: the intro\'s player spans the column above the chart');
-  ok(['.htv2-film[open] .htv2-film-pic', '.htv2-film[open] .htv2-film-on', '.htv2-film:not([open]) .htv2-film-off'].every(s => /(^|;)\s*display:\s*none/.test(vr(s))), 'V1 opened, the picture and "Play" go and "Close the video" shows; closed, the other way round');
-  const ifr = vr('.htv2-film iframe');
-  ok(/(^|;)\s*width:\s*100%/.test(ifr) && /(^|;)\s*aspect-ratio:\s*16\s*\/\s*9/.test(ifr) && /(^|;)\s*border:\s*0/.test(ifr) && /(^|;)\s*max-width:\s*28rem/.test(ifr) && /(^|;)\s*max-width:\s*none/.test(vr('.htv2-film-intro iframe')),
-    'V1 the player is 16:9 at the row\'s width, a section\'s at most 28rem as the Stage 1 guide\'s (max-w-md), the intro\'s the whole column');
+  ok(!/\.htv2-film\[open\]|htv2-film-off|\.htv2-film iframe/.test(css), 'V1 nothing opens in the row any more: the film plays in the dialog (plan 45)');
+  const ifr = vr('.htv2-dlg iframe');
+  ok(/(^|;)\s*width:\s*100%/.test(ifr) && /(^|;)\s*height:\s*100%/.test(ifr) && /(^|;)\s*border:\s*0/.test(ifr),
+    'V1 the player fills the dialog\'s frame, which takes the film\'s own shape (plan 45; test-call-1206.js V2)');
   const wOf = s => +((vr(s).match(/(?:^|;)\s*width:\s*(\d+)px/) || [])[1] || 0);
   ok(wOf('.htv2-film-pic') >= 96 && wOf('.htv2-film-intro .htv2-film-pic') > wOf('.htv2-film-pic') && wOf('.htv2-film-intro .htv2-film-pic') <= 200, 'V1 a small picture (' + wOf('.htv2-film-pic') + 'px), the intro\'s a little larger (' + wOf('.htv2-film-intro .htv2-film-pic') + 'px)');
   const NAVY = tok('v2-navy'), WHITE = tok('v2-white');
@@ -742,7 +743,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
   ok(/(^|;)\s*fill:\s*var\(--v2-white\)/.test(vr('.htv2-film-plain circle')) && dA > 0 && dA <= 0.3 && isHex(disc) && ratio(WHITE, disc) >= 3, 'V1 on the plain card the disc is a light veil and the triangle stays >= 3:1 on it (' + shown(WHITE, disc) + ')');
   const band = ((read('assets/css/hdlv2-healthspan-timeline-invest.css').match(/--inv-band:\s*(#[0-9a-f]{6})/i) || [])[1] || '').toLowerCase(), BTN = tok('v2-btn');
   const grounds = ['v2-white', 'v2-band-shift', 'v2-band-loved', 'v2-off'].map(tok).concat(band);
-  ok(/(^|;)\s*color:\s*var\(--v2-btn\)/.test(vr('.htv2-film-off')) && grounds.every(g => isHex(g) && isHex(BTN) && ratio(BTN, g) >= 4.5), 'V1 "Close the video" in the buttons\' colour, >= 4.5:1 on every band a film sits on, the invest band too (' + grounds.map(g => shown(BTN, g)).join(', ') + ')');
+  ok(/class="ht-btn htv2-dlg-x">Close the video</.test(viewSrc) && isHex(BTN) && ratio(WHITE, BTN) >= 4.5 && grounds.every(g => isHex(g)), 'V1 "Close the video" is the page\'s own button in the dialog, white on the buttons\' colour (' + shown(WHITE, BTN) + '; plan 45)');
   const filmRules = desk.concat(phone).filter(r => /htv2-film/.test(r.sel)).map(r => r.body).join(';');
   ok(filmRules.length > 0 && !/border-(left|right|top|bottom)\s*:/.test(filmRules) && !/transition|animation/.test(filmRules) && !/outline:\s*(none|0)/.test(filmRules), 'V1 no rail, no motion (nothing to calm under reduced motion), and the page\'s own keyboard ring on the films');
 }
@@ -778,18 +779,18 @@ let FAKE = null; // T's small DOM and boot, lent to V
 
   let h = say('P1 Stage-1-only (kind full): row 30\'s words and button, to the offer link', LOCK.full, null, ROW30('Full Report'), [GO30('Full Report'), LOCK.full.url]);
   ok(!h.includes(LOCK.full.line) && !h.includes(M.lockHtml(LOCK.full)) && !/class="htv2-lock"|htv2-blur/.test(h), 'P1 today\'s lock box and its line are gone (row 29)');
-  ok((h.match(VEIL) || []).length === 3 && (h.match(/class="htv2-pop"/g) || []).length === 1, 'P1 three veiled parts, one pop-up');
+  ok((h.match(VEIL) || []).length === 4 && (h.match(/class="htv2-pop"/g) || []).length === 1, 'P1 four veiled parts (plan 45: the loved ones\' boxes the fourth), one pop-up');
   say('P1 report names on: the words and the button name the same report (addendum 4)', LOCK.full, { report_names: { paid: 'Longevity Report' } }, ROW30('Longevity Report'), [GO30('Longevity Report'), LOCK.full.url]);
   say('P1 an older server\'s data (no kind): the line and button it sends', OFFER, null, OFFER.line, [OFFER.button, OFFER.url]);
   say('P1 no offer at all: row 30\'s words, no button', undefined, null, ROW30('Full Report'), null);
   h = say('P2 a buyer without the Timeline (kind upgrade): today\'s line and button', LOCK.upgrade, null, LOCK.upgrade.line, [LOCK.upgrade.button, LOCK.upgrade.url]);
-  ok(h.split(LOCK.upgrade.line).length === 2 && !/much clearer idea|Take me to/.test(h) && !h.includes(M.lockHtml(LOCK.upgrade)) && (h.match(VEIL) || []).length === 3, 'P2 the line once, in the pop-up; no row 30 words; no lock box; the same veil');
+  ok(h.split(LOCK.upgrade.line).length === 2 && !/much clearer idea|Take me to/.test(h) && !h.includes(M.lockHtml(LOCK.upgrade)) && (h.match(VEIL) || []).length === 4, 'P2 the line once, in the pop-up; no row 30 words; no lock box; the same veil');
   say('P2 the Timeline line with no link: the words only', { line: 'Your loved ones unlock with the Healthspan Timeline.', kind: 'upgrade' }, null, 'Your loved ones unlock with the Healthspan Timeline.', null);
   say('P2 an upgrade link that is not https: no button', Object.assign({}, LOCK.upgrade, { url: 'http://buy.example.test/upgrade' }), null, LOCK.upgrade.line, null);
   const ev = spage({ line: '<img src=x onerror=alert(1)>', button: '<b>Go</b>', url: 'https://example.test/a" onmouseover="alert(1)', kind: 'upgrade' });
   ok(!/<img|<b>Go|onmouseover="/.test(ev) && ev.includes('&lt;img src=x onerror=alert(1)&gt;') && ev.includes('href="https://example.test/a&quot; onmouseover=&quot;alert(1)"'), 'P2 the line, the button and the link are escaped');
   h = say('P5 a buyer waiting for the report (kind wait): the waiting line, no button', LOCK.wait, { wait_line: LOCK.wait.line }, LOCK.wait.line, null);
-  ok(!/much clearer idea|Take me to/.test(h) && (h.match(VEIL) || []).length === 3, 'P5 no row 30 words; the veil stays');
+  ok(!/much clearer idea|Take me to/.test(h) && (h.match(VEIL) || []).length === 4, 'P5 no row 30 words; the veil stays');
   say('P5 a waiting buyer\'s data with a button and a link: still no buy button', Object.assign({}, LOCK.wait, { button: 'Get the full report', url: LOCK.full.url }), null, LOCK.wait.line, null);
   say('P6 no offer link (kind none): row 30\'s words, no button', LOCK.none, null, ROW30('Full Report'), null);
   ['http://example.test/full-report', 'javascript:alert(1)', '//example.test/full-report', ''].forEach(u =>
@@ -816,9 +817,9 @@ let FAKE = null; // T's small DOM and boot, lent to V
     if (!P) return;
     boots[name] = P;
     const inert = P.root.querySelectorAll('[inert]'), pops = P.root.querySelectorAll('.htv2-pop'), pop = pops[0];
-    ok(P.root.querySelectorAll('.htv2-veil').length === 3 && inert.length === 3 && inert.every(e => isVeil(e) && e.getAttribute('aria-hidden') === 'true'), name + ': three veiled parts, each inert and hidden from screen readers; nothing else inert');
+    ok(P.root.querySelectorAll('.htv2-veil').length === 4 && inert.length === 4 && inert.every(e => isVeil(e) && e.getAttribute('aria-hidden') === 'true'), name + ': four veiled parts (plan 45: the loved ones\' boxes the fourth), each inert and hidden from screen readers; nothing else inert');
     const pv = P.$('.htv2-card .htv2-veil');
-    ok(!!pv && ['#htv2-rate', '.htv2-presets', '#htv2-result', '#htv2-reset', '#htv2-fs'].every(s => pv.querySelector(s)) && clear(P, P.$('#htv2-side-h')) && clear(P, P.$('.htv2-card details.htv2-film')),
+    ok(!!pv && ['#htv2-rate', '.htv2-presets', '#htv2-result', '#htv2-now', '#htv2-fs'].every(s => pv.querySelector(s)) && clear(P, P.$('#htv2-side-h')) && clear(P, P.$('.htv2-card .htv2-film')),
       name + ': the panel\'s controls are veiled; its title and its film stay clear');
     const sv = P.$('#htv2-shift .htv2-veil'), wrap = P.$('#htv2-shift .htv2-lockwrap'), kids = wrap ? wrap.children : [];
     ok(pops.length === 1 && !!sv && !!sv.querySelector('#htv2-shift-body .htv2-bar-new') && !!sv.querySelector('#htv2-shift-body .htv2-dep') && kids.length === 2 && kids[0] === sv && kids[1] === pop,
@@ -830,16 +831,16 @@ let FAKE = null; // T's small DOM and boot, lent to V
       && leads.length === 2 && leads.every(l => clear(P, l)) && leads[0].textContent === MATTHEW && !!P.$('#htv2-disc .htv2-notes'),
       name + ': clear: Probable path, the chart, each heading row, Matthew\'s paragraph and the caption, the invest section, the card, the notes and the disclaimer');
     ok(clear(P, pop) && pop.getAttribute('role') === null && !pop.querySelector('[role]'), name + ': the pop-up is part of the page: not veiled, not hidden, not a dialog');
-    const order = tabOrder(P), link = pop ? pop.querySelector('a') : null, film = k => P.root.querySelectorAll('details.htv2-film summary').find(s => s.querySelector('.htv2-film-on').textContent === 'Play the video: ' + k);
+    const order = tabOrder(P), link = pop ? pop.querySelector('a') : null, film = k => P.root.querySelectorAll('.htv2-film').find(s => s.querySelector('.htv2-sr').textContent === 'Play the video: ' + k);
     const veiledCtl = P.root.querySelectorAll('.htv2-veil a, .htv2-veil button, .htv2-veil input, .htv2-veil select, .htv2-veil textarea, .htv2-veil summary');
     ok(veiledCtl.length > 5 && !veiledCtl.some(e => order.includes(e)) && order.includes(P.$('#htv2-y-born')) && (!link || order.indexOf(link) === order.indexOf(film('Potential')) + 1),
       name + ': Tab skips every veiled control (' + veiledCtl.length + ')' + (link ? ' and reaches the pop-up\'s button straight after Potential\'s film' : ''));
     ok(!!P.box && !!P.box.querySelector('[data-hdl="user-line"]') && !P.box.querySelector('[data-ht="new-path"]') && clear(P, P.$('#htv2-traj')), name + ': T3 the chart is clear and draws today\'s curve only');
-    const films = P.root.querySelectorAll('details.htv2-film');
+    const films = P.root.querySelectorAll('.htv2-film');
     ok(films.length === 6 && films.every(f => clear(P, f)), name + ': V3 all six films clear (' + films.length + ')');
     const born = P.$('#htv2-y-born');
     born.value = String(M.NOW_Y - 60); born.onchange({ target: born });
-    ok(P.root.querySelectorAll('.htv2-veil').length === 3 && P.root.querySelectorAll('[inert]').length === 3 && P.$('.htv2-pop') === pop && P.$('#htv2-shift .htv2-veil #htv2-shift-body') && clear(P, P.$('[data-lane="you"]')),
+    ok(P.root.querySelectorAll('.htv2-veil').length === 4 && P.root.querySelectorAll('[inert]').length === 4 && P.$('.htv2-pop') === pop && P.$('#htv2-shift .htv2-veil #htv2-shift-body') && clear(P, P.$('[data-lane="you"]')),
       name + ': a redraw keeps the veil, the same pop-up and the sharp "You" lane');
   });
 
@@ -853,7 +854,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(tv[0] === '45' && tv[2] === '1.30×' && O.$('#htv2-traj-sum').textContent.indexOf('Today\'s path at 1.30×') === 0 && last.chronoAge === 45 && last.agingRate === 1.3 && O.calls.length > n0,
       'P7 the open page: the visitor\'s year of birth and pace drive the tiles (' + tv.slice(0, 3).join(', ') + ') and the chart (age ' + last.chronoAge + ', pace ' + last.agingRate + ')');
     const a = O.$('.htv2-pop a');
-    ok(!!a && a.getAttribute('href') === LOCK.full.url && a.textContent === GO30('Full Report') && O.root.querySelectorAll('details.htv2-film').length === 6,
+    ok(!!a && a.getAttribute('href') === LOCK.full.url && a.textContent === GO30('Full Report') && O.root.querySelectorAll('.htv2-film').length === 6,
       'P7 the button goes to the offer link exactly as sent (no code word added); the films stay');
   }
   const o2 = popOf(spage(LOCK.none, { you: [] }));
@@ -874,7 +875,10 @@ let FAKE = null; // T's small DOM and boot, lent to V
   ok(mine.length >= 4 && !mine.some(r => /transition|animation/.test(r.body) || /border-(left|right|top|bottom)\s*:/.test(r.body) || /::?(before|after)/.test(r.sel)) && !/transition|animation/.test(pb('.ht-btn')),
     'P1 no motion (nothing to calm under reduced motion) and no rail on the veil or the pop-up');
   ok(!/htv2-blur/.test(bare) && !/\.htv2-lock(?![\w-])/.test(bare) && !/\bhtv2-lock"/.test(viewSrc) && !/lockHtml/.test(viewSrc), 'P1 today\'s lock box is gone from the view, its rules from the stylesheet');
-  ok(![viewSrc, spage(LOCK.full), spage(LOCK.upgrade)].some(s => /<dialog|aria-modal|role="dialog"|\balert\(|\bconfirm\(|\bprompt\(/.test(s)), 'P1 no native popup and no modal: the pop-up is part of the page');
+  // plan 45: the page's one <dialog> is the video player's (these pages carry films; test-call-1206.js V1); the pop-up is not one
+  const popNoModal = s => { const pop = (s.match(/<div class="htv2-pop">[\s\S]*?<\/div><\/div>/) || [''])[0]; return !!pop && !/<dialog|aria-modal|role="dialog"/.test(pop) && (s.match(/<dialog /g) || []).length === 1 && /<dialog class="htv2-dlg" id="htv2-film-dlg"/.test(s); };
+  ok([spage(LOCK.full), spage(LOCK.upgrade)].every(popNoModal) && !/\balert\(|\bconfirm\(|\bprompt\(/.test(viewSrc) && (viewSrc.match(/<dialog /g) || []).length === 1,
+    'P1 no native popup and no modal: the pop-up is part of the page');
 }
 
 /* ---------- N. plan 42: off today's pace the engine's two projections fade and the new line carries its own words ---------- */
@@ -952,8 +956,8 @@ let FAKE = null; // T's small DOM and boot, lent to V
       ok(ds.every(o => o.on && o.seen && o.d) && new Set(ds.map(o => o.d)).size === 4, 'N7 Optimal, Healthy, Average, Poor: four different lines, the class and one label at each' + tag);
 
       // N2 back to today's chart, by the button and by the slider
-      P.$('#htv2-reset').onclick(); P.F.settle();
-      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 "Back to my current path": no class, the label hidden, no new line' + tag);
+      P.$('#htv2-now').onclick(); P.F.settle();
+      ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 "My current pace": no class, the label hidden, no new line' + tag);
       press(0.7);
       const rate = P.$('#htv2-rate'); rate.value = '1.05'; rate.oninput(); P.F.settle();
       ok(!on() && !seen() && line.getAttribute('d') === '', 'N2 the slider back at today\'s 1.05×: the same' + tag);

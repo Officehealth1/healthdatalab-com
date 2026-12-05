@@ -20,7 +20,7 @@
  *                           tables with plan 37's number rules (waiting, later stages, science), on the
  *                           test site until Matthew agrees; anything else = the 0.48.60 model
  *   hdlv2_ff_ht_invest      1 = the invest section (plan 37, new design only); absent = off
- *   hdlv2_ht_films          JSON {section: {id, image}}: a short film per section of the new design
+ *   hdlv2_ht_films          JSON {section: {id, image, w, h}}: a short film per section of the new design
  *                           (plan 40); sections intro, probable, potential, loved, invest, panel; id = an
  *                           11-character YouTube id, else that section has no film; image optional, a
  *                           plugin file (assets/…) or an https address off the video host, else a plain
@@ -487,6 +487,8 @@ class HDLV2_Healthspan_Timeline {
      * Plan 40 (A5) — the section films from hdlv2_ht_films. Only the six sections and an id in YouTube's 11-character
      * shape; a picture only as a plugin file that exists or an https address off the video host, because a visitor's
      * browser must ask the video host for nothing before they press play. No good id = no film for that section.
+     * Plan 45: w and h, the film's own size in pixels, so the pop-up's frame takes its shape (no black bars); both whole
+     * numbers from 100 to 8000 and w / h from 0.5 to 2.4, or neither is passed and the frame is 16:9.
      */
     private static function films() {
         $raw = get_option( 'hdlv2_ht_films', '' );
@@ -508,6 +510,13 @@ class HDLV2_Healthspan_Timeline {
             } elseif ( preg_match( '/^[a-z0-9.-]+$/D', $host ) && preg_match( '#^https://[^\s"\'<>\\\\]+$#iD', $img ) // a plain host only: the browser decodes %79 and full-width letters
                 && ! preg_match( '/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|ggpht\.com|googlevideo\.com)\.?$/D', $host ) ) {
                 $films[ $key ]['image'] = esc_url_raw( $img );
+            }
+            $size = array( 'min_range' => 100, 'max_range' => 8000 );
+            $w    = isset( $f['w'] ) && ( is_int( $f['w'] ) || is_string( $f['w'] ) ) ? filter_var( $f['w'], FILTER_VALIDATE_INT, array( 'options' => $size ) ) : false;
+            $h    = isset( $f['h'] ) && ( is_int( $f['h'] ) || is_string( $f['h'] ) ) ? filter_var( $f['h'], FILTER_VALIDATE_INT, array( 'options' => $size ) ) : false;
+            if ( false !== $w && false !== $h && $w >= 0.5 * $h && $w <= 2.4 * $h ) {
+                $films[ $key ]['w'] = $w;
+                $films[ $key ]['h'] = $h;
             }
         }
         return $films;

@@ -106,12 +106,12 @@ for (const model of [1, 2]) for (const age of [35, 50, 58, 70]) for (const sex o
   ok(t.includes('Age ' + (NOW_Y - Y.born) + ' ') && t.includes('Biological age ' + (+Y.bio).toFixed(1) + ' ') && t.includes('Pace of ageing ' + r0.toFixed(2) + '×'), 'c ' + tag + ': age, biological age, pace');
   const st = M.stageOfBio(Y, b, r0);
   ok(st === 6 ? t.includes('Capability –') : t.includes('Capability ' + cap + ' /100'), 'c ' + tag + ': capability = the moment panel\'s at now, current path');
-  // loved ones (JS:468-479)
+  // loved ones (JS:468-479). Plan 45: the weeks together moved from the lane to the person's box; today's path's weeks and
+  // the green / yellow / orange counts are no longer printed (the box's dots and label: test-call-1206.js V9)
   S.people.forEach(p => {
-    const wc = M.weeksTogether(p, 'new'), wr = M.weeksTogether(p, 'ref');
-    const w = Math.round(sum(wc)), rw = Math.round(sum(wr)), counts = wc.map(Math.round);
-    const row = text((html.split('data-lane="' + p.id + '"')[1] || '').split('data-lane=')[0]);
-    ok(row.includes(w + ' weeks together') && row.includes(rw + ' on today\'s path') && row.includes(counts[0] + ' green · ' + counts[1] + ' yellow · ' + counts[2] + ' orange'), 'c ' + tag + ': ' + p.name + ' weeks together, today\'s path, green, yellow and orange weeks');
+    const w = Math.round(sum(M.weeksTogether(p, 'new')));
+    const box = text((html.split('data-box="' + p.id + '"')[1] || '').split('data-box=')[0]);
+    ok(box.includes(w + (w === 1 ? ' week' : ' weeks') + ' together'), 'c ' + tag + ': ' + p.name + ' weeks together, in the box');
   });
   // lanes: every year's stage as today's view draws it (JS:343-345)
   [Y].concat(S.people).forEach(p => {
@@ -153,7 +153,7 @@ ok(/<div class="htv2-hero-img" role="img" aria-label="[^"]{20,}"><\/div>/.test(p
   ok(css.includes('url(../images/' + f + ')') && fs.existsSync(file) && fs.statSync(file).size < 250000, 'd ' + f + ' is in the stylesheet, in the plugin and under 250 KB');
 });
 // review warnings W3 and W4: the group switch shows its state; tile labels and the lanes box are different classes
-ok(/\.ht-group-btn\[aria-pressed="true"\][^{]*\{[^}]*background:var\(--v2-navy\)/.test(css), 'g the group switch looks pressed when it is on');
+ok(!/ht-group-btn|\.htv2-group\{/.test(css), 'g plan 45: no group switch on the new design, so no style for it');
 ok(/\.ht-row \.ht-sex-note\{[^}]*order:1/.test(css), 'g the sex note sits under the row, after its Remove button');
 ok(/<span class="htv2-tile-l">Age<\/span>/.test(page) && !/class="htv2-tl">/.test(page.replace('<div class="htv2-tl"><div class="htv2-axis"', '')), 'd tile labels have their own class, not the lanes box\'s');
 // the helpers the view copies because the model does not export them (dividend, fsLabel, the pace note): equal to today's source
@@ -171,9 +171,10 @@ P.S.you.rate = P.S.you.rate0;
   const g = { id: 'g1', name: 'Grandchild', rel: 'grandchild', born: NOW_Y - 3, sex: '', rate: 'same' };
   const lane = V.laneHtml(g, NOW_Y, NOW_Y + 90, V.figures());
   const nameBlock = (lane.match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0];
-  ok(/<b>Grandchild<\/b>/.test(nameBlock) && !/grandchild ·/.test(nameBlock), 'j a lane named "Grandchild" does not repeat "grandchild" under the name');
+  // plan 45: a lane is the name alone; the relationship rule moved to the person's box (test-call-1206.js V9)
+  ok(nameBlock === '<div class="htv2-ln-name"><b title="Grandchild">Grandchild</b></div>', 'j a lane named "Grandchild" says the name alone');
   const a = Object.assign({}, g, { name: 'Ava' });
-  ok(/grandchild · /.test((V.laneHtml(a, NOW_Y, NOW_Y + 90, V.figures()).match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0]), 'j a lane with its own name still says the relationship');
+  ok((V.laneHtml(a, NOW_Y, NOW_Y + 90).match(/<div class="htv2-ln-name">[\s\S]*?<\/div>/) || [''])[0] === '<div class="htv2-ln-name"><b title="Ava">Ava</b></div>', 'j a lane with its own name says the name alone, whole in its title');
 }
 // plan 37 changed the model file behind model 3; model 2's answers stay the base file's, pinned by its digests
 ok(/"md5": "79828cf2d87f35ed4f9b9740414a0139"/.test(read('tests/healthspan-timeline-model3/fixtures/model2-79828cf2.json')), 'c model 2 is pinned to the base file (79828cf2…) by tests/healthspan-timeline-model3 (b)');
@@ -313,7 +314,7 @@ ok(P.S.people.every(p => edl.includes(M.inviteLineHtml(p.name, P.S.pack, ''))), 
 ok(edl.includes(M.linkedListHtml(P.S.links, null, false)), 'l links on: the linked people, read-only');
 ok(edl.includes(M.packLine(P.S.pack)), 'l pack on: "Family pack · 5 seats · 3 left"');
 page = V.pageHtml(P.cfg);
-ok(page.includes('data-lane="L4"') && page.includes(M.groupSwitchHtml(false)), 'l a shared link draws its own lane; the family pack shows "Group by relationship"');
+ok(page.includes('data-lane="L4"') && !page.includes('ht-group') && !page.includes('Group by relationship'), 'l a shared link draws its own lane; the family pack shows no group switch (plan 45)');
 V.use(P.S, P.cfg, { links: false, family: false });
 ok(!/Invite /.test(V.editorHtml()) && !/Family pack/.test(V.editorHtml()), 'l links and pack off: no invite line, no pack line');
 
