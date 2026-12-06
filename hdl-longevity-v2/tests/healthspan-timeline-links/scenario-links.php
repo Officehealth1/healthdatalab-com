@@ -93,7 +93,7 @@ $w = world();
 $a = body_of( create_link() );
 $b2 = body_of( create_link( array( 'label' => 'Mum', 'relationship' => 'parent' ) ) );
 list( $tok ) = invitee_did_check( $a['id'], 40, 'female', 0.96 );
-consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'] ), 'yes' );
+consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], 40, 'female' ), 'yes' );
 $r = HDLV2_Timeline_Links::rest_list( owner_req() );
 $list = body_of( $r )['links'] ?? array();
 check( 'L4.1 two links, in order, each with label, relationship, status', 2 === count( $list ) && 'Spouse' === $list[0]['label'] && 'parent' === $list[1]['relationship'] );
@@ -152,6 +152,17 @@ check( 'L7.3 the practitioner viewing the page → no links key', ! isset( HDLV2
 $GLOBALS['current_user'] = 0;
 unset( $w->reports[21] );
 check( 'L7.4 preview mode → no links key', ! isset( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links'] ) );
+// Plan 51 C: no report page to build a link on → the page gets no invite control (the POST's own 409 stays, L2).
+$w = world();
+$w->config[122] = '';
+check( 'L7.4b the practitioner has no report page → page_config() is empty, no links key', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) && ! isset( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links'] ) );
+unset( $w->config[122] );
+check( 'L7.4c no widget settings at all → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+$w->config[122] = 'http://example.test/page';
+check( 'L7.4d an http:// page → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+$w->config[122] = PAGE;
+$pc = HDLV2_Timeline_Links::page_config( $w->progress[21] );
+check( 'L7.4e an https page → the address and the nonce, as before', array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest' ) === $pc );
 $w = world();
 $a = body_of( create_link() );
 check( 'L7.5 dashboard count: nobody yet → 0', 0 === HDLV2_Timeline_Links::joined_count( 701 ) );

@@ -452,10 +452,10 @@
     return out.map(function (q) { return '<i style="--c:' + hex + ';grid-area:' + (q[0] + 1) + '/' + (q[1] + 1) + '/span ' + q[2] + '/span ' + q[3] + '"></i>'; }).join('');
   }
   // The weeks are the lane's old figure (weeksTogether, the new path), by the buyer's stage; the relationship is left out
-  // when the name is that same word ("Grandchild", grandchild).
+  // when the name is that same word ("Grandchild", grandchild). A person who shared through a link is marked as the old lane was.
   function boxHtml(p) {
     var w = shareWeeks(M.weeksTogether(p, 'new')), W = sum(w), age = NOW_Y - p.born, unit = W === 1 ? ' week' : ' weeks', at = 0, dots = '';
-    var head = (String(p.name).toLowerCase() === p.rel ? [] : [p.rel]).concat(age >= 0 ? 'age ' + age : 'born ' + p.born).join(' · ');
+    var head = (String(p.name).toLowerCase() === p.rel ? [] : [p.rel]).concat(age >= 0 ? 'age ' + age : 'born ' + p.born, p.fromReport ? 'from their report' : []).join(' · ');
     w.forEach(function (c, i) { dots += dotRun(at, at + c, STAGES[i].hex); at += c; });
     var by = STAGES.map(function (s, i) { return w[i] ? s.label + ' ' + w[i] : ''; }).filter(Boolean).join(', ');
     return '<div class="htv2-box" data-box="' + esc(p.id) + '" role="img" aria-label="' + esc(p.name + ', ' + head + ' · ' + W + unit + ' together' + (W ? '. By your stage: ' + by : '')) + '">'

@@ -32,7 +32,25 @@ $r = consent( $tok, $key, 'yes' );
 check( 'C2.1 age 17 → 403 "for adults", nothing stored, no mail', 403 === status_of( $r ) && false !== strpos( body_of( $r )['message'], 'for adults' )
     && 'invited' === $w->links[ $a['id'] ]->status && null === $w->links[ $a['id'] ]->shared_rate && ! $GLOBALS['mails'] );
 $w->leads[ 900 + $a['id'] ]->visitor_age = null;
+$key = HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], null, 'female' ); // the key such answers get (plan 51: it covers age and sex)
 check( 'C2.2 no age on file → 403 too', 403 === status_of( consent( $tok, $key, 'yes' ) ) );
+
+echo "── C2b. under 18 through the link: it ends for the inviter, no reason given (plan 51 D) ──\n";
+check( 'C2b.0 HDLV2_Timeline_Links::ticket_used() exists (the lead POST calls it)', method_exists( 'HDLV2_Timeline_Links', 'ticket_used' ) );
+$w = world();
+$a = body_of( create_link() );
+list( $tok, $key ) = post_stage1( $a['id'], 'teen@example.test', 16, 'female', 0.90 );
+$row = body_of( HDLV2_Timeline_Links::rest_list( owner_req() ) )['links'][0];
+check( 'C2b.1 age 16: the inviter\'s list reads expired (the page\'s "Ended"), nothing shared, no link to copy', 'expired' === $row['status'] && null === $row['shared'] && ! isset( $row['url'] ) );
+check( 'C2b.2 no reason and nothing of theirs: the row has only the usual fields', array( 'id', 'label', 'relationship', 'born_guess', 'sex_guess', 'status', 'shared' ) === array_keys( $row ) );
+check( 'C2b.3 the ticket is used, and the link keeps no tie to their lead', 'completed' === $w->invites[ (int) $w->links[ $a['id'] ]->invite_id ]->status && null === $w->links[ $a['id'] ]->lead_id );
+$r = consent( $tok, $key, 'yes' );
+check( 'C2b.4 a yes from that browser still → 403 adults_only', 403 === status_of( $r ) && 'adults_only' === body_of( $r )['code'] );
+check( 'C2b.5 still expired, nothing shared, no mail to anyone', 'expired' === $w->links[ $a['id'] ]->status && null === $w->links[ $a['id'] ]->shared_rate && ! $GLOBALS['mails'] );
+$w = world();
+$a = body_of( create_link() );
+post_stage1( $a['id'], 'adult@example.test', 18 );
+check( 'C2b.6 an adult\'s (18) post leaves the link invited', 'invited' === $w->links[ $a['id'] ]->status && 'invited' === body_of( HDLV2_Timeline_Links::rest_list( owner_req() ) )['links'][0]['status'] );
 
 echo "── C3. yes ──\n";
 $w = world();
