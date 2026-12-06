@@ -204,7 +204,8 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
   ok(!err, 'j the view boots on model 3 without an error' + (err ? ': ' + err.message : ''));
   if (B) {
     const S = B.HDLV2HealthspanTimeline.state(), $ = root.querySelector, grid = $('#htv2-wgrid');
-    ok(typeof grid.onclick === 'function' && Math.abs(S.you.rate - 0.85) < EPS, 'j the wait grid has its handler, the saved path (0.85×) is picked');
+    ok(typeof grid.onclick === 'function' && Math.abs(S.you.rate - 1.10) < EPS, 'j the wait grid has its handler; the kept path (0.85×) is not put back, the page opens on the reader\'s own 1.10× (plan 46)');
+    S.you.rate = 0.85; // the scene: the reader has slid to 0.85×, as the slider's input sets it
     if (typeof grid.onclick === 'function') {
       grid.onclick({ target: { closest: (s) => (s === '.htv2-wbtn' ? buttons[2] : null) } });
       const w = B.HDLV2HealthspanTimeline.waitCost(S.you, 0.85, 1.10, 0, 5), w0 = B.HDLV2HealthspanTimeline.waitCost(S.you, 0.85, 1.10, 0, 0);

@@ -242,11 +242,11 @@ P = person(50, 'F', 1.0);
 // the shape today's save() writes in full mode (JS:748-749)
 const todayFull = { zoom: 40, tab: 'people', people: [{ id: 'p9', name: 'Ana', rel: 'parent', born: 1950, sex: 'F', rate: 'same' }, { id: 'x', name: 'Bad', rel: 'friend', born: 1700, sex: 'M', rate: 1 }], rate: 0.85, fs: 30, group: true };
 V.restoreInto(JSON.parse(JSON.stringify(todayFull)));
-ok(P.S.people.length === 1 && P.S.people[0].name === 'Ana' && P.S.you.rate === 0.85 && P.S.fs === 30 && P.S.group === true && P.S.zoom === 40 && P.S.tab === 'people', 'h today\'s saved state loads: people (cleaned), pace, science, grouping, zoom and tab');
+ok(P.S.people.length === 1 && P.S.people[0].name === 'Ana' && P.S.you.rate === 1.0 && P.S.fs === 30 && P.S.group === true && P.S.zoom === 40 && P.S.tab === 'people', 'h today\'s saved state loads: people (cleaned), science, grouping, zoom and tab; the kept pace (0.85) is not put back, the page opens on the reader\'s own 1.0 (plan 46)');
 ok(JSON.stringify(Object.keys(V.keepOf())) === JSON.stringify(['zoom', 'tab', 'people', 'rate', 'fs', 'group']) && V.keepOf().zoom === 40 && V.keepOf().tab === 'people', 'h the view saves today\'s shape, zoom and tab passed through');
 P = person(50, 'F', 1.0, { cfg: { show_science: false } });
 V.restoreInto({ rate: 0.9, fs: 50 });
-ok(P.S.fs === 0 && P.S.you.rate === 0.9, 'h science is not restored when its slider is off (as today)');
+ok(P.S.fs === 0 && P.S.you.rate === 1.0, 'h science is not restored when its slider is off (as today); nor is the kept pace (plan 46)');
 P = person(50, 'F', 1.0, { mode: 'preview' });
 V.use(P.S, P.cfg, { fixedYou: false });
 V.restoreInto({ zoom: 0, tab: 'you', you: { name: 'Sam', born: 1970, sex: 'M', rate0: 1.2 } });

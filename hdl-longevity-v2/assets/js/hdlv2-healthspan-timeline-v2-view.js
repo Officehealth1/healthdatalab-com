@@ -18,6 +18,8 @@
  * the sliders, each one arc from the traj file to the year the model gives; off, the chart is plan 42's.
  * Plan 45 (Matthew's call, 2026-12-06): a film plays in the page's one <dialog>; a "My current pace" line on the slider; Potential's
  * "Details"; no group switch; the lanes grow on a scale that holds, a name and a bar each; a small dot box per loved one.
+ * Plan 46 (the call's recording): the panel's first line is the reader's own facts; the slider settles on the "My current
+ * pace" line when let go next to it by a pointer; a refresh opens on the reader's own pace.
  */
 (function (root) {
   'use strict';
@@ -148,15 +150,18 @@
   }
 
   /* ---------- "Probable path" ---------- */
+  // the four facts the tiles print and the panel's first line repeats (plan 46, Matthew at 12:07: "the same thing as this here")
+  function factsOf(F) { var Y = S.you; return { age: F.age, bio: Y.bio !== '' ? (+Y.bio).toFixed(1) : F.age, pace: F.r0.toFixed(2) + '×', cap: F.cap == null ? '–' : Math.round(F.cap) }; }
+  function factsLine(F) { var v = factsOf(F); return 'Age ' + v.age + ' · Biological age ' + v.bio + ' · Pace of ageing ' + v.pace + ' · Capability ' + v.cap + (F.cap == null ? '' : '/100'); }
   function currentBody(F) {
-    var Y = S.you, st = F.stage, pill = st >= 1 && st <= 5 ? '<span class="htv2-pill" style="--c:' + STAGES[st - 1].hex + '">' + STAGES[st - 1].name + ' · ' + STAGES[st - 1].label + '</span>' : '';
+    var Y = S.you, v = factsOf(F), st = F.stage, pill = st >= 1 && st <= 5 ? '<span class="htv2-pill" style="--c:' + STAGES[st - 1].hex + '">' + STAGES[st - 1].name + ' · ' + STAGES[st - 1].label + '</span>' : '';
     var span = F.rtot || 1, ages = '<span style="left:0">today</span>';
     for (var a = Math.ceil((NOW_F - Y.born) / 10) * 10; a < NOW_F - Y.born + span; a += 10) { var x = 100 * (Y.born + a - NOW_F) / span; if (x >= 7) ages += '<span style="left:' + x.toFixed(2) + '%">' + a + '</span>'; }
     return '<div class="htv2-tiles">'
-      + '<div class="htv2-tile"><span class="htv2-tile-l">Age</span><b class="htv2-tv">' + F.age + '</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tile-l">Biological age</span><b class="htv2-tv">' + (Y.bio !== '' ? (+Y.bio).toFixed(1) : F.age) + '</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tile-l">Pace of ageing</span><b class="htv2-tv">' + F.r0.toFixed(2) + '×</b></div>'
-      + '<div class="htv2-tile"><span class="htv2-tile-l">Capability</span><b class="htv2-tv">' + (F.cap == null ? '–' : Math.round(F.cap) + '<small>/100</small>') + '</b>' + pill + '</div></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Age</span><b class="htv2-tv">' + v.age + '</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Biological age</span><b class="htv2-tv">' + v.bio + '</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Pace of ageing</span><b class="htv2-tv">' + v.pace + '</b></div>'
+      + '<div class="htv2-tile"><span class="htv2-tile-l">Capability</span><b class="htv2-tv">' + v.cap + (F.cap == null ? '' : '<small>/100</small>') + '</b>' + pill + '</div></div>'
       + '<p class="htv2-facts"><span>' + esc(M.paceLabel(Y.rate0, S.mode === 'full' ? 'report' : 'check')) + '</span>' + lifeHtml(Y) + '</p>'
       + '<div class="htv2-stack"><div class="htv2-lbl"><b>Today\'s path · ' + F.r0.toFixed(2) + '×</b><span>' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green</span></div>'
       + stackBar(F.ref, 'htv2-bar-now', 100) + '<div class="htv2-ages" aria-hidden="true">' + ages + '</div></div>'
@@ -378,7 +383,7 @@
       decs += '<span class="htv2-dec" style="left:' + (100 * (y - from) / n).toFixed(2) + '%">' + (y - p.born) + '</span>';
       if (on[y - from]) lines += decLine(100 * (y - from) / n);
     }
-    // plan 45: a name and a bar; the buyer's figures moved to the panel (leftLine), a loved one's weeks to its box
+    // plan 45: a name and a bar; a loved one's weeks moved to its box (plan 46: the panel's first line is the buyer's facts)
     return '<div class="htv2-lane' + (you ? ' htv2-lane-you' : '') + '" data-lane="' + (you ? 'you' : esc(p.id)) + '">'
       + '<div class="htv2-ln-name"><b title="' + esc(p.name) + '">' + esc(p.name) + '</b></div>'
       + '<div class="htv2-track"><div class="htv2-lbar" role="img" aria-label="' + esc(p.name) + ', from today: ' + (said || 'no years ahead on this path') + added + '">' + segsHtml(cur, n, plus) + lines + '</div>'
@@ -500,9 +505,7 @@
     return atToday(F) ? '<b>Your current path</b><span>' + F.rtot.toFixed(0) + ' years, ' + F.ref[0].toFixed(0) + ' green</span>'
       : '<b>' + (dg > 0 ? '+' : '') + dg.toFixed(1) + ' green years</b><span>' + ((F.tot - F.rtot) >= 0 ? '+' : '') + (F.tot - F.rtot).toFixed(1) + ' years in total' + (S.fs ? ', includes future science' : '') + '</span>';
   }
-  // plan 45: the figures the buyer's lane printed, small, under the block, only off today's path (the block says them on it)
-  function leftLine(F) { return atToday(F) ? '' : F.tot.toFixed(0) + ' years left · ' + F.rtot.toFixed(0) + ' on today\'s path'; }
-  // today's pace along the slider (0.6 to 1.6), for the "My current pace" line; no button (Quim, 2026-12-06): the reader drags back to it
+  // today's pace along the slider (0.6 to 1.6), for the "My current pace" line; no button (Quim, 2026-12-06): the thumb settles on it (boot)
   function nowAt() { return Math.max(0, Math.min(1, (+S.you.rate0 - 0.6) / (1.6 - 0.6))).toFixed(4); }
   function rateNote() {
     var Y = S.you, dr = Y.rate - Y.rate0;
@@ -539,12 +542,12 @@
     $('#htv2-wait-sum').textContent = v.sum; $('#htv2-wait-line').textContent = v.line;
   }
   function panelHtml(F) {
-    var ctl = '<p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
+    var ctl = '<p class="htv2-hint" id="htv2-facts-line">' + esc(factsLine(F)) + '</p><p class="htv2-hint">Slide left for a slower pace of ageing, or tap a path. Everything follows.</p>'
       + '<div class="htv2-sl"><label for="htv2-rate">New pace</label><output id="htv2-rate-out" for="htv2-rate">' + (+S.you.rate).toFixed(2) + '×</output>'
       + '<div class="htv2-pace" style="--f:' + nowAt() + '"><i class="htv2-now-line" aria-hidden="true"></i><input id="htv2-rate" type="range" min="0.6" max="1.6" step="0.01" value="' + (+S.you.rate) + '">'
       + '<div class="htv2-ends" aria-hidden="true"><span>Slower</span><span>Faster</span></div><div class="htv2-now-row" aria-hidden="true"><span class="htv2-now-tag">My current pace</span></div></div></div>'
       + '<div class="htv2-presets" role="group" aria-label="Paths">' + presetsHtml() + '</div>'
-      + '<div class="htv2-result" id="htv2-result">' + resultHtml(F) + '</div><p class="htv2-note" id="htv2-left">' + esc(leftLine(F)) + '</p><p class="htv2-note" id="htv2-rate-note">' + esc(rateNote()) + '</p>'
+      + '<div class="htv2-result" id="htv2-result">' + resultHtml(F) + '</div><p class="htv2-note" id="htv2-rate-note">' + esc(rateNote()) + '</p>'
       + (MODEL3 ? waitHtml() : '')
       + (SCIENCE ? '<details class="htv2-acc htv2-sci"' + (S.fs ? ' open' : '') + '><summary>Future science <span id="htv2-fs-word">' + fsLabel(S.fs) + '</span></summary>'
         + '<div class="htv2-sl"><label for="htv2-fs">How much could it help?</label><output id="htv2-fs-out" for="htv2-fs">' + fsLabel(S.fs) + '</output><input id="htv2-fs" type="range" min="0" max="100" step="1" value="' + S.fs + '"></div>'
@@ -635,7 +638,7 @@
     if (s.tab === 'you' || s.tab === 'people') S.tab = s.tab;
     if (S.mode === 'full') {
       if (Array.isArray(s.people)) S.people = s.people.map(M.cleanPerson).filter(Boolean).slice(0, 30);
-      if (s.rate >= 0.6 && s.rate <= 1.6) S.you.rate = +s.rate;
+      // plan 46: the kept pace is not put back, the page opens on the reader's own (keepOf still writes it: the old look reads it)
       if (SCIENCE && s.fs >= 0 && s.fs <= 100) S.fs = +s.fs;
       if (s.group === true) S.group = true;
     } else if (!fixedYou && s.you && typeof s.you === 'object') {
@@ -667,7 +670,7 @@
     if (open) $('#htv2-shift-body .htv2-more').open = true; // the stage table stays open while the pace moves
     $('#htv2-lanes').innerHTML = lanesHtml();
     $('#htv2-result').innerHTML = resultHtml(F);
-    $('#htv2-left').textContent = leftLine(F);
+    $('#htv2-facts-line').textContent = factsLine(F);
     $('#htv2-rate-note').textContent = rateNote();
     rootEl.querySelectorAll('.htv2-preset').forEach(function (b) { b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.r - S.you.rate) < 0.005)); });
     if ($('#htv2-fs')) { $('#htv2-fs-note').textContent = fsNote(); $('#htv2-fs-detail').textContent = fsDetail(); }
@@ -786,7 +789,16 @@
     var rate = $('#htv2-rate');
     M.paintRange(rate); // today's track fill (--p), the theme strips the native look
     rate.oninput = function () { M.paintRange(rate); S.you.rate = +rate.value; $('#htv2-rate-out').value = S.you.rate.toFixed(2) + '×'; renderLive(); };
-    rate.onchange = save;
+    // plan 46: let go by mouse, finger or pen within two steps of the reader's own pace, the thumb settles on the line
+    // ("it will just automatically jump"). Not by the keyboard or a screen reader: their one-step moves could never leave it.
+    var byPointer = false;
+    rate.onpointerdown = function () { byPointer = true; };
+    rate.onkeydown = rate.onpointercancel = function () { byPointer = false; }; // pointercancel: a touch that became a page scroll
+    rate.onchange = function () {
+      var r0 = +S.you.rate0, near = byPointer && S.you.rate !== r0 && Math.abs(S.you.rate - r0) < 0.025; // two 0.01 steps, with room for float noise
+      byPointer = false;
+      if (near) setRate(r0); else save();
+    };
     $('.htv2-presets').onclick = function (e) { var b = e.target.closest('.htv2-preset'); if (b) setRate(+b.dataset.r); };
     if (MODEL3) $('#htv2-wgrid').onclick = function (e) { var b = e.target.closest('.htv2-wbtn'); if (b) { S.delay = +b.dataset.d; renderLive(); } };
     var fsEl = $('#htv2-fs');

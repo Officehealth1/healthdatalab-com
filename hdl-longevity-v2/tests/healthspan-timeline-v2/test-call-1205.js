@@ -55,7 +55,7 @@
  *       above a slower path and below a faster one, inside the plot, white words >= 4.5:1; Optimal, Healthy, Average and
  *       Poor give four lines; the slider at today's pace restores today's chart (plan 45: no reset button); the fade has
  *       no transition under reduced motion; the free view has neither; future science and the wait move neither (N8);
- *       the engine's markup and md5 unchanged (Demo Buyer's case, 52, F, 1.05×, model 3)
+ *       the engine's markup and md5 unchanged (the test buyer's case, 52, F, 1.05×, model 3)
  *
  * Run:  node tests/healthspan-timeline-v2/test-call-1205.js
  */
@@ -615,7 +615,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
   const HEAD = { intro: 'htv2-traj-h', probable: 'htv2-current-h', potential: 'htv2-shift-h', loved: 'htv2-loved-h', invest: 'htv2-invest-h', panel: 'htv2-side-h' };
   // what comes straight after each film: the rest of its heading row, then the section's body (the part redraws rewrite)
   const NEXT = { intro: '</div><p class="htv2-sr" id="htv2-traj-sum">', probable: '</div><p class="htv2-lead">The path your current data', potential: '</div><p class="htv2-lead">No guarantees',
-    loved: '<button type="button" class="ht-btn htv2-edit"', invest: '</div><div class="htv2-inv-key">', panel: '<p class="htv2-hint">' };
+    loved: '<button type="button" class="ht-btn htv2-edit"', invest: '</div><div class="htv2-inv-key">', panel: '<p class="htv2-hint" id="htv2-facts-line">' }; // plan 46: the facts line comes before the hint
   const ALL = Object.fromEntries(KEYS.map(k => [k, { id: ID }]));
   // the page as a string, with the invest section and a chart engine on it (the trajectory prints only then); no root, no boot
   const vctx = { document: { getElementById: () => null, querySelector: () => null, readyState: 'complete', addEventListener() {} }, console, location: { hash: '', search: '' }, HDLTrajectoryChart: {} };
@@ -646,7 +646,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(before.endsWith('</h2>') && before.startsWith('<h2 id="' + HEAD[k] + '"', h2), `V1 ${k}: right after its heading (#${HEAD[k]})`);
     ok(k === 'intro' || HS.some(x => x.id === HEAD[k] && x.words === NAMES[k]), `V1 ${k}: its name is its section's heading`);
     ok((k === 'panel' || before.slice(0, h2).endsWith('<div class="htv2-head-row">')) && P1.startsWith(NEXT[k], f.at + h.length),
-      k === 'panel' ? 'V1 panel: under the panel\'s title, before its hint' : `V1 ${k}: in its heading's own row, before the section's body`);
+      k === 'panel' ? 'V1 panel: under the panel\'s title, before its facts line and hint (plan 46)' : `V1 ${k}: in its heading's own row, before the section's body`);
     ok((k === 'intro') === h.startsWith('<button type="button" class="htv2-film htv2-film-intro"'), `V1 ${k}: ${k === 'intro' ? 'the larger picture (htv2-film-intro)' : 'the small picture'}`);
     ok(h.startsWith('<button type="button" class="htv2-film' + (k === 'intro' ? ' htv2-film-intro' : '') + '" data-film="' + k + '" aria-haspopup="dialog">'), `V1 ${k}: a button that opens the page's video dialog (plan 45)`);
     const sum = (h.match(/^<button[^>]*>([\s\S]*?)<\/button>$/) || [])[1] || '';
@@ -911,7 +911,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     const blend = (hex, a) => '#' + [1, 3, 5].map(i => Math.round(a * parseInt(hex.slice(i, i + 2), 16) + (1 - a) * 255).toString(16).padStart(2, '0')).join('');
     [false, true].forEach(reduced => {
       const tag = reduced ? ' (reduced motion)' : '', r = tryBoot(cfgOf(52, 'F', 1.05, { model: 3 }), reduced), P = r.P;
-      ok(!!P && !!P.box, 'N boots Demo Buyer\'s case (52, F, 1.05×, model 3)' + tag + (r.err ? ': ' + r.err.message : ''));
+      ok(!!P && !!P.box, 'N boots the test buyer\'s case (52, F, 1.05×, model 3)' + tag + (r.err ? ': ' + r.err.message : ''));
       if (!P || !P.box) return;
       const E = P.ctx.HDLTrajectoryChart, T = P.T, B = T.TRAJ, box = P.box, line = box.querySelector('[data-ht="new-path"]');
       const lab = () => box.querySelector('[data-ht="new-path-label"]');

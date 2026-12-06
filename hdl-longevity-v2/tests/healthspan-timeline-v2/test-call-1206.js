@@ -31,9 +31,9 @@
  *       W the lane's old figure; the dots add up to W in stage order, at most 15 shapes; W in #1f6a28; dots hidden from
  *       screen readers, the box's label says it all; veiled in the free view; Edit people adds and removes a box
  *   V10 "Book my Comprehensive Report" opens in a new tab, and says so to screen readers
- *   V11 off today's path, one small line under the result block: "T years left · R on today's path" (the buyer's lane's
- *       old figures); none when the block reads "Your current path"; it follows pace, science and the wait; veiled in
- *       the free view
+ *   V11 (plan 46) no small line under the result block: the "T years left · R on today's path" line of plan 45 is gone
+ *       (Matthew asked for his facts in small, test-call-1206-video.js X1); the rate note follows the block, at every
+ *       pace, science and wait, and in the free view
  *   V12 nothing else moved: the model, the traj file, the engine and the old look's stylesheet byte for byte; the
  *       number suites pass
  *
@@ -320,7 +320,7 @@ console.log('--- V3 the "My current pace" line');
     const got = el ? fOf(el) : NaN;
     ok(Math.abs(got - f) < 1e-4, 'V3 a reader at ' + r0.toFixed(2) + '×: the line sits at ' + got + ' of the track (' + f + ')');
   });
-  const IDS3 = ['#htv2-current-body', '#htv2-shift-body', '#htv2-lanes', '#htv2-result', '#htv2-rate-note', '#htv2-left', '#htv2-wait-sum', '#htv2-wait-line', '#htv2-traj-sum'];
+  const IDS3 = ['#htv2-current-body', '#htv2-shift-body', '#htv2-lanes', '#htv2-result', '#htv2-rate-note', '#htv2-facts-line', '#htv2-wait-sum', '#htv2-wait-line', '#htv2-traj-sum'];
   const snap = () => IDS3.map(s => ser(A.$(s))).join('\n');
   const first = snap();
   preset(A, 0.7); wait(A, 5); slide(A, 0.83);
@@ -498,7 +498,9 @@ function boxCheck(P, label) {
   boxCheck(A, 'test buyer today');
   preset(A, 0.7); boxCheck(A, 'test buyer at Optimal'); home(A);
   // the most weeks one box was found to need (planner-check part 2): 30, own pace 1.60, chosen 0.60, science wild, a spouse
+  // (plan 46: a kept pace is no longer put back, so the slider is moved to 0.60 here; the kept science still comes back)
   const big = tryBoot(buyerCfg({ cfg: { you: { name: 'Kim', born: NOW - 30, sex: 'F', bio: 48.0, rate0: 1.6, life_scores: [] } } }), { store: { 'hs-state-7': { people: [{ id: 's', name: 'Sam', rel: 'spouse', born: NOW - 27, sex: 'F', rate: 'same' }], rate: 0.6, fs: 100 } } }).P;
+  if (big) { slide(big, 0.6); big.F.settle(); }
   const bw = big ? Math.round(sum(big.M.weeksTogether(big.S().people[0], 'new'))) : 0;
   ok(bw > 1500, 'V9 the big case has ' + bw + ' weeks in one box');
   if (big) boxCheck(big, 'age 30 at 0.60 with science wild');
@@ -545,26 +547,20 @@ console.log('--- V10 new tab');
   ok(!!sr && txt(sr) === '(opens in a new tab)' && txt(a) === 'Book my Comprehensive Report (opens in a new tab)', 'V10 the hidden words "(opens in a new tab)" (' + txt(a) + ')');
 }
 
-/* ---------- V11: the small line in the panel ---------- */
-console.log('--- V11 the small line');
+/* ---------- V11 (plan 46): no small line under the result block ---------- */
+console.log('--- V11 no small line under the block');
 {
-  const left = () => A.$('#htv2-left'), res = A.$('#htv2-result');
-  const want = () => { const F = A.V.figures(); return txt(res.querySelector('b')) === 'Your current path' ? '' : F.tot.toFixed(0) + ' years left · ' + F.rtot.toFixed(0) + ' on today\'s path'; };
-  ok(!!left() && res.parentNode.children[res.parentNode.children.indexOf(res) + 1] === left(), 'V11 the small line sits directly under the result block');
-  ok(!!left() && txt(res.querySelector('b')) === 'Your current path' && left().textContent === '', 'V11 at first paint the block reads "Your current path" and there is no line');
-  ok(/\.htv2-note:empty\{margin:0\}/.test(css), 'V11 an empty line takes no room');
+  const res = A.$('#htv2-result'), next = () => res.parentNode.children[res.parentNode.children.indexOf(res) + 1];
+  ok(!A.$('#htv2-left') && !!next() && next().getAttribute('id') === 'htv2-rate-note', 'V11 the rate note follows the result block directly; no #htv2-left');
   let n = 0, bad = [];
   [['Optimal', () => preset(A, 0.7)], ['slider 0.90', () => slide(A, 0.9)], ['science 50', () => science(A, 50)], ['wait 5', () => wait(A, 5)], ['science 0, wait 0', () => { science(A, 0); wait(A, 0); }], ['Poor', () => preset(A, 1.25)], ['slider 1.05 + science wild', () => { slide(A, 1.05); science(A, 100); }], ['science 0', () => science(A, 0)]].forEach(([name, act]) => {
     act(); n++;
-    if (!left() || left().textContent !== want()) bad.push(name + ': "' + (left() ? left().textContent : '-') + '" for "' + want() + '"');
-    if (name === 'Optimal') console.log('      at Optimal: "' + (left() ? left().textContent : '-') + '"');
+    if (A.$('#htv2-left') || /years left ·/.test(A.$('.htv2-side').textContent) || next().getAttribute('id') !== 'htv2-rate-note') bad.push(name);
   });
-  ok(!bad.length && n === 8, 'V11 it follows the pace, future science and the wait, and goes when the block reads "Your current path" (' + (bad.join('; ') || n + ' settings') + ')');
-  ok(/^\d+ years left · \d+ on today's path$/.test((preset(A, 0.7), left() ? left().textContent : '')), 'V11 off today\'s path: "T years left · R on today\'s path"');
+  ok(!bad.length && n === 8, 'V11 no "years left ·" in the panel as the pace, future science and the wait move (' + (bad.join(', ') || n + ' settings') + ')');
   home(A);
-  ok(!!left() && left().textContent === '', 'V11 back on the "My current pace" line, the wait at 0: the small line goes');
   const FV = tryBoot(FREE()).P;
-  ok(!!FV && veiled(FV.$('#htv2-left')), 'V11 free view: the line is inside the veil');
+  ok(!!FV && !FV.$('#htv2-left') && !/years left ·/.test(FV.$('.htv2-side').textContent), 'V11 free view: none either');
 }
 
 /* ---------- V12: nothing else moved ---------- */
