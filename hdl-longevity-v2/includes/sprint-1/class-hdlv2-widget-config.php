@@ -806,6 +806,7 @@ class HDLV2_Widget_Config {
         // sent the answers: never cached, so a repeat post with the same email gets none.
         if ( $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' ) ) {
             $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $lead_id );
+            HDLV2_Timeline_Links::ticket_used( $ticket_id, $lead_id, $visitor_age );
         }
         // v0.48.85 (plan 2k) — the pass for the result page's Buy button, the same way: only in this
         // reply, signed over the row as stored now (HDLV2_Offer::browser_pass). For every row, so every

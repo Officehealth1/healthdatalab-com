@@ -119,6 +119,10 @@ class TlWpdb {
             foreach ( $this->invites as $r ) { if ( $r->token === $this->a( 0 ) && 'timeline_link' === $r->source ) return $r; }
             return null;
         }
+        if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_leads' ) && false !== strpos( $sql, 'WHERE id =' ) ) {
+            $r = $this->leads[ (int) $this->a( 0 ) ] ?? null;
+            return $r && (int) $r->practitioner_user_id === (int) $this->a( 1 ) ? $r : null;
+        }
         if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_leads' ) ) {
             $hit = null;
             foreach ( $this->leads as $r ) { if ( (int) $r->invite_id === (int) $this->a( 0 ) && (int) $r->practitioner_user_id === (int) $this->a( 1 ) ) $hit = $r; }
@@ -315,6 +319,31 @@ function invitee_did_check( $link_id, $age = 40, $sex = 'female', $rate = 0.96 )
         'stage1_data' => json_encode( array( 'q1_age' => $age, 'q1_sex' => $sex ) ),
     );
     return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead_id ) );
+}
+/**
+ * Plan 51: the lead POST through a link's ticket as HDLV2_Widget_Config::rest_capture_lead() makes it (scenario-verify
+ * runs the real one): the ticket is claimed, the lead is one row per address and practitioner (a second post moves its
+ * invite_id on to the new ticket), and the link is told its ticket was used. Returns the token and the key the reply
+ * hands that browser.
+ */
+function post_stage1( $link_id, $email, $age = 40, $sex = 'female', $rate = 0.96 ) {
+    global $wpdb;
+    $ticket = $wpdb->invites[ (int) $wpdb->links[ $link_id ]->invite_id ];
+    $ticket->status = 'completed';
+    $lead = null;
+    foreach ( $wpdb->leads as $r ) { if ( (int) $r->practitioner_user_id === (int) $ticket->practitioner_id && $r->visitor_email === $email ) $lead = $r; }
+    if ( ! $lead ) {
+        $id   = 950 + count( $wpdb->leads );
+        $lead = $wpdb->leads[ $id ] = (object) array( 'id' => $id, 'practitioner_user_id' => (int) $ticket->practitioner_id, 'visitor_email' => $email, 'visitor_name' => 'Sam Example' );
+    }
+    $lead->visitor_age    = $age;
+    $lead->rate_of_ageing = $rate;
+    $lead->invite_id      = $ticket->id;
+    $lead->stage1_data    = json_encode( array( 'q1_age' => $age, 'q1_sex' => $sex ) );
+    if ( method_exists( 'HDLV2_Timeline_Links', 'ticket_used' ) ) { // its absence fails each scenario's own first check
+        HDLV2_Timeline_Links::ticket_used( $ticket->id, $lead->id, $age );
+    }
+    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead->id ) );
 }
 function consent( $token, $key, $decision ) {
     return HDLV2_Timeline_Links::rest_consent( new FakeRequest( array( 'invite_token' => $token, 'link_key' => $key, 'decision' => $decision ) ) );

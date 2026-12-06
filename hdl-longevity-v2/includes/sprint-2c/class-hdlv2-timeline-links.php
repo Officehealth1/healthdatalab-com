@@ -221,7 +221,8 @@ class HDLV2_Timeline_Links {
 
         if ( 'no' === $decision ) {
             if ( 'invited' === $link->status ) {
-                $wpdb->update( $table, array( 'status' => 'declined', 'updated_at' => $now ), array( 'id' => (int) $link->id, 'status' => 'invited' ) );
+                // A no keeps no tie to their lead (ticket_used() wrote it at their answers).
+                $wpdb->update( $table, array( 'status' => 'declined', 'lead_id' => null, 'updated_at' => $now ), array( 'id' => (int) $link->id, 'status' => 'invited' ) );
                 $link->status = 'declined';
             }
             return 'declined' === $link->status ? rest_ensure_response( array( 'status' => 'declined' ) ) : self::gone();
@@ -484,6 +485,22 @@ class HDLV2_Timeline_Links {
         return hash_hmac( 'sha256', 'hdlv2-timeline-consent|' . (int) $invite_id . '|' . (int) $lead_id, wp_salt( 'auth' ) );
     }
 
+    /**
+     * The lead POST of a link's ticket, once the lead is saved (beside consent_key()). The link learns its lead now:
+     * a lead is one row per address, so the same address through another link moves it on, and this link's yes
+     * would no longer find it by the ticket. Someone under 18 can never say yes (rest_consent), so their link ends
+     * for the inviter ("Ended", no reason) and keeps no tie to them. Only an invited link holding no lead changes.
+     */
+    public static function ticket_used( $invite_id, $lead_id, $age ) {
+        global $wpdb;
+        $set = (int) $age < 18 ? array( 'status' => 'expired' ) : array( 'lead_id' => (int) $lead_id );
+        $wpdb->update(
+            $wpdb->prefix . 'hdlv2_timeline_links',
+            $set + array( 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ),
+            array( 'invite_id' => (int) $invite_id, 'status' => 'invited', 'lead_id' => null )
+        );
+    }
+
     /** /widget/verify-invite: the inviter's first name for the widget's line and card; '' without a live link. */
     public static function link_from( $invite_id ) {
         global $wpdb;
@@ -496,10 +513,13 @@ class HDLV2_Timeline_Links {
         return null === $name ? '' : self::first_name( $name );
     }
 
-    /** The timeline page's HDLV2_HT.links: full mode only, for the client (or a visitor with no cookie), with a live token. */
+    /**
+     * The timeline page's HDLV2_HT.links: full mode only, for the client (or a visitor with no cookie), with a live token,
+     * and a report page to build a link on (without one the page offers no invite; rest_create's 409 stays for a cached page).
+     */
     public static function page_config( $row ) {
         $uid = get_current_user_id();
-        if ( ! self::enabled() || ! self::live( $row ) || ( $uid && $uid !== (int) $row->client_user_id ) ) {
+        if ( ! self::enabled() || ! self::live( $row ) || ( $uid && $uid !== (int) $row->client_user_id ) || '' === self::link_page( (int) $row->practitioner_user_id ) ) {
             return array();
         }
         return array( 'url' => rest_url( 'hdl-v2/v1/timeline/links' ), 'nonce' => wp_create_nonce( 'wp_rest' ) )

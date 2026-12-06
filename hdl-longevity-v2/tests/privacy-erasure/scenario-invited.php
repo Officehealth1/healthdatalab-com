@@ -33,4 +33,17 @@ ok( 'E6.5 Dan\'s pack keeps its used seat, his other link and his ticket stay', 
 ok( 'E6.6 Dan\'s record and account untouched', $db->get_var( "SELECT COUNT(*) FROM wp_hdlv2_form_progress WHERE id = $dan" ) && isset( $GLOBALS['users'][40] ) );
 ok( 'E6.7 counted as withdrawn', (bool) preg_grep( '/hdlv2_timeline_links withdrawn 1/', array_merge( ...array_column( $answers, 'messages' ) ) ) );
 
+// Plan 51: a link learns its lead when its ticket is used, before any yes (HDLV2_Timeline_Links::ticket_used).
+$db = new SqliteWpdb();
+$GLOBALS['wpdb'] = $db;
+hdl_erase_schema( $db );
+$dan   = $db->insert( 'wp_hdlv2_form_progress', array( 'client_user_id' => 40, 'practitioner_user_id' => 5, 'client_email' => 'dan@example.test', 'token' => 'dan' ) );
+$lead  = $db->insert( 'wp_hdlv2_widget_leads', array( 'practitioner_user_id' => 5, 'visitor_name' => 'Alice', 'visitor_email' => 'alice@example.test', 'stage1_data' => '{}' ) );
+$asked = $db->insert( 'wp_hdlv2_timeline_links', array( 'owner_progress_id' => $dan, 'invite_id' => 902, 'label' => 'Cousin', 'status' => 'invited', 'lead_id' => $lead ) );
+hdl_erase_all( 'alice@example.test' );
+$row = $db->get_row( "SELECT * FROM wp_hdlv2_timeline_links WHERE id = $asked" );
+echo "── E6b. answered through Dan's link, no yes yet ──\n";
+ok( 'E6b.1 the tie to her lead goes; the row stays invited with Dan\'s label, nothing shared', $row && null === $row->lead_id && 'invited' === $row->status && 'Cousin' === $row->label && null === $row->shared_rate );
+ok( 'E6b.2 her lead is gone', ! $db->get_var( "SELECT COUNT(*) FROM wp_hdlv2_widget_leads WHERE id = $lead" ) );
+
 done_report();

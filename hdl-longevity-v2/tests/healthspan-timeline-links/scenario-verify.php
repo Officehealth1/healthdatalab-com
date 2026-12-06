@@ -87,6 +87,12 @@ $leads = $w->inserts_into( 'hdlv2_widget_leads' );
 check( 'T3.1 the public path: a pending lead, no form_token, no client record', is_array( $r ) && empty( $r['form_token'] ) && 1 === count( $leads ) && 0 === count( $w->inserts_into( 'hdlv2_form_progress' ) ) );
 check( 'T3.2 the ticket is claimed and the lead carries its id', 'completed' === $w->invite->status && 88 === (int) ( $leads[0]['data']['invite_id'] ?? 0 ) );
 check( 'T3.3 the reply carries the consent key for this lead', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, $w->insert_id ) === $r['link_key'] );
+// Plan 51 B/D — the post tells the link its ticket was used: one write, keyed on the ticket, only an invited link with no lead.
+$tied = function ( $w ) { return array_values( array_filter( $w->updates, function ( $u ) { return 'wp_hdlv2_timeline_links' === $u['table']; } ) ); };
+$t    = $tied( $w );
+check( 'T3.7 the link is written once: its lead, where the link owns this ticket, is invited and holds no lead', 1 === count( $t )
+    && (int) $w->insert_id === ( $t[0]['data']['lead_id'] ?? 0 ) && ! isset( $t[0]['data']['status'] )
+    && array( 'invite_id' => 88, 'status' => 'invited', 'lead_id' => null ) === $t[0]['where'] );
 $cached = $GLOBALS['transients'] ? array_values( $GLOBALS['transients'] ) : array();
 $in_cache = false;
 foreach ( $cached as $c ) { if ( is_array( $c ) && isset( $c['link_key'] ) ) $in_cache = true; }
@@ -106,5 +112,13 @@ $w = setup();
 $w->invite = invite_row( array( 'source' => 'paid_stage1' ) );
 $r = post_lead( lead_params( 'buyer@example.test', TOKEN ) );
 check( 'T3.6 a paid_stage1 ticket\'s reply is unchanged (no key)', is_array( $r ) && ! isset( $r['link_key'] ) );
+check( 'T3.8 a paid_stage1 ticket writes no link', ! $tied( $w ) );
+$w = setup();
+$w->invite = invite_row( array( 'id' => 91, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = post_lead( array_merge( lead_params( 'teen@example.test', TOKEN ), array( 'q1_age' => 16 ) ) );
+$t = $tied( $w );
+check( 'T3.9 age 16 through a link: the answers are kept as before, and the link ends (expired), with no lead written', is_array( $r ) && ! empty( $r['success'] )
+    && 1 === count( $t ) && array( 'status' => 'expired' ) === array_diff_key( $t[0]['data'], array( 'updated_at' => 1 ) )
+    && array( 'invite_id' => 91, 'status' => 'invited', 'lead_id' => null ) === $t[0]['where'] );
 
 done();
