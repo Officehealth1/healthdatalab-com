@@ -6,11 +6,11 @@
  *   i  lanes: on model 3 every year cell is the model's stageAtRate (the buyer's new path carries the wait,
  *      today's path and loved ones never do) and agrees with yearsByStage within one year cell per stage
  *      (plus the month grid yearsByStage counts on); on model 2 the lanes are Part A's and ignore a wait
- *   j  the page on model 3: "What if you wait?" in the side panel after "Back to my current path", four named
+ *   j  the page on model 3: "What if you wait?" in the side panel after the "My current pace" line (plan 45), four named
  *      buttons with aria-pressed, the line under them in its three forms, the green and yellow words when no
  *      green years are left, the chosen path everywhere follows the wait (today's path never does), the green
  *      share tile, the 112-hour line, the disclaimer sentence, "years needing help" kept and no dependent share;
- *      a press updates the buttons in place and "Back to my current path" sets the wait to 0 (the view booted on
+ *      a press updates the buttons in place and "Start now" sets the wait to 0 (plan 45: no reset button) (the view booted on
  *      a stub page); the wait is not saved; on model 2 none of it is in the page
  *
  * Run:  node tests/healthspan-timeline-model3/test-view-model3.js
@@ -98,8 +98,8 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
 {
   // no path picked
   let P = person(58, 'F', 1.10, { model: 3 }), html = V.pageHtml(P.cfg), sd = side(html), b = wbtns(html);
-  ok(sd.indexOf('id="htv2-reset"') !== -1 && sd.indexOf('id="htv2-reset"') < sd.indexOf('id="htv2-wait"')
-    && /<details class="htv2-acc htv2-wait" id="htv2-wait"><summary>What if you wait\? <small id="htv2-wait-sum">Now<\/small><\/summary>/.test(sd), 'j "What if you wait?" is a disclosure in the side panel after "Back to my current path", its summary "Now"');
+  ok(sd.indexOf('class="htv2-now-line"') !== -1 && sd.indexOf('class="htv2-now-line"') < sd.indexOf('id="htv2-wait"')
+    && /<details class="htv2-acc htv2-wait" id="htv2-wait"><summary>What if you wait\? <small id="htv2-wait-sum">Now<\/small><\/summary>/.test(sd), 'j "What if you wait?" is a disclosure in the side panel after the "My current pace" line, its summary "Now"');
   ok(/<div class="htv2-wgrid" id="htv2-wgrid" role="group" aria-label="When you start">/.test(sd), 'j the four buttons sit in a group named "When you start"');
   ok(b.length === 4 && b.every((x, i) => text(x).trim().startsWith(WORDS[i]) && /type="button"/.test(x) && /aria-pressed="(true|false)"/.test(x) && !/tabindex="-1"|disabled/.test(x) && x.includes('data-d="' + DS[i] + '"')),
     'j four buttons, "Start now", "Wait 1 year", "Wait 5 years", "Wait 10 years": each a real button named by its words, keyboard reachable, with aria-pressed');
@@ -127,7 +127,7 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
     && t.includes('Bedridden ' + ref[4].toFixed(1) + ' y ' + cur5[4].toFixed(1) + ' y'), 'j a wait: the bars, the stage table and the years needing help follow it');
   const spouse = P.S.people[0], wk5 = M.weeksTogether(spouse, 'new');
   P.S.delay = 0; const wk0 = M.weeksTogether(spouse, 'new'); P.S.delay = 5;
-  const row = text((html.split('data-lane="' + spouse.id + '"')[1] || '').split('data-lane=')[0]);
+  const row = text((html.split('data-box="' + spouse.id + '"')[1] || '').split('data-box=')[0]); // plan 45: the weeks are in the person's box
   ok(row.includes(Math.round(sum(wk5)) + ' weeks together') && sum(wk5) < sum(wk0), 'j a wait: the weeks together follow it (' + Math.round(sum(wk0)) + ' → ' + Math.round(sum(wk5)) + ')');
   // the green share tile
   const A = pct(ref[0], sum(ref)), B = pct(cur5[0], sum(cur5));
@@ -204,7 +204,8 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
   ok(!err, 'j the view boots on model 3 without an error' + (err ? ': ' + err.message : ''));
   if (B) {
     const S = B.HDLV2HealthspanTimeline.state(), $ = root.querySelector, grid = $('#htv2-wgrid');
-    ok(typeof grid.onclick === 'function' && Math.abs(S.you.rate - 0.85) < EPS, 'j the wait grid has its handler, the saved path (0.85×) is picked');
+    ok(typeof grid.onclick === 'function' && Math.abs(S.you.rate - 1.10) < EPS, 'j the wait grid has its handler; the kept path (0.85×) is not put back, the page opens on the reader\'s own 1.10× (plan 46)');
+    S.you.rate = 0.85; // the scene: the reader has slid to 0.85×, as the slider's input sets it
     if (typeof grid.onclick === 'function') {
       grid.onclick({ target: { closest: (s) => (s === '.htv2-wbtn' ? buttons[2] : null) } });
       const w = B.HDLV2HealthspanTimeline.waitCost(S.you, 0.85, 1.10, 0, 5), w0 = B.HDLV2HealthspanTimeline.waitCost(S.you, 0.85, 1.10, 0, 0);
@@ -213,8 +214,8 @@ const WORDS = ['Start now', 'Wait 1 year', 'Wait 5 years', 'Wait 10 years'], DS 
       ok($('#htv2-wait-sum').textContent === 'In 5 years' && /^Costs /.test($('#htv2-wait-line').textContent), 'j the summary and the line follow the press');
       ok(typeof grid.innerHTML !== 'string', 'j the press never replaces the grid\'s HTML (keyboard focus stays on the button)');
       ok(!/delay/.test(store['hs-state-7'] || ''), 'j the wait is never written to the saved state');
-      $('#htv2-reset').onclick();
-      ok(S.delay === 0 && Math.abs(S.you.rate - 1.10) < EPS && buttons[0].attrs['aria-pressed'] === 'true' && $('#htv2-wait-sum').textContent === 'Now', 'j "Back to my current path" sets the wait back to 0 and the pace to today\'s');
+      grid.onclick({ target: { closest: (s) => (s === '.htv2-wbtn' ? buttons[0] : null) } });
+      ok(S.delay === 0 && buttons[0].attrs['aria-pressed'] === 'true' && $('#htv2-wait-sum').textContent === 'Now', 'j "Start now" sets the wait back to 0 (plan 45: no reset button)');
     }
   }
 }

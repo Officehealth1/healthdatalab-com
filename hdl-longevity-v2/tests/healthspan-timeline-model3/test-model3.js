@@ -169,7 +169,7 @@ QUIET = true;
     const t0 = sum(M.yearsByStage(Y, chosen, own, fsv, 0));
     fewer.push({ ok: GRID.waits.slice(1).every((D) => sum(M.yearsByStage(Y, chosen, own, fsv, D)) <= t0 + EPS), why: why });
     if (w[0].green) {
-      // the panel and "See every stage" print the same green years: one sum, so a .x5 rounds alike (58 F 1.10 on
+      // the panel and "Details" (plan 45; was "See every stage") print the same green years: one sum, so a .x5 rounds alike (58 F 1.10 on
       // Optimal printed 35.3 under "Start now" against 35.2 in the table)
       const g = GRID.waits.map((D) => M.yearsByStage(Y, chosen, own, fsv, D)[0]);
       same.push({ ok: w[0].base === g[0] && w.every((x, i) => Math.abs(x.loss - Math.max(0, g[0] - g[i])) < 1e-9), why: why + ' ' + w[0].base + '/' + g[0] });
@@ -185,7 +185,7 @@ QUIET = true;
   QUIET = false;
   all('g the loss of waiting 1, 5, 10 years is zero or more and never shrinks as the wait grows (starting now: none)', loss);
   all('g a wait never gives more years in total than starting now', fewer);
-  all('g green years under "Start now" and each loss are the figures "See every stage" prints (same sum, same rounding)', same);
+  all('g green years under "Start now" and each loss are the figures "Details" prints (same sum, same rounding)', same);
   all('g no green years starting now (under 0.05): the loss is counted in green + yellow years, above zero wherever the model has yellow years to lose', unit);
   // difficulty 10 today: own pace 1.60 at 85 (1 + 55/8 + 0.6 × 4 > 10)
   const Y = setPerson(M, 3, 85, 'M', null, 1.60, 0.85, 0).you, h = M.path3(Y, 0.85, 1.60, 0, 5), c = M.path3(Y, 1.60, 1.60, 0, 0), wc = M.waitCost(Y, 0.85, 1.60, 0, 5);

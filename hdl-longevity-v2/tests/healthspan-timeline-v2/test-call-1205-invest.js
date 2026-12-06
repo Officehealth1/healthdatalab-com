@@ -14,7 +14,7 @@
  *   d  the "i" keeps its keyboard and screen-reader behaviour: today's button markup; a press opens the note, one
  *      at a time; Escape closes it and puts focus back on the "i"
  *   e  no slider moves the bars: the section reads nothing from the model; the page draws the same section at every
- *      pace, science and wait; on a booted page the pace slider, the path buttons, the reset, the science slider
+ *      pace, science and wait; on a booted page the pace slider, the path buttons, the science slider
  *      and the wait buttons never write to the section or to anything that holds it
  *
  * Run:  node tests/healthspan-timeline-v2/test-call-1205-invest.js
@@ -184,7 +184,7 @@ const lastNames = (sel) => sel.replace(/ >.*$/, '').trim().split(/\s+/).pop().ma
   const page = String(rootEl.__kept.innerHTML || '');
   ok(!err && /<section id="htv2-invest"/.test(page), 'e the view boots on a stub page and draws the section' + (err ? ': ' + err.message : ''));
   if (B && !err) {
-    const S = B.HDLV2HealthspanTimeline.state(), fired = { pace: 0, paths: 0, reset: 0, science: 0, wait: 0 };
+    const S = B.HDLV2HealthspanTimeline.state(), fired = { pace: 0, paths: 0, science: 0, wait: 0 }; // plan 45: no reset button
     const fire = (sel, type, ev) => {
       const e = $(sel), fns = [e.__kept['on' + type]].concat(e.__on[type] || []).filter((f) => typeof f === 'function');
       fns.forEach((f) => f.call(e, ev || { target: e }));
@@ -197,7 +197,6 @@ const lastNames = (sel) => sel.replace(/ >.*$/, '').trim().split(/\s+/).pop().ma
       [0.7, 1.5, 0.85].forEach((v) => { $('#htv2-rate').value = v; fired.pace += fire('#htv2-rate', 'input'); });
       pace = S.you.rate;
       fired.paths = fire('.htv2-presets', 'click', press('.htv2-preset', { r: '0.85' }));
-      fired.reset = fire('#htv2-reset', 'click');
       [0, 100, 60].forEach((v) => { $('#htv2-fs').value = v; fired.science += fire('#htv2-fs', 'input'); });
       fired.wait = fire('#htv2-wgrid', 'click', press('.htv2-wbtn', { d: '5' }));
     } catch (e) { e2 = e; }
