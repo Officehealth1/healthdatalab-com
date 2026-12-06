@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Plan 47 (BUILD 47): the trajectory's future half, new design only (hdlv2_ff_ht_design_v2). Runs
+ * Plan 47 (BUILD 47): the trajectory's future half and the guard's words, new design only (hdlv2_ff_ht_design_v2). Runs
  * the REAL shared chart engine (never edited), the REAL traj file (never edited), the REAL model and the REAL v2 view in
  * one vm, on the small DOM of test-plan43-two-lines.js (copied, so that file stays as it is). People as the test page has
  * them: a biological age, model 3, bars_v2 on.
@@ -15,6 +15,9 @@
  *       its left edge (slid right, 2 at a time, where that would reach the top 22); with no room, where build 46 puts it;
  *       the tie starts on the label's bottom edge and ends on the new line's middle point; the words the chosen pace's;
  *       switch off: the label where plan 42 put it
+ *   Y6  (the page's part) guard on (caps): the panel's note ends " This page stops at age N." exactly when the chosen
+ *       path is cut (100; 103 at science 30; 110 at wild), never with the guard off; the method notes carry the ceiling
+ *       sentence only with the guard on, with the notes switch on or off; both through the page's escaping
  *   Y7  nothing else moved: the traj file, the engine, the old look's stylesheet and the invest file byte for byte
  *       build 46's
  *
@@ -307,6 +310,52 @@ const heightAt = (T, pts, x) => {
     ok(seen(O) && rect.getAttribute('x') === (cx - 100).toFixed(1) && rect.getAttribute('y') === (cy - 12).toFixed(1) && tie.getAttribute('x1') === p.x.toFixed(1) && tie.getAttribute('y1') === (cy + (up ? 12 : -12)).toFixed(1),
       'Y2 switch off at ' + v.toFixed(2) + '×: the label where plan 42 put it (box at ' + rect.getAttribute('x') + ',' + rect.getAttribute('y') + ')');
   });
+}
+
+/* ---------- Y6 (the page's part): the guard's words ---------- */
+console.log('--- Y6 the guard\'s words, the test buyer (52, F, biological age 55, 1.05x)');
+const CAP_NOTE = 'No path on this page runs past age 100, or 110 with future science at its boldest.';
+const buyer = o => { const c = Object.assign(cfgOf(52, 'F', 1.05), { bars_v2: true, notes: true }, o || {}); c.you.bio = 55; return c; };
+const note = P => P.$('#htv2-rate-note').textContent, disc = P => P.$('#htv2-disc').textContent;
+const stops = n => / This page stops at age (\d+)\.$/.exec(n);
+{
+  const g = tryBoot(buyer({ caps: true })), P = g.P;
+  ok(!!P && !!P.box, 'Y6 the page boots with the guard on' + (g.err ? ': ' + g.err.message : ''));
+  if (P && P.box) {
+    ok(!stops(note(P)) && note(P) === P.V.rateNote(), 'Y6 own pace: no extra sentence (' + note(P) + ')');
+    press(P, 0.7);
+    ok(/This page stops at age 100\.$/.test(note(P)) && P.$('#htv2-result b').textContent === '+18.0 green years', 'Y6 Optimal: "' + P.$('#htv2-result b').textContent + '" and the note ends "' + note(P).slice(-28) + '"');
+    slide(P, 0.6);
+    ok(/ This page stops at age 100\.$/.test(note(P)), 'Y6 the slowest pace: "… age 100."');
+    const tot = P.V.figures().tot;
+    press(P, 0.7);
+    ok(Math.abs(P.V.figures().tot - tot) < 0.05, 'Y6 the slowest pace gives the same years as Optimal (' + tot.toFixed(1) + ' and ' + P.V.figures().tot.toFixed(1) + ')');
+    slide(P, 0.6);
+    science(P, 30);
+    ok(/ This page stops at age 103\.$/.test(note(P)), 'Y6 science at 30: "… age 103."');
+    science(P, 100);
+    const F = P.V.figures();
+    ok(/ This page stops at age 110\.$/.test(note(P)) && Math.abs(F.cur[2] + F.cur[3] + F.cur[4] - 7.5) < 0.05, 'Y6 science at wild: "… age 110." and the years needing help ' + (F.cur[2] + F.cur[3] + F.cur[4]).toFixed(1) + ', as without science (7.5)');
+    science(P, 0); press(P, 0.85);
+    ok(!stops(note(P)), 'Y6 Healthy (0.85×), not cut: no extra sentence (' + note(P) + ')');
+    slide(P, 1.05);
+    ok(!stops(note(P)) && P.$('#htv2-result b').textContent === 'Your current path', 'Y6 back to own pace: "Your current path", no extra sentence');
+    ok(disc(P).split(CAP_NOTE).length === 2, 'Y6 the method notes carry the ceiling sentence once');
+  }
+  const h = tryBoot(buyer()), Q = h.P;
+  if (Q && Q.box) {
+    const seenStop = [];
+    [[0.7, 0], [0.6, 0], [0.6, 30], [0.6, 100]].forEach(([r, s]) => { science(Q, s); slide(Q, r); if (stops(note(Q))) seenStop.push(r + '/' + s); });
+    science(Q, 0); press(Q, 0.7);
+    ok(!seenStop.length && Q.$('#htv2-result b').textContent === '+20.7 green years', 'Y6 the guard off: Optimal "' + Q.$('#htv2-result b').textContent + '", never the extra sentence' + show(seenStop));
+    ok(!disc(Q).includes(CAP_NOTE), 'Y6 the guard off: no ceiling sentence in the method notes');
+  } else ok(false, 'Y6 the page boots with the guard off' + (h.err ? ': ' + h.err.message : ''));
+  const n = tryBoot(buyer({ caps: true, notes: false })).P, n0 = tryBoot(buyer({ notes: false })).P;
+  ok(!!n && disc(n).split(CAP_NOTE).length === 2 && !disc(n0).includes(CAP_NOTE), 'Y6 the notes switch off (model 3\'s one paragraph): the sentence with the guard, not without');
+  const m2 = tryBoot(buyer({ caps: true, model: 2 })).P;
+  if (m2) { press(m2, 0.7); slide(m2, 0.6); }
+  ok(!!m2 && !stops(note(m2)) && !disc(m2).includes(CAP_NOTE), 'Y6 model 2 with caps: no sentence anywhere (the guard is model 3 only)');
+  ok(/esc\(rateNote\(\)\)/.test(viewSrc) && /li\.map\(function \(t\) \{ return '<li>' \+ esc\(t\)/.test(viewSrc), 'Y6 both sentences reach the page through esc() (the note printed with esc(rateNote()), each method note with esc(t); renderLive writes textContent)');
 }
 
 /* ---------- Y7: nothing else moved ---------- */

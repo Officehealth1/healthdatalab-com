@@ -20,6 +20,8 @@
  * "Details"; no group switch; the lanes grow on a scale that holds, a name and a bar each; a small dot box per loved one.
  * Plan 46 (the call's recording): the panel's first line is the reader's own facts; the slider settles on the "My current
  * pace" line when let go next to it by a pointer; a refresh opens on the reader's own pace.
+ * Plan 47: with the two lines on, the engine's faint lines stop at "Now" and the label sits above both dashed lines; with
+ * HDLV2_HT.caps (hdlv2_ff_ht_caps, model 3, a proposal) the panel's note says where the ceiling cut the chosen path.
  */
 (function (root) {
   'use strict';
@@ -37,7 +39,7 @@
   ];
   var REL = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'];
 
-  var S = null, CFG = {}, MODEL2 = false, MODEL3 = false, SCIENCE = false, fixedYou = false, highlightPace = false, TWO = false;
+  var S = null, CFG = {}, MODEL2 = false, MODEL3 = false, SCIENCE = false, fixedYou = false, highlightPace = false, TWO = false, CAPS = false;
   var LINKS = null, FAMILY = false, OWNER = '', STORE = 'hs-state-preview', rootEl = null;
   var $ = function (s) { return rootEl.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -525,9 +527,11 @@
   }
   // today's pace along the slider (0.6 to 1.6), for the "My current pace" line; no button (Quim, 2026-12-06): the thumb settles on it (boot)
   function nowAt() { return Math.max(0, Math.min(1, (+S.you.rate0 - 0.6) / (1.6 - 0.6))).toFixed(4); }
+  // plan 47 (the guard on, HDLV2_HT.caps): one sentence where the ceiling cut the chosen path; drafted, Matthew to approve the words
+  function capNote() { var a = CAPS ? M.ceilingAge(S.you, rateOf(S.you), rate0Of(S.you), fsFrac(), delay()) : 0; return a ? ' This page stops at age ' + Math.round(a) + '.' : ''; }
   function rateNote() {
     var Y = S.you, dr = Y.rate - Y.rate0;
-    return Math.abs(dr) < 0.02 ? 'Same as today\'s path. Pick a path or drag to see what a shift does.' : dr < 0 ? 'A shift of ' + (-dr).toFixed(2) + ': you\'d recover about ' + ((-dr) * 10 * K.recovK).toFixed(1) + ' biological years over ~' + K.recovT + ' years, then age slower.' : 'Faster than today by ' + dr.toFixed(2) + ': you\'d lose about ' + (dr * 10 * K.recovK).toFixed(1) + ' biological years, then age faster.';
+    return (Math.abs(dr) < 0.02 ? 'Same as today\'s path. Pick a path or drag to see what a shift does.' : dr < 0 ? 'A shift of ' + (-dr).toFixed(2) + ': you\'d recover about ' + ((-dr) * 10 * K.recovK).toFixed(1) + ' biological years over ~' + K.recovT + ' years, then age slower.' : 'Faster than today by ' + dr.toFixed(2) + ': you\'d lose about ' + (dr * 10 * K.recovK).toFixed(1) + ' biological years, then age faster.') + capNote();
   }
   function fsNote() { var dv = dividend(rateOf(S.you), fsFrac()); return S.fs === 0 ? 'Off. Slide to imagine what research might add.' : fsLabel(S.fs) + ': pace eases from ' + K.fsStart + ', ' + (dv * 100).toFixed(0) + '% slower by ' + (K.fsStart + 30) + ' on your foundation.'; }
   function fsDetail() { var r = rateOf(S.you); return 'Your foundation decides your share: at ' + r.toFixed(2) + '× you earn ' + Math.round(100 * (0.4 + 0.6 * Math.max(0, Math.min(1, (1.6 - r) / 0.9)))) + '% of whatever the slider offers.'; }
@@ -581,6 +585,8 @@
   var DISC = 'Estimates, not predictions. Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the health-conditions curve uses published UK multimorbidity data (Barnett et al., 2012); time-together figures use US time-use survey averages because no UK equivalent exists; the shift response, decline compression and future-science slider are assumptions, not measurements. Your own biological age and pace come from your HealthDataLab report. Your report measures pace against people your own age; this page reads it as years of ageing per calendar year, so the two are close but not the same measure. Everyone else\'s are assumptions you can edit, unless they shared their own. Not medical advice. Its job is to make the years ahead visible so you act on them now.';
   // plan 37, model 3: drafted, Matthew to approve the words (plan 38 J2); one sentence, as a paragraph or a method note
   var LATER3 = 'In this version, the years after the green stage keep the same length at any pace; a slower pace moves them out of dependent and bedridden into early limits. Future science is counted like a slower pace.';
+  // plan 47, the guard on: drafted, Matthew to approve the words; a method note, or a paragraph after LATER3's
+  var CAP_NOTE = 'No path on this page runs past age 100, or 110 with future science at its boldest.';
   // Plan 39: the method notes, drafts for Matthew. Every figure is read from the model's knobs, so a changed knob changes the note.
   function notesHtml() {
     var pc = function (v) { return Math.round(v * 100) + '%'; }, c = K.STAGE_TIME.close, d = K.STAGE_TIME.distant;
@@ -593,6 +599,7 @@
       MODEL3 ? LATER3 : 'The years after green follow your pace: a slower pace starts them later and makes them a little shorter, a faster pace starts them sooner and stretches them. This is an assumption, not a measurement.'
     ];
     if (MODEL3) li.push('Waiting: you keep ageing at your current pace until you start. The older you are when you start, and the faster your pace today, the less of the new pace is still within reach. Green years that end while you wait do not come back with a later start.');
+    if (CAPS) li.push(CAP_NOTE);
     if (SCIENCE) li.push('Future science counts only when you move its slider. It starts in ' + K.fsStart + ' and builds up to ' + Math.round(K.fsMax * 100) + '% slower ageing at the "wild" end; a healthier pace earns a larger share of it, and it applies to loved ones\' lanes too. It is added to the new path only; today\'s path never counts it.');
     return '<h3 class="htv2-notes-h">Method notes</h3><ul class="htv2-notes">' + li.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
   }
@@ -602,7 +609,7 @@
       + '<p><b>These are estimates, not predictions.</b> Nobody can know your future, and every person is different. This dashboard is educational: it shows possible futures so you can think about your own.</p>'
       + '<p>It was built from published statistics and research on longevity and the factors that shape healthspan and lifespan.</p>'
       + '<p><b>It is not medical advice.</b> If you have a health concern, speak to a qualified health professional. If you are already under the care of one, talk to them before changing your health habits or lifestyle, and never change or stop a medication without their advice.</p>'
-      + (notes ? notesHtml() : MODEL3 ? '<p>' + esc(LATER3) + '</p>' : '')
+      + (notes ? notesHtml() : MODEL3 ? '<p>' + esc(LATER3) + '</p>' + (CAPS ? '<p>' + esc(CAP_NOTE) + '</p>' : '') : '')
       + '<p class="htv2-src">' + esc(DISC.replace(DISC_SOURCES_1, M.discSources())) + '</p></details>';
   }
   /* ---------- plan 39: "You can do this", the design's closing section; Matthew's words, the prices and address from the server ---------- */
@@ -675,7 +682,7 @@
   /* ---------- the model's state, the server's data ---------- */
   function use(state, cfg, o) {
     o = o || {}; S = state; CFG = cfg || {};
-    MODEL2 = CFG.model >= 2; MODEL3 = CFG.model === 3; SCIENCE = !!CFG.show_science; TWO = CFG.traj_two_lines === true;
+    MODEL2 = CFG.model >= 2; MODEL3 = CFG.model === 3; SCIENCE = !!CFG.show_science; TWO = CFG.traj_two_lines === true; CAPS = MODEL3 && CFG.caps === true;
     fixedYou = o.fixedYou != null ? !!o.fixedYou : !!(CFG.you && CFG.you.rate0);
     LINKS = o.links || null; FAMILY = !!o.family;
   }

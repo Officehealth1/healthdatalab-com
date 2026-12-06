@@ -76,6 +76,7 @@
 
   var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), 3 = model 2's tables with plan 37's number rules, else 0.48.60's model
   var BARS2 = false; // plan 40 A9: the bar-maths proposal, rules R1-R3 (HDLV2_HT.bars_v2, option hdlv2_ff_ht_bars_v2, design v2 only); Matthew to sign
+  var CAPS = false; // plan 47: the guard proposal, G1 and G2 in path3 (HDLV2_HT.caps, option hdlv2_ff_ht_caps, design v2 and model 3 only); Matthew to sign
   function defaultPeople(you) {
     return [
       { id: 'p1', name: 'Spouse', rel: 'spouse', born: you.born + 5, sex: you.sex === 'F' ? 'M' : 'F', rate: 'same', sample: true },
@@ -200,7 +201,7 @@
   var paths3 = {}, paths3N = 0;
   function path3(p, r, r0, fs, D) {
     if (!(r < r0) || !(D > 0)) D = 0; // rule 1: a wait only costs, so a worse or equal path ignores it
-    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '');
+    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '') + (CAPS ? '|c' : '');
     if (paths3[key]) return paths3[key];
     var reach = 1, rp = r, bio = function (t) { return bioAtRate(p, t, r, r0, fs); };
     if (D > 0) { // the own pace until NOW + D, then the pace within reach; the years won back shrink with reach
@@ -225,18 +226,34 @@
     // R1, a cap: a better pace never gives orange more years than today's path; the years over go to yellow, so the
     // years after green keep their total (test M1). With science, R2 below starts from this capped path.
     if (BARS2 && r < r0 && !fs) { var o = path3(p, r0, r0, 0, 0).d[1]; if (d[1] > o) { d[0] += d[1] - o; d[1] = o; } }
-    if (BARS2 && fs) { // R2: the path without science, plus the green years science adds here, shared out
-      var h0 = path3(p, r, r0, 0, D), a = shareAdded(Math.max(0, tg - h0.tg));
-      tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; });
+    if ((BARS2 || CAPS) && fs) { // the path without science, plus the years science adds here
+      var h0 = path3(p, r, r0, 0, D);
+      // G2 (plan 47): science adds green years only, so the years needing help never grow with it; the green end is
+      // the one science gives, never earlier than without it
+      if (CAPS) { tg = Math.max(tg, h0.tg); d = h0.d.slice(); }
+      else { var a = shareAdded(Math.max(0, tg - h0.tg)); tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; }); } // R2: shared out
     }
     if (r < r0) d[0] += Math.max(0, path3(p, r0, r0, fs, 0).tg - tg); // rule 2's belt: a healthier path never ends sooner (never fires: test d)
+    // G1 (plan 47): no path ends after the person's 100th year (110th with science at "wild"), or before the national
+    // table's years for a 100-year-old from today; the years over come out of green first, the later stages shrink in
+    // proportion only when they alone pass it. cut: the age it stops at, for the page's note; 0 = not cut
+    var cut = 0;
+    if (CAPS) {
+      var lim = Math.max(p.born + 100 + 10 * (fs || 0), NOW_F + ex(p.sex, 100)), later = d[0] + d[1] + d[2] + d[3], over = tg + later - lim;
+      if (over > 0) {
+        var green = Math.min(over, Math.max(0, tg - NOW_F)); tg -= green; over -= green; cut = lim - p.born;
+        if (over > 0 && later > 0) { var k = Math.max(0, later - over) / later; d = d.map(function (v) { return v * k; }); }
+      }
+    }
     if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
-    return (paths3[key] = { tg: tg, d: d, r: rp, reach: reach });
+    return (paths3[key] = { tg: tg, d: d, r: rp, reach: reach, cut: cut });
   }
   /* ---------- plan 40 R2 (bars_v2): the years future science adds ---------- */
   // Shared green, yellow, orange, red in the order of the close-relationship time shares (STAGE_TIME.close); grey gets none.
   function shareAdded(add) { var w = K.STAGE_TIME.close, t = w[0] + w[1] + w[2] + w[3]; return [add * w[0] / t, add * w[1] / t, add * w[2] / t, add * w[3] / t, 0]; }
   function sci2(fs) { return BARS2 && MODEL === 2 && fs > 0; }
+  // plan 47: the age G1 stopped this path at, 0 where it did not (the guard off, models 1 and 2 included)
+  function ceilingAge(p, r, r0, fs, D) { return MODEL === 3 && CAPS ? path3(p, r, r0, fs, D).cut : 0; }
   // Model 2 with science as one path3-shaped path: the stages without science (yearsByStage's month steps), each in turn
   // from today, plus the years science adds (the same steps with science) shared out. Kept as paths3 keeps model 3's.
   function path2(p, r, r0, fs) {
@@ -841,7 +858,7 @@
   }
 
   /* ---------- boot ---------- */
-  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); S = fresh(cfg || {}); hover = null; return S; }
+  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); CAPS = MODEL === 3 && !!(cfg && cfg.caps === true); S = fresh(cfg || {}); hover = null; return S; }
   function boot() {
     rootEl = document.getElementById('hdlv2-ht-root');
     if (!rootEl) return;
@@ -913,7 +930,7 @@
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,
     brandRowHtml: brandRowHtml, fragmentPrac: fragmentPrac, loadBrand: loadBrand,
-    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, stageAtRate: stageAtRate, path3: path3, difficulty: difficulty, waitCost: waitCost, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
+    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, stageAtRate: stageAtRate, path3: path3, ceilingAge: ceilingAge, difficulty: difficulty, waitCost: waitCost, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);
