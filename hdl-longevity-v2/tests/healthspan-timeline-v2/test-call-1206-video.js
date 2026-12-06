@@ -377,10 +377,10 @@ console.log('--- X3 a refresh');
 /* ---------- X4: nothing else moved ---------- */
 console.log('--- X4 nothing else moved');
 {
-  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '868d284edb22065ab8ccc96d0711d859', 'the number model'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
-    ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['includes/sprint-2c/class-hdlv2-healthspan-timeline.php', '242f881ab6e74b9e66d03880cbc0f1ff', 'the PHP'],
+  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', 'ae2ccb329dddfe0f79c6442887b4fd26', 'the number model', 'build 47\'s (plan 47 changed it on purpose: the guard, off unless HDLV2_HT.caps; test-guard.js Y3 pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
+    ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['includes/sprint-2c/class-hdlv2-healthspan-timeline.php', '5220dae1ba779a45b78af0e9534de88a', 'the PHP', 'build 47\'s (plan 47 changed it on purpose: the caps switch; test-guard-flag.php)'],
     ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'], ['assets/js/hdlv2-healthspan-timeline-invest.js', '72d06f7fca99ef2354bf64e4fb8e8860', 'the invest file']];
-  PIN.forEach(([f, h, words]) => ok(md5(f) === h, 'X4 ' + words + ' is byte for byte build 45\'s (' + f + ' ' + md5(f) + ')'));
+  PIN.forEach(([f, h, words, at]) => ok(md5(f) === h, 'X4 ' + words + ' is byte for byte ' + (at || 'build 45\'s') + ' (' + f + ' ' + md5(f) + ')'));
   ['tests/healthspan-timeline/test-model.js', 'tests/healthspan-timeline/scenario-bars-v2.js'].forEach(t => {
     const r = spawnSync(process.execPath, [path.join(plugin, t)], { encoding: 'utf8' }), tail = (r.stdout || '').trim().split('\n').pop();
     ok(r.status === 0, 'X4 ' + t + ' passes unchanged (' + tail + ')');

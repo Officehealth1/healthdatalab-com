@@ -112,6 +112,9 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
 @media (prefers-reduced-motion:reduce){
   .hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="red-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(4){transition:none}
 }
+/* plan 47: with both dashed lines on (the view's class is-two-lines), the engine's faint lines right of "Now" give way to
+   them, so one forecast is on the chart; its markup is untouched */
+.hdlv2-ht--v2 .htv2-traj-box.is-two-lines [data-hdl="band-future"]{display:none}
 .hdlv2-ht--v2 .htv2-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* bars: today's path keeps its width (barScale); labels in dark ink, white only on red */

@@ -30,6 +30,10 @@
  *   hdlv2_ff_ht_traj_two_lines 1 = "Your trajectory" keeps both dashed lines, each one arc that follows the
  *                           sliders (plan 43, new design only); absent = plan 42's chart. Test site until
  *                           Matthew signs the shape
+ *   hdlv2_ff_ht_caps        '1' (exactly) = the guard proposal, G1 and G2 in the model file: no path runs past age
+ *                           100 (110 with future science at "wild"), science adds green years only (plan 47, new
+ *                           design and model 3 only); anything else = today's numbers. Test site until Matthew
+ *                           says yes in writing
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -72,6 +76,8 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_BARS_V2 = 'hdlv2_ff_ht_bars_v2';
     /** Plan 43: the trajectory's two lines stay and follow, one arc each (the traj file's arc()), new design only. */
     const FLAG_TRAJ_TWO_LINES = 'hdlv2_ff_ht_traj_two_lines';
+    /** Plan 47: the guard on the numbers (G1, G2 in the model file), new design and model 3 only, at '1' only. */
+    const FLAG_CAPS = 'hdlv2_ff_ht_caps';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     const CLOSE_NOTE  = '/^.{1,40}$/u'; // characters, not bytes; text that is not UTF-8 never matches
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
@@ -470,6 +476,9 @@ class HDLV2_Healthspan_Timeline {
             }
             if ( get_option( self::FLAG_TRAJ_TWO_LINES, false ) ) {
                 $data['traj_two_lines'] = true;
+            }
+            if ( 3 === $data['model'] && '1' === (string) get_option( self::FLAG_CAPS, '' ) ) {
+                $data['caps'] = true;
             }
             $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;
             if ( $close ) {
