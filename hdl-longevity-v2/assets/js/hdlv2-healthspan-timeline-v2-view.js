@@ -219,20 +219,37 @@
     svgKid(g, 'text', [['text-anchor', 'middle'], ['font-size', '11'], ['fill', 'white'], ['font-weight', '500']]);
     return g;
   }
+  // A drawn line's height on screen at x, straight between its points as pathD joins them; Infinity past its ends.
+  function lineY(pts, x) {
+    var T = root.HDLV2HealthspanTimelineTraj;
+    for (var i = 1; pts && i < pts.length; i++) {
+      var a = T.xy(pts[i - 1]), b = T.xy(pts[i]);
+      if (x >= a.x && x <= b.x) return b.x > a.x ? a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) : Math.min(a.y, b.y);
+    }
+    return Infinity;
+  }
   // As the engine places its callouts: on the line's middle point, 25 above a slower path, 22 below a faster one; the
   // box kept inside the plot, its tie still on the point. The words are the engine's own for the chosen pace.
   // Plan 44 (switch on): the engine's pace box sits left of and under today's dot, so the label never starts left of
   // the "Now" line + 12; with no room for it there, it sits above the dot at the plot's right edge. The tie leaves the
   // label's edge that faces the point.
-  function placeLabel(g, pts, rate, r0) {
+  // Plan 47 (switch on, room right of "Now"): the label's bottom edge 10 above the higher of the two dashed lines (ref,
+  // today's) at its left edge; both only fall, so neither passes behind it. Where that would bring it within 22 of the
+  // plot's top (the engine's "Future Projections" words), it slides right, 2 at a time, until it fits; the tie leaves
+  // its bottom edge.
+  function placeLabel(g, pts, rate, r0, ref) {
     var T = root.HDLV2HealthspanTimelineTraj, B = T.TRAJ, p = T.xy(pts[Math.floor(pts.length / 2)]), up = rate < r0;
     var cx = Math.max(B.left + 100, Math.min(B.left + B.w - 100, p.x)), cy = Math.max(B.top + 12, Math.min(B.top + B.h - 12, p.y + (up ? -25 : 22)));
     var tx = p.x, ty = cy + (up ? 12 : -12);
     if (TWO) {
-      var dot = T.xy(pts[0]), right = B.left + B.w;
-      if (dot.x + 12 + 200 <= right) cx = Math.min(right - 100, Math.max(p.x, dot.x + 112));
-      else { cx = right - 100; cy = Math.max(B.top, dot.y - 44) + 12; }
-      tx = Math.max(cx - 90, Math.min(cx + 90, p.x)); ty = p.y < cy ? cy - 12 : cy + 12;
+      var dot = T.xy(pts[0]), right = B.left + B.w, above = false;
+      if (dot.x + 12 + 200 <= right) {
+        var x = Math.min(right - 200, Math.max(p.x - 100, dot.x + 12)), high = function (at) { return Math.min(lineY(pts, at), lineY(ref, at), B.top + B.h); };
+        cx = x + 100;
+        while (x <= right - 200 && high(x) - 34 < B.top + 22) x += 2;
+        if (x <= right - 200) { cx = x + 100; cy = high(x) - 22; above = true; } // never fits above (none measured): plan 44's place
+      } else { cx = right - 100; cy = Math.max(B.top, dot.y - 44) + 12; }
+      tx = Math.max(cx - 90, Math.min(cx + 90, p.x)); ty = above || p.y >= cy ? cy + 12 : cy - 12;
     }
     var tie = g.querySelector('line'), rect = g.querySelector('rect'), words = g.querySelector('text');
     [['x1', tx], ['y1', ty], ['x2', p.x], ['y2', p.y]].forEach(function (a) { tie.setAttribute(a[0], a[1].toFixed(1)); });
@@ -273,7 +290,7 @@
       var next = sameAsToday(F) ? null : T.arc(age, r0, F.tot, F.r);
       T.tween(trajLine, trajLast, next);
       trajLast = next; trajTot = F.tot; trajRate = F.r;
-      if (next) placeLabel(trajLabel, next, F.r, r0); else trajLabel.setAttribute('display', 'none');
+      if (next) placeLabel(trajLabel, next, F.r, r0, trajRefLast); else trajLabel.setAttribute('display', 'none');
     }
   }
   function renderTraj(F) {
@@ -286,6 +303,7 @@
       trajKey = age + '|' + r0; trajLine = trajLabel = trajLast = trajRate = null;
       trajRef = trajRefLast = trajTot = trajRtot = null;
       box.classList.remove('is-new-pace');
+      box.classList.toggle('is-two-lines', !!(TWO && T)); // plan 47: the stylesheet ends the engine's faint lines at "Now"
       // the engine leaves its two callouts at opacity 0 for the landing page's fade; nothing fades them in here
       box.querySelectorAll('[data-hdl="green-callout"],[data-hdl="red-callout"]').forEach(function (g) { g.setAttribute('opacity', '1'); });
       var svg = box.querySelector('svg'), key = box.querySelector('[data-hdl="legend"]');

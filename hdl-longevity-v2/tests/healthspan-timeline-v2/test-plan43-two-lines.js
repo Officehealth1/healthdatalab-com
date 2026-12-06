@@ -21,7 +21,7 @@
  *   Q8  reduced motion: d set at once, no frames
  *   Q9  the free view: today's line only; no chosen-path element in the chart
  *   Q10 the key reads, in order: Your Trajectory, Population Avg, With Changes, Without Changes; the label sits on the
- *       chosen line and reads the chosen pace
+ *       chosen line and reads the chosen pace (plan 47: above the lines at Poor too)
  *   Q11 age 85 at pace 1.40 and age 90 at pace 1.00 (no engine number today): both lines start at health 50 and end as Q2
  *   Q12 L not a number or under 0.5: no line, no error; a0 + L past 120: the last point is at 120
  *   Q13 the exponent in the traj file equals the engine's DECLINE_EXPONENT, read from the engine's source text; every
@@ -436,7 +436,7 @@ if (A && A.box && hasArc) {
   // the four paths
   const ds = [0.7, 0.85, 1, 1.25].map(v => { press(A, v); const f = A.V.figures(); return { v, ok: W(A).getAttribute('d') === arcD(A, f.tot, f.r) && W(A).getAttribute('d') !== '' && seen(A), tot: f.tot }; });
   ok(ds.every(o => o.ok) && writesTo(A, WO(A), w0) === 0, 'U1 Optimal, Healthy, Average, Poor: "With Changes" is the arc to each path\'s years (' + ds.map(o => (52 + o.tot).toFixed(1)).join(', ') + '); "Without Changes" never written');
-  labelOn(1.25, false);
+  labelOn(1.25, true); // plan 47 (on purpose): the label sits above both dashed lines on a faster path too (test-plan47-chart.js Y2)
   // mid-move press takes over
   A.$('.htv2-presets').onclick({ target: preset(A, 0.85).querySelector('b') }); A.F.step();
   A.$('.htv2-presets').onclick({ target: preset(A, 0.7).querySelector('b') });
