@@ -479,10 +479,13 @@ class HDLV2_Timeline_Links {
     /**
      * The consent key: handed only to the browser that posted the answers (the lead POST reply
      * of a timeline_link ticket), checked at the yes. Server-keyed, so the ticket token alone
-     * (which the inviter holds) cannot produce it.
+     * (which the inviter holds) cannot produce it. It also covers the age and sex those answers
+     * carried: a lead is one row per address, so if another person's answers replace the row (a
+     * shared inbox, through another link or the open widget), the key no longer matches and their
+     * numbers cannot cross on this yes.
      */
-    public static function consent_key( $invite_id, $lead_id ) {
-        return hash_hmac( 'sha256', 'hdlv2-timeline-consent|' . (int) $invite_id . '|' . (int) $lead_id, wp_salt( 'auth' ) );
+    public static function consent_key( $invite_id, $lead_id, $age, $sex ) {
+        return hash_hmac( 'sha256', 'hdlv2-timeline-consent|' . (int) $invite_id . '|' . (int) $lead_id . '|' . (int) $age . '|' . strtolower( trim( (string) $sex ) ), wp_salt( 'auth' ) );
     }
 
     /**
@@ -646,7 +649,8 @@ class HDLV2_Timeline_Links {
                 (int) $link->lead_id, (int) $ticket->practitioner_id
             ) );
         }
-        if ( ! $lead || ! hash_equals( self::consent_key( $ticket->id, $lead->id ), $key ) ) {
+        $answers = $lead ? json_decode( (string) $lead->stage1_data, true ) : null;
+        if ( ! $lead || ! hash_equals( self::consent_key( $ticket->id, $lead->id, $lead->visitor_age, $answers['q1_sex'] ?? '' ), $key ) ) {
             return null;
         }
         return array( $ticket, $link, $lead );

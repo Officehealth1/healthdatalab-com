@@ -20,7 +20,7 @@ $a = body_of( create_link() )['id'];                                            
 $b = body_of( HDLV2_Timeline_Links::rest_create( owner_req( array( 'label' => 'Mum', 'relationship' => 'parent' ), OTHER_T ) ) )['id']; // client 702's
 list( $tok_a, $key_a ) = post_stage1( $a, SAM, 61, 'female', 1.04 );
 check( 'B1.1 (setup) after A\'s Stage 1 the link holds the lead, still invited, nothing shared', 'invited' === $w->links[ $a ]->status && null !== $w->links[ $a ]->lead_id && null === $w->links[ $a ]->shared_rate );
-list( $tok_b, $key_b ) = post_stage1( $b, SAM, 62, 'female', 0.98 );
+list( $tok_b, $key_b ) = post_stage1( $b, SAM, 61, 'female', 0.98 ); // the same person: new answers, the same age and sex
 $lead = $w->leads[ (int) $w->links[ $a ]->lead_id ];
 check( 'B1.2 (setup) one lead for the address, now on B\'s ticket', 1 === count( $w->leads ) && (int) $lead->invite_id === (int) $w->links[ $b ]->invite_id );
 check( 'B1.3 a wrong key on A → the same 404 body, nothing shared', gone( consent( $tok_a, str_repeat( '0', 64 ), 'yes' ) ) && 'invited' === $w->links[ $a ]->status );
@@ -36,6 +36,23 @@ foreach ( array( OWNER_T => 'A\'s', OTHER_T => 'B\'s' ) as $t => $who ) {
     $json = json_encode( body_of( HDLV2_Timeline_Links::rest_list( owner_req( array(), $t ) ) ) );
     check( "B1.9 $who inviter's list shows no lead and no address", false === strpos( $json, 'lead' ) && false === strpos( $json, 'sam@' ) && false === strpos( $json, 'example.test' ) && false === strpos( $json, (string) $lead->id ) );
 }
+
+echo "── B4. a shared inbox: another person's answers replace the row before A's yes ──\n";
+$w = world();
+$a = body_of( create_link() )['id'];
+$b = body_of( HDLV2_Timeline_Links::rest_create( owner_req( array( 'label' => 'Dad', 'relationship' => 'parent' ), OTHER_T ) ) )['id'];
+list( $tok_a, $key_a ) = post_stage1( $a, SAM, 61, 'female', 1.04 );  // she answers A
+list( $tok_b, $key_b ) = post_stage1( $b, SAM, 66, 'male', 1.21 );    // he answers B from the same inbox
+check( 'B4.1 yes on A with her own key → the same 404 body; his numbers do not cross; no mail', gone( consent( $tok_a, $key_a, 'yes' ) )
+    && 'invited' === $w->links[ $a ]->status && null === $w->links[ $a ]->shared_rate && ! $GLOBALS['mails'] );
+check( 'B4.2 his own yes on B still works, with his numbers', 'accepted' === ( body_of( consent( $tok_b, $key_b, 'yes' ) )['status'] ?? '' )
+    && 66 === (int) $w->links[ $b ]->shared_age && 'M' === $w->links[ $b ]->shared_sex );
+$w = world();
+$a = body_of( create_link() )['id'];
+list( $tok_a, $key_a ) = post_stage1( $a, SAM, 61, 'female', 1.04 );
+$l = $w->leads[ (int) $w->links[ $a ]->lead_id ];
+$l->visitor_age = 66; $l->stage1_data = json_encode( array( 'q1_age' => 66, 'q1_sex' => 'male' ) ); // the open widget, no ticket: invite_id kept
+check( 'B4.3 another person through the open widget (the row keeps A\'s ticket) → the same 404 body', gone( consent( $tok_a, $key_a, 'yes' ) ) && null === $w->links[ $a ]->shared_rate );
 
 echo "── B2. the tie is written once, on an invited link only ──\n";
 $w = world();

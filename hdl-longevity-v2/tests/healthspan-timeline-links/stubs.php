@@ -318,7 +318,7 @@ function invitee_did_check( $link_id, $age = 40, $sex = 'female', $rate = 0.96 )
         'visitor_age' => $age, 'rate_of_ageing' => $rate, 'invite_id' => $ticket->id,
         'stage1_data' => json_encode( array( 'q1_age' => $age, 'q1_sex' => $sex ) ),
     );
-    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead_id ) );
+    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead_id, $age, $sex ) );
 }
 /**
  * Plan 51: the lead POST through a link's ticket as HDLV2_Widget_Config::rest_capture_lead() makes it (scenario-verify
@@ -343,7 +343,7 @@ function post_stage1( $link_id, $email, $age = 40, $sex = 'female', $rate = 0.96
     if ( method_exists( 'HDLV2_Timeline_Links', 'ticket_used' ) ) { // its absence fails each scenario's own first check
         HDLV2_Timeline_Links::ticket_used( $ticket->id, $lead->id, $age );
     }
-    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead->id ) );
+    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead->id, $age, $sex ) );
 }
 function consent( $token, $key, $decision ) {
     return HDLV2_Timeline_Links::rest_consent( new FakeRequest( array( 'invite_token' => $token, 'link_key' => $key, 'decision' => $decision ) ) );

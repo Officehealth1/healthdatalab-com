@@ -805,7 +805,7 @@ class HDLV2_Widget_Config {
         // v0.48.34 — the key the consent card needs, only in this reply to the browser that
         // sent the answers: never cached, so a repeat post with the same email gets none.
         if ( $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' ) ) {
-            $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $lead_id );
+            $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $lead_id, $visitor_age, $stage1_data['q1_sex'] ?? '' );
             HDLV2_Timeline_Links::ticket_used( $ticket_id, $lead_id, $visitor_age );
         }
         // v0.48.85 (plan 2k) — the pass for the result page's Buy button, the same way: only in this

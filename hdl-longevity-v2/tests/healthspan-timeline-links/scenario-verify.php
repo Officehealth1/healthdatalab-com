@@ -86,7 +86,7 @@ $r = post_lead( lead_params( 'sam@example.test', TOKEN ) );
 $leads = $w->inserts_into( 'hdlv2_widget_leads' );
 check( 'T3.1 the public path: a pending lead, no form_token, no client record', is_array( $r ) && empty( $r['form_token'] ) && 1 === count( $leads ) && 0 === count( $w->inserts_into( 'hdlv2_form_progress' ) ) );
 check( 'T3.2 the ticket is claimed and the lead carries its id', 'completed' === $w->invite->status && 88 === (int) ( $leads[0]['data']['invite_id'] ?? 0 ) );
-check( 'T3.3 the reply carries the consent key for this lead', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, $w->insert_id ) === $r['link_key'] );
+check( 'T3.3 the reply carries the consent key for this lead', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, $w->insert_id, 44, 'male' ) === $r['link_key'] );
 // Plan 51 B/D — the post tells the link its ticket was used: one write, keyed on the ticket, only an invited link with no lead.
 $tied = function ( $w ) { return array_values( array_filter( $w->updates, function ( $u ) { return 'wp_hdlv2_timeline_links' === $u['table']; } ) ); };
 $t    = $tied( $w );

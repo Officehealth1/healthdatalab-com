@@ -93,7 +93,7 @@ $w = world();
 $a = body_of( create_link() );
 $b2 = body_of( create_link( array( 'label' => 'Mum', 'relationship' => 'parent' ) ) );
 list( $tok ) = invitee_did_check( $a['id'], 40, 'female', 0.96 );
-consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'] ), 'yes' );
+consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], 40, 'female' ), 'yes' );
 $r = HDLV2_Timeline_Links::rest_list( owner_req() );
 $list = body_of( $r )['links'] ?? array();
 check( 'L4.1 two links, in order, each with label, relationship, status', 2 === count( $list ) && 'Spouse' === $list[0]['label'] && 'parent' === $list[1]['relationship'] );

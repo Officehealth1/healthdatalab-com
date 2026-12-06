@@ -32,6 +32,7 @@ $r = consent( $tok, $key, 'yes' );
 check( 'C2.1 age 17 → 403 "for adults", nothing stored, no mail', 403 === status_of( $r ) && false !== strpos( body_of( $r )['message'], 'for adults' )
     && 'invited' === $w->links[ $a['id'] ]->status && null === $w->links[ $a['id'] ]->shared_rate && ! $GLOBALS['mails'] );
 $w->leads[ 900 + $a['id'] ]->visitor_age = null;
+$key = HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], null, 'female' ); // the key such answers get (plan 51: it covers age and sex)
 check( 'C2.2 no age on file → 403 too', 403 === status_of( consent( $tok, $key, 'yes' ) ) );
 
 echo "── C2b. under 18 through the link: it ends for the inviter, no reason given (plan 51 D) ──\n";
