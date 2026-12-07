@@ -156,12 +156,12 @@ ok(/<div class="htv2-hero-img" role="img" aria-label="[^"]{20,}"><\/div>/.test(p
 ok(!/ht-group-btn|\.htv2-group\{/.test(css), 'g plan 45: no group switch on the new design, so no style for it');
 ok(/\.ht-row \.ht-sex-note\{[^}]*order:1/.test(css), 'g the sex note sits under the row, after its Remove button');
 ok(/<span class="htv2-tile-l">Age<\/span>/.test(page) && !/class="htv2-tl">/.test(page.replace('<div class="htv2-tl"><div class="htv2-axis"', '')), 'd tile labels have their own class, not the lanes box\'s');
-// the helpers the view copies because the model does not export them (dividend, fsLabel, the pace note): equal to today's source
+// plan 54: dividend and fsLabel have one home, the model's, which the view uses; off its science switch they are today's
 const pick = re => (modelSrc.match(re) || [''])[0];
-const todayHelpers = {};
-vm.runInNewContext('var K = ' + JSON.stringify(M.KNOBS) + ';' + pick(/function dividend\(rate, fs\) \{[^\n]*\}/) + pick(/var fsLabel = function \(v\) \{[^\n]*\};/) + 'this.d = dividend; this.f = fsLabel;', todayHelpers);
-ok(typeof todayHelpers.d === 'function' && [0.6, 0.85, 1, 1.25, 1.6].every(r => [0, 0.3, 0.6, 1].every(f => todayHelpers.d(r, f) === V.dividend(r, f))), 'c dividend() equals today\'s (JS:110)');
-ok(typeof todayHelpers.f === 'function' && [0, 1, 25, 26, 55, 56, 85, 86, 100].every(v => todayHelpers.f(v) === V.fsLabel(v)), 'c fsLabel() equals today\'s (JS:266)');
+const todayDividend = (r, f) => M.KNOBS.fsMax * f * (0.4 + 0.6 * Math.max(0, Math.min(1, (1.6 - r) / 0.9)));
+const todayLabel = v => (v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild');
+ok(V.dividend === M.dividend && [0.6, 0.85, 1, 1.25, 1.6].every(r => [0, 0.3, 0.6, 1].every(f => todayDividend(r, f) === V.dividend(r, f))), 'c dividend() is the model\'s, today\'s formula (JS:110)');
+ok(V.fsLabel === M.fsLabel && [0, 1, 25, 26, 55, 56, 85, 86, 100].every(v => todayLabel(v) === V.fsLabel(v)), 'c fsLabel() is the model\'s, today\'s words (JS:266)');
 const noteSrc = pick(/\$\('#ht-rate-note'\)\.textContent = [^\n]*;/).replace("$('#ht-rate-note').textContent = ", 'this.n = ');
 [0.7, 0.99, 1.0, 1.01, 1.3].forEach(r => { P.S.you.rate = r; const box = { K: M.KNOBS, dr: r - P.S.you.rate0 }; vm.runInNewContext(noteSrc, box); ok(noteSrc && box.n === V.rateNote(), 'c the pace note at ' + r + ' equals today\'s (JS:576)'); });
 P.S.you.rate = P.S.you.rate0;
@@ -302,7 +302,7 @@ const others = (page.match(/<div class="htv2-others[^"]*"[^>]*>/) || [''])[0];
 ok(/htv2-veil/.test(others) && /aria-hidden="true"/.test(others) && / inert/.test(others), 'l preview: the loved ones are veiled, hidden from screen readers and inert');
 ok(!page.includes(M.lockHtml(OFFER)) && !/class="htv2-lock"/.test(page) && (page.match(/class="htv2-pop"/g) || []).length === 1, 'l preview: today\'s lock box is gone, one pop-up in its place (plan 40 A8; its words: test-call-1205.js P)');
 ok(!/htv2-edit/.test(page), 'l preview: no "Edit people" (nothing to edit until bought)');
-ok(page.includes('id="htv2-y-rate0"') && page.includes('id="htv2-y-born"'), 'l preview: the name, born, sex and pace fields');
+ok(!page.includes('id="htv2-y-rate0"') && !page.includes('id="htv2-y-born"') && page.includes('<p class="htv2-who"><b>Kim</b> · Female · Born '), 'l preview with the reader\'s own numbers: name, sex, year and pace as text, no boxes (plan 54, E1; the boxes: E1 below)');
 P = person(58, 'F', 1.1, { mode: 'preview', cfg: { wait_line: 'Your report is being written.' } });
 ok(V.pageHtml(P.cfg).includes(M.waitHtml('Your report is being written.')), 'l preview: the buyer\'s waiting line');
 P = person(58, 'F', 1.1);
@@ -317,6 +317,20 @@ page = V.pageHtml(P.cfg);
 ok(page.includes('data-lane="L4"') && !page.includes('ht-group') && !page.includes('Group by relationship'), 'l a shared link draws its own lane; the family pack shows no group switch (plan 45)');
 V.use(P.S, P.cfg, { links: false, family: false });
 ok(!/Invite /.test(V.editorHtml()) && !/Family pack/.test(V.editorHtml()), 'l links and pack off: no invite line, no pack line');
+
+/* ---------- plan 54, E1: a sample person in the open page's address is text, never boxes ---------- */
+{
+  const FIELDS = ['htv2-y-name', 'htv2-y-born', 'htv2-y-sex', 'htv2-y-rate0'];
+  const Pf = person(50, 'F', 1.07, { mode: 'preview' });
+  Object.assign(Pf.S.you, { name: 'Sam', born: NOW_Y - 50 });
+  V.use(Pf.S, Pf.cfg, { fixedYou: true });
+  const withP = V.pageHtml(Pf.cfg);
+  ok(FIELDS.every(id => !withP.includes('id="' + id + '"')) && !/<input id="htv2-y-|<select id="htv2-y-/.test(withP), 'E1 a person in the address: no box for name, year, sex or pace');
+  ok(withP.includes('<p class="htv2-who"><b>Sam</b> · Female · Born ' + (NOW_Y - 50) + ' · Pace of ageing 1.07×</p>'), 'E1 a person in the address: the name, sex, year and pace as text, the way the full view names the buyer');
+  V.use(Pf.S, Pf.cfg, { fixedYou: false });
+  const without = V.pageHtml(Pf.cfg);
+  ok(FIELDS.every(id => without.includes('id="' + id + '"')) && !without.includes('<p class="htv2-who">'), 'E1 no person in the address: the four boxes as today');
+}
 
 if (fails.length) console.log('\nfirst failures:\n  ' + fails.slice(0, 12).join('\n  '));
 finish();

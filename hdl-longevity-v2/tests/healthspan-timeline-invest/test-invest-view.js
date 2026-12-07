@@ -122,23 +122,27 @@ const noteIds = [...sec.matchAll(/<p class="htv2-inv-note" id="([^"]+)" hidden>/
 ok(btns.length === 7 && noteIds.length === 7 && btns.every((b) => /type="button"/.test(b.attrs) && /aria-expanded="false"/.test(b.attrs) && noteIds.includes(b.id)) && new Set(btns.map((b) => b.id)).size === 7,
   'd seven buttons, each type="button", aria-expanded="false" and aria-controls naming its own hidden note');
 ok(btns.every((b) => (b.label && b.label !== 'i') || /aria-label="About this figure: [^"]+"/.test(b.attrs)), 'd every button has a name (the study buttons: "About this figure: <title>")');
-ok(!/\stitle=|onmouse|class="tip"/.test(sec) && !/:hover[^{]*\{[^}]*(display|visibility|opacity|clip)/.test(css), 'd no title=, no mouse-over handler, no text shown on hover');
+ok(!/\stitle=|onmouse|class="tip"/.test(sec) && !/:hover[^{]*\{[^}]*(display|visibility|opacity|clip)/.test(css), 'd no title=, no inline mouse handler, no CSS hover rule (plan 54: hover opens a note through bind(), tested below)');
 
 // the notes open in the page: a fake section built from the markup
 const made = { focused: null };
 function fakeSection(h) {
-  const el = (attrs) => ({ attrs, hidden: true, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = String(v); } });
+  const el = (attrs) => ({ attrs, hidden: true, style: {}, offsetWidth: 280, offsetHeight: 100, getBoundingClientRect: () => ({ top: 10 }), getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = String(v); }, contains(e) { return e === this; } });
   const notesBy = {};
   noteIds.forEach((id) => { notesBy[id] = el({ id }); });
-  const buttons = btns.map((b) => { const x = el({ 'aria-controls': b.id, 'aria-expanded': 'false' }); x.label = b.label; x.focus = () => { made.focused = x; }; x.closest = (s) => (s === 'button[aria-controls]' ? x : null); return x; });
+  const buttons = btns.map((b) => { const x = el({ 'aria-controls': b.id, 'aria-expanded': 'false' }); x.label = b.label; x.focus = () => { made.focused = x; }; x.closest = (s) => (s === 'button[aria-controls]' ? x : null); x.contains = (e) => e === x; x.getBoundingClientRect = () => ({ left: 300, top: 300, width: 44, height: 44 }); return x; });
   const on = {};
-  return { buttons, notesBy, on, addEventListener: (t, fn) => { on[t] = fn; },
+  const docOn = {};
+  return { buttons, notesBy, on, docOn, ownerDocument: { activeElement: null, addEventListener: (t, fn) => { docOn[t] = fn; } }, addEventListener: (t, fn) => { on[t] = fn; },
+    contains: (e) => buttons.includes(e), getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 600 }),
     querySelectorAll: (s) => (s === 'button[aria-controls]' ? buttons : []), querySelector: (s) => (s[0] === '#' ? notesBy[s.slice(1)] || null : null) };
 }
 const F = fakeSection(sec);
+ctx.setTimeout = () => 0; ctx.clearTimeout = () => {}; // the page's timers (the pointer leaving); not run here
 let err = null;
 try { I.bind(F); } catch (e) { err = e; }
-ok(!err && typeof F.on.click === 'function' && typeof F.on.keydown === 'function', 'd bind() listens for clicks and keys on the section' + (err ? ': ' + err.message : ''));
+ok(!err && ['click', 'pointerover', 'pointerout', 'focusin', 'focusout'].every((t) => typeof F.on[t] === 'function') && typeof F.docOn.keydown === 'function' && typeof F.docOn.pointerdown === 'function',
+  'd bind() listens on the section for presses, the pointer and the focus, and on the page for Escape and a press elsewhere (plan 54)' + (err ? ': ' + err.message : ''));
 if (!err && F.on.click) {
   const B = (label) => (label === 'i0' ? F.buttons[0] : F.buttons.find((b) => b.label === label));
   const state = () => F.buttons.map((b) => b.attrs['aria-expanded'] + (F.notesBy[b.attrs['aria-controls']].hidden ? 'h' : 's')).join(',');
@@ -148,10 +152,10 @@ if (!err && F.on.click) {
   ok(B('Care home').attrs['aria-expanded'] === 'true' && !F.notesBy[B('Care home').attrs['aria-controls']].hidden && F.buttons[0].attrs['aria-expanded'] === 'false' && F.notesBy[F.buttons[0].attrs['aria-controls']].hidden, 'd one note at a time: opening "Care home" closes the study note');
   F.on.click({ target: B('Care home') });
   ok(state() === Array(7).fill('falseh').join(','), 'd a second press closes it');
-  F.on.click({ target: B('Time') }); made.focused = null;
-  F.on.keydown({ key: 'Escape' });
+  F.on.click({ target: B('Time') }); made.focused = null; F.ownerDocument.activeElement = B('Time');
+  F.docOn.keydown({ key: 'Escape' });
   ok(state() === Array(7).fill('falseh').join(',') && made.focused === B('Time'), 'd Escape closes the open note and puts focus back on its button');
-  let e2 = null; try { F.on.keydown({ key: 'Escape' }); F.on.keydown({ key: 'Enter' }); F.on.click({ target: { closest: () => null } }); } catch (e) { e2 = e; }
+  let e2 = null; try { F.docOn.keydown({ key: 'Escape' }); F.docOn.keydown({ key: 'Enter' }); F.on.click({ target: { closest: () => null } }); } catch (e) { e2 = e; }
   ok(!e2 && state() === Array(7).fill('falseh').join(','), 'd Escape with nothing open, another key, or a press outside a button: nothing changes, no error');
 }
 

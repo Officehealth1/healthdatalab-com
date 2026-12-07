@@ -13,6 +13,8 @@
  * in the year the Timeline model gives, so the engine's two lines can stay and follow; no engine curve maths is copied.
  * Plan 44: the curve leaves today's point in the blue line's own direction (scaled by the path's pace), so there is no
  * corner at the dot; the engine is read only through interpolateHealthForRate.
+ * Plan 54, behind hdlv2_ff_ht_paths_v2: bump() draws a better pace as arc() with the engine's own small rise after today
+ * (generateOptimistic's sizing, now lift()) and an end above the bottom. A pace equal to today's or worse stays arc().
  */
 (function (root) {
   'use strict';
@@ -27,8 +29,9 @@
   // generateOptimistic (:71-108) aimed at `target`. The engine keys the rise to today's pace (:73-77), so even a tiny
   // move would rise the full height: the height is shared out by the size of the shift instead, and equals the
   // engine's own when the target is the engine's own (today's pace x 0.75, floored at 0.70).
-  function generateOptimistic(startAge, startHealth, currentRate, target) {
-    var improvedRate = Math.max(0.70, target);
+  // Plan 54: generateOptimistic's sizing (:73-77 shared out), for it and for bump(): the rise (potential), the top it
+  // reaches (ceiling, never above 95) and the move against the engine's own (share, never above 1).
+  function lift(startHealth, currentRate, target) {
     var full = currentRate >= 1.1
       ? Math.min(18, (currentRate - 0.85) * 20)
       : currentRate >= 1.0
@@ -38,8 +41,13 @@
     // at or under the 0.70 floor the engine's own shift is nil; its unfloored one (x 0.25) keeps the share in proportion
     var engineShift = currentRate - Math.max(0.70, currentRate * 0.75);
     var share = (currentRate - target) / (engineShift > 0 ? engineShift : currentRate * 0.25);
-    var improvementPotential = Math.min(cap, full * share);
-    var ceiling = Math.min(95, startHealth + improvementPotential);
+    var potential = Math.min(cap, full * share);
+    return { potential: potential, ceiling: Math.min(95, startHealth + potential), share: Math.min(1, share) };
+  }
+
+  function generateOptimistic(startAge, startHealth, currentRate, target) {
+    var improvedRate = Math.max(0.70, target);
+    var L = lift(startHealth, currentRate, target), improvementPotential = L.potential, ceiling = L.ceiling;
     var riseDuration = Math.min(8, Math.max(3, improvementPotential * 0.5));
     var endAge = improvedRate < 0.80 ? 102
       : improvedRate < 0.85 ? 98
@@ -128,13 +136,37 @@
   // null without the engine, for a number that is missing, under half a year, or at the chart's edge.
   function arc(chronoAge, rate0, years, pace) {
     var E = root.HDLTrajectoryChart;
-    if (!E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(years) || !isFinite(pace) || years < 0.5 || chronoAge >= TRAJ.maxAge) return null;
-    var h0 = todayHealth(E, chronoAge, rate0), end = Math.min(TRAJ.maxAge, chronoAge + years), pts = [];
+    if (unusable(E, chronoAge, rate0, years, pace)) return null;
+    var h0 = todayHealth(E, chronoAge, rate0);
     var sb = blueFall(E, chronoAge, rate0), s = sb === null ? h0 / years : Math.min(sb * pace / rate0, h0 / years);
-    var at = function (age) { var t = age - chronoAge; return { age: age, health: h0 - s * t - (h0 - s * years) * Math.pow(t / years, BEND) }; };
+    return walk(chronoAge, years, function (age) { var t = age - chronoAge; return { age: age, health: h0 - s * t - (h0 - s * years) * Math.pow(t / years, BEND) }; });
+  }
+  var unusable = function (E, chronoAge, rate0, years, pace) { return !E || !isFinite(chronoAge) || !isFinite(rate0) || !isFinite(years) || !isFinite(pace) || years < 0.5 || chronoAge >= TRAJ.maxAge; };
+  // every half year from today, then one last point at the end, cut at the chart's edge
+  function walk(chronoAge, years, at) {
+    var end = Math.min(TRAJ.maxAge, chronoAge + years), pts = [];
     for (var i = 0; chronoAge + i * 0.5 < end; i++) pts.push(at(chronoAge + i * 0.5));
     pts.push(at(end));
     return pts;
+  }
+
+  // Plan 54 (Matthew's call, 12-06 22:22: "that little bump here, but only above the level the person is"; "it doesn't
+  // touch the bottom"): a better pace as arc() plus the engine's rise. The rise A and its share come from lift(); the
+  // line ends at min(30, h0 / 2) x share (the engine's floor of 30, never above half of today's level). Its start falls
+  // less the larger the move (x (1 - share)), so the rise shows; at the smallest move it is arc()'s own. The rise peaks
+  // on a sine after Tr years (the engine's 3 to 8, at most half the path) and fades out with the engine's power 1.9.
+  function bump(chronoAge, rate0, years, pace) {
+    var E = root.HDLTrajectoryChart;
+    if (!(pace < rate0)) return arc(chronoAge, rate0, years, pace);
+    if (unusable(E, chronoAge, rate0, years, pace)) return null;
+    var h0 = todayHealth(E, chronoAge, rate0), L = lift(h0, rate0, pace), A = L.ceiling - h0;
+    var floor = Math.min(30, h0 / 2) * L.share, Tr = Math.min(8, Math.max(3, A * 0.5), years / 2), most = (h0 - floor) / years;
+    var sb = blueFall(E, chronoAge, rate0), s = (sb === null ? most : Math.min(sb * pace / rate0, most)) * (1 - L.share);
+    return walk(chronoAge, years, function (age) {
+      var t = age - chronoAge, base = h0 - s * t - (h0 - floor - s * years) * Math.pow(t / years, BEND);
+      var hump = t <= Tr ? A * Math.sin(Math.PI * t / (2 * Tr)) : A * (1 - Math.pow((t - Tr) / (years - Tr), 1.9));
+      return { age: age, health: Math.min(95, base + hump) };
+    });
   }
 
   // sx and sy (:163-164): a point's place in the engine's plot box; the line and its label (plan 42) both use it.
@@ -185,5 +217,5 @@
     state.id = root.requestAnimationFrame(frame);
   }
 
-  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, arc: arc, xy: xy, pathD: pathD, tween: tween };
+  root.HDLV2HealthspanTimelineTraj = { TRAJ: TRAJ, generateOptimistic: generateOptimistic, generatePessimistic: generatePessimistic, points: points, arc: arc, bump: bump, xy: xy, pathD: pathD, tween: tween };
 })(window);

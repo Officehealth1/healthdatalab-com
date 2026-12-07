@@ -11,8 +11,9 @@
  *      source; copied, never recomputed: each pair's four figures are the same four as before
  *   c  the nursing-home bar (Gibson) gives one figure for men and women together, so it gets no sex label: its
  *      figures and its note are today's, byte for byte
- *   d  the "i" keeps its keyboard and screen-reader behaviour: today's button markup; a press opens the note, one
- *      at a time; Escape closes it and puts focus back on the "i"
+ *   d  the "i" keeps its keyboard and screen-reader behaviour: today's button markup. Plan 54 (D2): its note is a
+ *      pop-up above it, opened by hover, keyboard focus or a press; a press pins it; Escape, a second press, a press
+ *      elsewhere, or the pointer (or the keyboard focus) leaving both closes it; one at a time; focus back after Escape
  *   e  no slider moves the bars: the section reads nothing from the model; the page draws the same section at every
  *      pace, science and wait; on a booted page the pace slider, the path buttons, the science slider
  *      and the wait buttons never write to the section or to anything that holds it
@@ -112,18 +113,56 @@ BARS.forEach((b, i) => {
   const want = '<button type="button" class="htv2-inv-i" aria-expanded="false" aria-controls="htv2-inv-n' + i + '" aria-label="About this figure: ' + b.title + '"><span aria-hidden="true">i</span></button></div><p class="htv2-inv-note" id="htv2-inv-n' + i + '" hidden>';
   ok((cols[i] || '').includes(want), 'd "' + b.title + '": the "i" is today\'s button (type, aria-expanded, aria-controls, its name), its note hidden until pressed');
 });
+// plan 54 (D2, Matthew's call row 26): the note is a pop-up above its button. A fake section built from the markup.
 {
   const ids = [...sec.matchAll(/<button\b[^>]*aria-controls="([^"]+)"/g)].map((m) => m[1]);
-  const node = (attrs) => ({ attrs, hidden: true, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = String(v); } });
-  const notes = {};
-  ids.forEach((id) => { notes[id] = node({ id }); });
+  const docOn = {}, doc = { activeElement: null, addEventListener: (t, fn) => { docOn[t] = fn; } };
+  const node = (attrs, rect) => ({ attrs, hidden: true, style: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = String(v); }, contains(e) { return e === this; }, getBoundingClientRect: () => rect });
+  const scrolled = [];
+  const notes = ids.map((id) => Object.assign(node({ id }, { top: 50 }), { offsetWidth: 300, offsetHeight: 120, scrollIntoView() { scrolled.push(id); } }));
   let focused = null;
-  const btns = ids.map((id) => { const b = node({ 'aria-controls': id, 'aria-expanded': 'false' }); b.focus = () => { focused = b; }; b.closest = (s) => (s === 'button[aria-controls]' ? b : null); return b; });
-  const on = {}, F = { addEventListener: (t, fn) => { on[t] = fn; }, querySelector: (s) => notes[s.slice(1)] || null, querySelectorAll: () => btns };
-  const open = () => btns.filter((b) => b.attrs['aria-expanded'] === 'true' && !notes[b.attrs['aria-controls']].hidden).map((b) => btns.indexOf(b)).join();
-  let err = null, o1 = '', o2 = '';
-  try { I.bind(F); on.click({ target: btns[0] }); o1 = open(); on.click({ target: btns[1] }); o2 = open(); on.keydown({ key: 'Escape' }); } catch (e) { err = e; }
-  ok(!err && o1 === '0' && o2 === '1' && open() === '' && focused === btns[1], 'd a press on an "i" opens its note in the page, one at a time; Escape closes it and puts focus back on that "i"' + (err ? ': ' + err.message : ''));
+  const btns = ids.map((id, i) => { const b = node({ 'aria-controls': id, 'aria-expanded': 'false' }, { left: 20 + 90 * i, top: 400 + 10 * i, width: 44, height: 44 }); b.kbd = false; b.focus = () => { focused = b; doc.activeElement = b; }; b.closest = (q) => (q === 'button[aria-controls]' ? b : null); b.matches = (q) => q === ':focus-visible' && b.kbd; return b; });
+  const on = {}, F = { ownerDocument: doc, addEventListener: (t, fn) => { on[t] = fn; }, querySelector: (q) => notes[ids.indexOf(q.slice(1))] || null, querySelectorAll: () => btns,
+    contains: (e) => btns.includes(e) || notes.includes(e), getBoundingClientRect: () => ({ left: 0, top: 0, width: 358, height: 900 }) };
+  let timers = [];
+  ctx.setTimeout = (fn) => timers.push(fn); ctx.clearTimeout = (n) => { timers[n - 1] = null; };
+  const tick = () => { const t = timers; timers = []; t.forEach((fn) => fn && fn()); };
+  const open = () => btns.map((x, i) => (x.attrs['aria-expanded'] === 'true' && !notes[i].hidden ? i : -1)).filter((i) => i >= 0).join();
+  const closedRight = () => btns.every((x, i) => x.attrs['aria-expanded'] === (notes[i].hidden ? 'false' : 'true'));
+  const mouse = (type, target, rel) => on[type]({ pointerType: 'mouse', target, relatedTarget: rel || null });
+  const steps = [];
+  let err = null;
+  try {
+    I.bind(F);
+    mouse('pointerover', btns[0]); steps.push(['hover opens its note', open() === '0']);
+    const n0 = notes[0], left = parseFloat(n0.style.left), top = parseFloat(n0.style.top);
+    steps.push(['the note sits above its button, inside the section (left ' + n0.style.left + ', top ' + n0.style.top + ')', top + 120 <= 400 && left >= 8 && left + 300 <= 358 - 8]);
+    mouse('pointerout', btns[0], n0); mouse('pointerover', n0); tick(); steps.push(['the pointer can move from the button onto the note', open() === '0']);
+    mouse('pointerout', n0, null); tick(); steps.push(['it closes once the pointer has left both', open() === '']);
+    on.pointerover({ pointerType: 'touch', target: btns[1] }); steps.push(['a finger passing over opens nothing (a tap is a press)', open() === '']);
+    on.click({ target: btns[1] }); mouse('pointerout', btns[1], null); tick(); steps.push(['a press opens it and pins it: the pointer leaving does not close it', open() === '1']);
+    on.click({ target: btns[1] }); steps.push(['a second press closes it', open() === '']);
+    mouse('pointerover', btns[2]); on.click({ target: btns[2] }); mouse('pointerout', btns[2], null); tick(); steps.push(['a press on a note opened by hover pins it', open() === '2']);
+    docOn.pointerdown({ target: {} }); steps.push(['a press elsewhere closes it', open() === '']);
+    docOn.pointerdown({ target: {} }); steps.push(['a press elsewhere with nothing open changes nothing', open() === '']);
+    mouse('pointerover', btns[0]); on.click({ target: btns[3] }); steps.push(['one at a time', open() === '3']);
+    docOn.pointerdown({ target: notes[3] }); steps.push(['a press on the open note keeps it', open() === '3']);
+    on.click({ target: btns[3] });
+    on.focusin({ target: btns[4] }); steps.push(['focus from a press (not the keyboard) opens nothing', open() === '']);
+    btns[4].kbd = true; doc.activeElement = btns[4]; on.focusin({ target: btns[4] }); steps.push(['keyboard focus opens it', open() === '4']);
+    mouse('pointerover', btns[4]); mouse('pointerout', btns[4], null); tick(); steps.push(['a mouse passing over and off a keyboard-opened note leaves it open', open() === '4']);
+    focused = null; docOn.keydown({ key: 'Escape' }); steps.push(['Escape closes it and puts focus back on its button', open() === '' && focused === btns[4]]);
+    on.click({ target: btns[5] }); focused = null; docOn.keydown({ key: 'Escape' }); steps.push(['Escape closes a pinned note too, focus back on its button', open() === '' && focused === btns[5]]);
+    btns[6].kbd = true; on.focusin({ target: btns[6] }); on.focusout({ target: btns[6], relatedTarget: {} }); steps.push(['keyboard focus moving off both closes an unpinned note', open() === '']);
+    docOn.keydown({ key: 'Escape' }); docOn.keydown({ key: 'Enter' }); on.click({ target: { closest: () => null } }); steps.push(['Escape with nothing open, another key, a press outside a button: nothing changes', open() === '']);
+    steps.push(['a note opened on the screen is not scrolled', scrolled.length === 0]);
+    notes[0].getBoundingClientRect = () => ({ top: -40 }); mouse('pointerover', btns[0]); steps.push(['hover never scrolls, even with the note\'s top off the screen', scrolled.length === 0]);
+    on.click({ target: btns[0] }); steps.push(['a press with the note\'s top off the screen scrolls it into view (a phone, its button near the top)', scrolled.join() === ids[0]]);
+    on.click({ target: btns[0] });
+    steps.push(['aria-expanded always says whether its note is shown, aria-controls kept', closedRight() && btns.every((x, i) => x.attrs['aria-controls'] === ids[i])]);
+  } catch (e) { err = e; }
+  ok(!err, 'd bind() runs on the section' + (err ? ': ' + err.message : ''));
+  steps.forEach(([words, pass]) => ok(pass, 'd ' + words));
 }
 
 /* ---------- e. no slider moves the bars ---------- */

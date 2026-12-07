@@ -32,6 +32,9 @@
     compK: 1.5,     // decline length ∝ pace^compK: placeholder, Matthew to sign
     fsMax: 0.6,     // future science, slowing at "wild" 30 years after fsStart: placeholder, Matthew to sign
     fsStart: 2035,  // future science start year: placeholder, Matthew to sign
+    // plan 54 (hdlv2_ff_ht_science_v2): future science as Matthew's Claude page has it (its P, L597): the most it slows
+    // ageing, the cap, its start, the years it takes to arrive in full and its doubling time; Matthew to sign
+    SCIENCE_V2: { fsMax: 0.9, fsCap: 0.85, fsStart: 2030, fsSpan: 30, fsDouble: 7.5 },
     // share of the usual time together left when YOU are in each stage, by closeness: placeholder, Matthew to sign
     STAGE_TIME: { close: [1, 0.9, 0.65, 0.4, 0.05], distant: [1, 0.75, 0.45, 0.2, 0.02] },
     // hours a week together: American Time Use Survey pattern (no UK equivalent)
@@ -77,6 +80,8 @@
   var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), 3 = model 2's tables with plan 37's number rules, else 0.48.60's model
   var BARS2 = false; // plan 40 A9: the bar-maths proposal, rules R1-R3 (HDLV2_HT.bars_v2, option hdlv2_ff_ht_bars_v2, design v2 only); Matthew to sign
   var CAPS = false; // plan 47: the guard proposal, G1 and G2 in path3 (HDLV2_HT.caps, option hdlv2_ff_ht_caps, design v2 and model 3 only); Matthew to sign
+  var PATHS2 = false; // plan 54: yellow and orange follow the pace, the whole-end belt (HDLV2_HT.paths_v2, option hdlv2_ff_ht_paths_v2, model 3 with bars_v2); Matthew to sign
+  var SCI2 = false; // plan 54: future science as Matthew's Claude page (HDLV2_HT.science_v2, option hdlv2_ff_ht_science_v2, model 3); Matthew to sign
   function defaultPeople(you) {
     return [
       { id: 'p1', name: 'Spouse', rel: 'spouse', born: you.born + 5, sex: you.sex === 'F' ? 'M' : 'F', rate: 'same', sample: true },
@@ -109,12 +114,26 @@
   var rate0Of = function (p) { return p === S.you ? +S.you.rate0 : (p.rate === 'same' ? +S.you.rate0 : +p.rate); };
   var bioNow = function (p) { return p === S.you && S.you.bio !== '' && !isNaN(+S.you.bio) ? +S.you.bio : (NOW_F - p.born); };
   var fsFrac = function () { return S.fs / 100; };
-  function dividend(rate, fs) { var foundation = Math.max(0, Math.min(1, (1.6 - rate) / 0.9)); return K.fsMax * fs * (0.4 + 0.6 * foundation); }
+  // the future-science knobs in use: plan 54's (SCIENCE_V2) with its switch on, else today's two
+  var fsKnobs = function () { return SCI2 ? K.SCIENCE_V2 : K; };
+  function dividend(rate, fs) { var k = fsKnobs(), foundation = Math.max(0, Math.min(1, (1.6 - rate) / 0.9)), d = k.fsMax * fs * (0.4 + 0.6 * foundation); return k.fsCap ? Math.min(k.fsCap, d) : d; }
+  // plan 54: how much of science has arrived tau years after its start, doubling every fsDouble years, all of it after
+  // fsSpan (Matthew's sciGrowth, L599); sciArea is its running total, so a pace can be summed without a month loop
+  function sciGrowth(tau) { var k = K.SCIENCE_V2; return tau <= 0 ? 0 : Math.min(1, (Math.pow(2, tau / k.fsDouble) - 1) / (Math.pow(2, k.fsSpan / k.fsDouble) - 1)); }
+  function sciArea(tau) {
+    var k = K.SCIENCE_V2;
+    if (tau <= 0) return 0;
+    if (tau > k.fsSpan) return sciArea(k.fsSpan) + tau - k.fsSpan;
+    return (k.fsDouble / Math.LN2 * (Math.pow(2, tau / k.fsDouble) - 1) - tau) / (Math.pow(2, k.fsSpan / k.fsDouble) - 1);
+  }
+  // how far from today the month loops look: 140 years, 300 with plan 54's science (Matthew's own loop, L635)
+  var horizon = function () { return SCI2 ? 300 : 140; };
   // biological age at calendar t for pace r, starting pace r0 (recovery = shift response), fs = future-science fraction 0..1
   function bioAtRate(p, t, r, r0, fs) {
     var base = bioNow(p); if (t <= NOW_F) return base - r0 * (NOW_F - t);
     var acc;
-    if (!fs || t <= K.fsStart || NOW_F >= K.fsStart + 30) acc = r * (t - NOW_F);
+    if (SCI2) acc = r * ((t - NOW_F) - (fs ? dividend(r, fs) * (sciArea(t - K.SCIENCE_V2.fsStart) - sciArea(NOW_F - K.SCIENCE_V2.fsStart)) : 0));
+    else if (!fs || t <= K.fsStart || NOW_F >= K.fsStart + 30) acc = r * (t - NOW_F);
     else {
       var d = dividend(r, fs), T0 = Math.max(K.fsStart, NOW_F), T1 = K.fsStart + 30; acc = r * Math.max(0, T0 - NOW_F); var t1 = Math.min(t, T1);
       acc += r * ((t1 - T0) - d * (Math.pow(t1 - K.fsStart, 2) - Math.pow(T0 - K.fsStart, 2)) / (2 * 30)); if (t > T1) acc += r * (1 - d) * (t - T1);
@@ -176,7 +195,7 @@
   function multimorb(b) { var MM = K.MM; if (b <= 20) return 3; for (var i = 1; i < MM.length; i++) if (b <= MM[i][0]) { var a0 = MM[i - 1][0], v0 = MM[i - 1][1], a1 = MM[i][0], v1 = MM[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } return 92; }
   function difficulty(age, rate) { var d = 1 + Math.max(0, age - 30) / 8; d += Math.max(0, rate - 1) * 4; return Math.max(1, Math.min(10, d)); }
   function gainPotential(life) { var h = (5 - Math.min(5, Math.max(1, life))) / 4; return Math.round(100 * (1 - Math.exp(-2.2 * h)) / (1 - Math.exp(-2.2))); }
-  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : sci2(fs) ? path2(p, r, r0, fs) : null; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
+  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : sci2(fs) ? path2(p, r, r0, fs) : null; for (var t = NOW_F, T = NOW_F + horizon(); t < T; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
   // weeks of real time together, bucketed by YOUR stage
   function weeksTogether(p, mode) { // mode "new" | "ref"
     var rY = mode === 'new' ? rateOf(S.you) : rate0Of(S.you), r0Y = rate0Of(S.you), fs = mode === 'new' ? fsFrac() : 0;
@@ -184,7 +203,7 @@
     // model 3: the buyer's wait (S.delay; S.wait is the server's waiting line) on the new path only; loved ones never wait
     var hY = MODEL === 3 ? path3(S.you, rY, r0Y, fs, mode === 'new' ? +S.delay || 0 : 0) : null, hP = MODEL === 3 ? path3(p, rP, r0P, fs, 0) : null;
     var hrs = K.DEFAULT_HRS[p.rel] != null ? K.DEFAULT_HRS[p.rel] : 2, prof = K.STAGE_TIME[CLOSE[p.rel] || 'distant']; var out = [0, 0, 0, 0, 0];
-    for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) {
+    for (var t = NOW_F, T = NOW_F + horizon(); t < T; t += 1 / 12) {
       if (t < p.born) continue; var sy = hY ? stage3(S.you, hY, t, rY, r0Y, fs) : stageAtRate(S.you, t, rY, r0Y, fs), sp = hP ? stage3(p, hP, t, rP, r0P, fs) : stageAtRate(p, t, rP, r0P, fs); if (sy >= 6 || sp >= 6) break; if (sy === 0 || sp === 0) continue;
       out[sy - 1] += hrs * (52 / 12) * prof[sy - 1] * prof[sp - 1];
     }
@@ -201,7 +220,7 @@
   var paths3 = {}, paths3N = 0;
   function path3(p, r, r0, fs, D) {
     if (!(r < r0) || !(D > 0)) D = 0; // rule 1: a wait only costs, so a worse or equal path ignores it
-    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '') + (CAPS ? '|c' : '');
+    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '') + (CAPS ? '|c' : '') + (PATHS2 ? '|p' : '') + (SCI2 ? '|s' : '');
     if (paths3[key]) return paths3[key];
     var reach = 1, rp = r, bio = function (t) { return bioAtRate(p, t, r, r0, fs); };
     if (D > 0) { // the own pace until NOW + D, then the pace within reach; the years won back shrink with reach
@@ -217,7 +236,7 @@
     // the first month is above the line, so the count stops there even if the path dips under later: green that ends
     // never comes back (plan 38 Finding 5, Matthew's call).
     var q = split(p.sex, B), T0 = B + q[0], tg = NOW_F, skip = q[0] > 0 ? 0 : 1 / 12;
-    while (tg < NOW_F + 140 && bio(tg + skip) < T0) tg += 1 / 12;
+    while (tg < NOW_F + horizon() && bio(tg + skip) < T0) tg += 1 / 12;
     var w = q.slice(1), W = w[0] + w[1] + w[2] + w[3];
     var s = !fs || NOW_F >= K.fsStart + 30 ? 0 : dividend(rp, fs) * Math.max(0, Math.min(1, (tg - K.fsStart) / 30));
     var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];
@@ -226,19 +245,33 @@
     // R1, a cap: a better pace never gives orange more years than today's path; the years over go to yellow, so the
     // years after green keep their total (test M1). With science, R2 below starts from this capped path.
     if (BARS2 && r < r0 && !fs) { var o = path3(p, r0, r0, 0, 0).d[1]; if (d[1] > o) { d[0] += d[1] - o; d[1] = o; } }
-    if ((BARS2 || CAPS) && fs) { // the path without science, plus the years science adds here
+    // plan 54 (paths_v2; Matthew's call, 23:00 and 26:24): yellow and orange follow the pace, today's years x the pace within
+    // reach / today's pace, so they shrink at a better pace and grow at a worse one; green, red and grey as computed. With
+    // science, the path without it (below) carries this.
+    if (PATHS2 && !fs && r !== r0) { var t1 = path3(p, r0, r0, 0, 0).d; d[0] = t1[0] * rp / r0; d[1] = t1[1] * rp / r0; }
+    if (SCI2 && fs) { // plan 54: science slows every later stage as Matthew's page does (L644-646): each lasts until its
+      // years without science are lived at 1 - dividend x growth, month by month from where it starts
+      var h1 = path3(p, r, r0, 0, D), dv = dividend(rp, fs), from = tg;
+      d = h1.d.map(function (need) {
+        for (var t = from, left = isFinite(need) ? need : 0; left > 0;) { var v = 1 - dv * sciGrowth(t - K.SCIENCE_V2.fsStart); if (left <= v / 12) { t += left / v; break; } t += 1 / 12; left -= v / 12; }
+        var len = t - from; from = t; return len;
+      });
+    } else if ((BARS2 || CAPS) && fs) { // the path without science, plus the years science adds here
       var h0 = path3(p, r, r0, 0, D);
       // G2 (plan 47): science adds green years only, so the years needing help never grow with it; the green end is
       // the one science gives, never earlier than without it
       if (CAPS) { tg = Math.max(tg, h0.tg); d = h0.d.slice(); }
       else { var a = shareAdded(Math.max(0, tg - h0.tg)); tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; }); } // R2: shared out
     }
-    if (r < r0) d[0] += Math.max(0, path3(p, r0, r0, fs, 0).tg - tg); // rule 2's belt: a healthier path never ends sooner (never fires: test d)
+    if (r < r0) { // rule 2's belt: a healthier path never ends sooner (never fires: test d); plan 54 (paths_v2): its whole end
+      var t2 = path3(p, r0, r0, fs, 0), all = function (h) { return h.tg + h.d[0] + h.d[1] + h.d[2] + h.d[3]; };
+      d[0] += Math.max(0, PATHS2 ? all(t2) - all({ tg: tg, d: d }) : t2.tg - tg);
+    }
     // G1 (plan 47): no path ends after the person's 100th year (110th with science at "wild"), or before the national
     // table's years for a 100-year-old from today; the years over come out of green first, the later stages shrink in
     // proportion only when they alone pass it. cut: the age it stops at, for the page's note; 0 = not cut
     var cut = 0;
-    if (CAPS) {
+    if (CAPS && !(SCI2 && fs)) { // plan 54: a path with its science has no ceiling (Matthew's page; Quim, "by design")
       var lim = Math.max(p.born + 100 + 10 * (fs || 0), NOW_F + ex(p.sex, 100)), later = d[0] + d[1] + d[2] + d[3], over = tg + later - lim;
       if (over > 0) {
         var green = Math.min(over, Math.max(0, tg - NOW_F)); tg -= green; over -= green; cut = lim - p.born;
@@ -362,14 +395,16 @@
     return '<button type="button" class="ht-prof" style="--c:' + p.c + '" data-r="' + p.r + '" aria-pressed="' + (Math.abs(p.r - rate) < 0.005) + '">' + iconHtml(p.icon) + ' <b>' + p.n + '</b> <span class="ht-prof-r">' + p.r.toFixed(2) + '×</span> <small>' + p.d + '</small></button>';
   }
   // Years needing help as one stacked bar: orange, red, grey, each its share of the bar (the numbers are in the list under it).
-  function depBarHtml(y) {
+  // Plan 54 (paths_v2): with ref, today's path's years needing help, the bar is t / max(t, ref) of the full width.
+  function depBarHtml(y, ref) {
     var v = [y.orange, y.red, y.grey], t = v[0] + v[1] + v[2];
     if (!(t > 0)) return '';
-    return '<div class="ht-sbar ht-depbar" aria-hidden="true">' + v.map(function (n, i) { return '<i style="--c:' + STAGES[i + 2].c + ';--w:' + (100 * n / t).toFixed(2) + '%"></i>'; }).join('') + '</div>';
+    return '<div class="ht-sbar ht-depbar"' + (PATHS2 && ref > 0 ? ' style="width:' + (100 * t / Math.max(t, ref)).toFixed(2) + '%"' : '') + ' aria-hidden="true">' + v.map(function (n, i) { return '<i style="--c:' + STAGES[i + 2].c + ';--w:' + (100 * n / t).toFixed(2) + '%"></i>'; }).join('') + '</div>';
   }
   // The filled part of a slider's track: --p, read by the CSS gradient, is where the thumb sits (the theme strips the native look).
   function paintRange(el) { if (el) el.style.setProperty('--p', (100 * (el.value - el.min) / (el.max - el.min)).toFixed(1) + '%'); }
-  var fsLabel = function (v) { return v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild'; };
+  // plan 54 (science_v2): the Claude page's words start with a capital ("Off", "Cautious", …)
+  var fsLabel = function (v) { var w = v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild'; return SCI2 ? w[0].toUpperCase() + w.slice(1) : w; };
 
   /* ---------- the page shell (DA5: no Settings tab, two zoom bands, science only when switched on) ---------- */
   function shellHtml(cfg) {
@@ -858,7 +893,8 @@
   }
 
   /* ---------- boot ---------- */
-  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); CAPS = MODEL === 3 && !!(cfg && cfg.caps === true); S = fresh(cfg || {}); hover = null; return S; }
+  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); CAPS = MODEL === 3 && !!(cfg && cfg.caps === true);
+    PATHS2 = MODEL === 3 && BARS2 && !!(cfg && cfg.paths_v2 === true); SCI2 = MODEL === 3 && !!(cfg && cfg.science_v2 === true); S = fresh(cfg || {}); hover = null; return S; }
   function boot() {
     rootEl = document.getElementById('hdlv2-ht-root');
     if (!rootEl) return;
@@ -930,6 +966,7 @@
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,
     brandRowHtml: brandRowHtml, fragmentPrac: fragmentPrac, loadBrand: loadBrand,
+    dividend: dividend, sciGrowth: sciGrowth, fsKnobs: fsKnobs, fsLabel: fsLabel,
     ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, stageAtRate: stageAtRate, path3: path3, ceilingAge: ceilingAge, difficulty: difficulty, waitCost: waitCost, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
