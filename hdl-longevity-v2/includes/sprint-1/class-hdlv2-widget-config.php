@@ -724,6 +724,20 @@ class HDLV2_Widget_Config {
             error_log( '[HDLV2 paid-stage1] lead not saved for ticket ' . $ticket_id . ' — ticket released.' );
             return new WP_Error( 'lead_not_saved', 'We could not save your answers. Please try again in a moment; your personal link still works.', array( 'status' => 500 ) );
         }
+        // Plan 53 — the row as this post wrote it, read once: the consent key and the buy pass below
+        // are both signed over it, so a later post that replaces the row (one row per address) ends
+        // both. With a ticket it is read before the COMMIT, inside the claim's transaction, so another
+        // post for the same address cannot land between the write and the read.
+        $link_ticket = $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' );
+        $pass_on     = HDLV2_Offer::browser_pass_on( $practitioner_id );
+        $stored      = null;
+        if ( $lead_id && ( $link_ticket || $pass_on ) ) {
+            global $wpdb;
+            $stored = $wpdb->get_row( $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
+                (int) $lead_id
+            ) );
+        }
         if ( $ticket_id ) {
             $wpdb->query( 'COMMIT' );
         }
@@ -802,18 +816,6 @@ class HDLV2_Widget_Config {
             'rate'    => $rate,
         );
         set_transient( $dedupe_key, $public_response, 60 );
-        // Plan 53 — the row as stored now, read once: the consent key and the buy pass below are both
-        // signed over it, so a later post that replaces the row (one row per address) ends both.
-        $link_ticket = $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' );
-        $pass_on     = HDLV2_Offer::browser_pass_on( $practitioner_id );
-        $stored      = null;
-        if ( $link_ticket || $pass_on ) {
-            global $wpdb;
-            $stored = $wpdb->get_row( $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
-                (int) $lead_id
-            ) );
-        }
         // v0.48.34 — the key the consent card needs, only in this reply to the browser that
         // sent the answers: never cached, so a repeat post with the same email gets none.
         if ( $link_ticket ) {

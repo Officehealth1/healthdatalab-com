@@ -22,6 +22,11 @@ class VerifyWpdb extends FakeWpdb {
         if ( false !== strpos( $sql, 'SELECT fp.client_name' ) ) return $this->owner_name;
         return parent::get_var( $sql );
     }
+    public $on_commit = null; // plan 53: another post for the same address, landing as this request commits
+    public function query( $sql ) {
+        if ( 'COMMIT' === $sql && $this->on_commit ) { $f = $this->on_commit; $this->on_commit = null; $f( $this ); }
+        return parent::query( $sql );
+    }
     public function get_row( $sql ) {
         if ( preg_match( '/FROM wp_hdlv2_widget_leads WHERE id = (\d+)/', $sql, $m ) ) {
             $this->queries[] = $sql;
@@ -109,6 +114,22 @@ check( 'T3.3b the row is read once, after the write (plan 53)', 1 === $reads );
 $other = stored_lead( $w );
 $other->stage1_data = json_encode( array_merge( json_decode( $other->stage1_data, true ), array( 'q3' => '1' ) ) );
 check( 'T3.3c one answer different in the row → another key', HDLV2_Timeline_Links::consent_key( 88, $other ) !== $r['link_key'] );
+// Plan 53 (security review of part 1, below the bar): the key is made over this request's own write. Another post for
+// the same address that lands after the commit (the open check keeps the row's ticket) must not be what the key covers.
+$w = setup();
+$w->invite = invite_row( array( 'id' => 92, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$w->on_commit = function ( $db ) {
+    $own = $db->inserts_into( 'hdlv2_widget_leads' );
+    $other = json_decode( end( $own )['data']['stage1_data'], true );
+    $other['q3'] = '1' === (string) ( $other['q3'] ?? '' ) ? '5' : '1';
+    $db->updates[] = array( 'table' => 'wp_hdlv2_widget_leads', 'data' => array( 'stage1_data' => json_encode( $other ), 'rate_of_ageing' => 1.31 ), 'where' => array( 'id' => $db->insert_id ) );
+};
+$r5 = post_lead( lead_params( 'sam@example.test', TOKEN ) );
+$mine = stored_lead( $w );
+check( 'T3.3d another post landing as this one commits: the key covers this request\'s own answers, not the other\'s', isset( $r5['link_key'] ) && HDLV2_Timeline_Links::consent_key( 92, $mine ) === $r5['link_key'] );
+$w = setup();
+$w->invite = invite_row( array( 'id' => 88, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = post_lead( lead_params( 'sam@example.test', TOKEN ) );
 // Plan 51 B/D — the post tells the link its ticket was used: one write, keyed on the ticket, only an invited link with no lead.
 $tied = function ( $w ) { return array_values( array_filter( $w->updates, function ( $u ) { return 'wp_hdlv2_timeline_links' === $u['table']; } ) ); };
 $t    = $tied( $w );
