@@ -15,13 +15,30 @@ $src = dirname( __DIR__, 2 ) . '/includes/sprint-2c/class-hdlv2-timeline-links.p
 if ( ! file_exists( $src ) ) { check( 'class-hdlv2-timeline-links.php exists', false ); done(); }
 require_once $src;
 
-/** The full-report fake, plus the one read link_from() makes. */
+/** The full-report fake, plus the one read link_from() makes and the lead row as stored (plan 53: the key is made over it). */
 class VerifyWpdb extends FakeWpdb {
     public $owner_name = 'Quim Test';
     public function get_var( $sql ) {
         if ( false !== strpos( $sql, 'SELECT fp.client_name' ) ) return $this->owner_name;
         return parent::get_var( $sql );
     }
+    public function get_row( $sql ) {
+        if ( preg_match( '/FROM wp_hdlv2_widget_leads WHERE id = (\d+)/', $sql, $m ) ) {
+            $this->queries[] = $sql;
+            $ins = $this->inserts_into( 'hdlv2_widget_leads' );
+            $row = $ins ? (object) ( end( $ins )['data'] + array( 'id' => (int) $m[1], 'visitor_phone' => null ) ) : null;
+            foreach ( $this->updates as $u ) {
+                if ( $row && 'wp_hdlv2_widget_leads' === $u['table'] && (int) ( $u['where']['id'] ?? 0 ) === (int) $m[1] ) { foreach ( $u['data'] as $k => $v ) { $row->$k = $v; } }
+            }
+            return $row;
+        }
+        return parent::get_row( $sql );
+    }
+}
+/** The lead row as the reply's one read sees it: what was written, with its id. */
+function stored_lead( $w ) {
+    $ins = $w->inserts_into( 'hdlv2_widget_leads' );
+    return (object) ( end( $ins )['data'] + array( 'id' => $w->insert_id, 'visitor_phone' => null ) );
 }
 function setup() {
     global $wpdb;
@@ -86,7 +103,12 @@ $r = post_lead( lead_params( 'sam@example.test', TOKEN ) );
 $leads = $w->inserts_into( 'hdlv2_widget_leads' );
 check( 'T3.1 the public path: a pending lead, no form_token, no client record', is_array( $r ) && empty( $r['form_token'] ) && 1 === count( $leads ) && 0 === count( $w->inserts_into( 'hdlv2_form_progress' ) ) );
 check( 'T3.2 the ticket is claimed and the lead carries its id', 'completed' === $w->invite->status && 88 === (int) ( $leads[0]['data']['invite_id'] ?? 0 ) );
-check( 'T3.3 the reply carries the consent key for this lead', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, $w->insert_id, 44, 'male' ) === $r['link_key'] );
+check( 'T3.3 the reply carries the consent key for this lead, made over the row as stored', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, stored_lead( $w ) ) === $r['link_key'] );
+$reads = count( preg_grep( '/FROM wp_hdlv2_widget_leads WHERE id = /', $w->queries ) );
+check( 'T3.3b the row is read once, after the write (plan 53)', 1 === $reads );
+$other = stored_lead( $w );
+$other->stage1_data = json_encode( array_merge( json_decode( $other->stage1_data, true ), array( 'q3' => '1' ) ) );
+check( 'T3.3c one answer different in the row → another key', HDLV2_Timeline_Links::consent_key( 88, $other ) !== $r['link_key'] );
 // Plan 51 B/D — the post tells the link its ticket was used: one write, keyed on the ticket, only an invited link with no lead.
 $tied = function ( $w ) { return array_values( array_filter( $w->updates, function ( $u ) { return 'wp_hdlv2_timeline_links' === $u['table']; } ) ); };
 $t    = $tied( $w );

@@ -1,9 +1,14 @@
 <?php
 /**
  * Plan 51 B — one person invited by two clients of the same practitioner, with the same address. A lead is one row
- * per address and practitioner, so their second Stage 1 moves the lead on to the second link's ticket; the first
- * link must still take their yes. The link learns its lead when its ticket is used (HDLV2_Timeline_Links::ticket_used,
- * called by the lead POST: scenario-verify T3.7), not only at the yes.
+ * per address and practitioner, so their second Stage 1 moves the lead on to the second link's ticket. The link
+ * learns its lead when its ticket is used (HDLV2_Timeline_Links::ticket_used, called by the lead POST:
+ * scenario-verify T3.7), not only at the yes.
+ *
+ * Plan 53 changed B1.5: the first link no longer takes their yes. Its key was made over the answers it received, and
+ * the second answers replaced them; the link's own lead is followed only once the link is accepted. Otherwise the
+ * inviter, who can answer their own link with someone else's address, could say yes for that person
+ * (scenario-forged-yes). The first link runs out by itself; the yes on the second stands (B1.8).
  *
  * Run:  php scenario-two-links.php   (self-asserting, exit 0/1)
  */
@@ -27,11 +32,12 @@ check( 'B1.3 a wrong key on A → the same 404 body, nothing shared', gone( cons
 check( 'B1.4 B\'s key on A → the same 404 body', gone( consent( $tok_a, $key_b, 'yes' ) ) );
 $r = consent( $tok_a, $key_a, 'yes' );
 $l = $w->links[ $a ];
-check( 'B1.5 yes on A with A\'s key → accepted (was the 404 body)', 200 === status_of( $r ) && 'accepted' === ( body_of( $r )['status'] ?? '' ) && 'accepted' === $l->status );
-check( 'B1.6 the three values equal the lead\'s as it stands', (float) $lead->rate_of_ageing == $l->shared_rate && (int) $lead->visitor_age === (int) $l->shared_age && 'F' === $l->shared_sex );
-check( 'B1.7 two mails, to A\'s inviter and to the person', 2 === count( $GLOBALS['mails'] ) && 'team+owner@irislab.com' === $GLOBALS['mails'][0]['to'] && SAM === $GLOBALS['mails'][1]['to'] );
+check( 'B1.5 yes on A with A\'s key → the 404 body (plan 53: the answers it was keyed over were replaced through B)', gone( $r ) && 'invited' === $l->status );
+check( 'B1.6 nothing crossed onto A', null === $l->shared_rate && null === $l->shared_age && null === $l->shared_sex );
+check( 'B1.7 no mail', ! $GLOBALS['mails'] );
 $r = consent( $tok_b, $key_b, 'yes' );
-check( 'B1.8 then yes on B with B\'s key → accepted too', 200 === status_of( $r ) && 'accepted' === $w->links[ $b ]->status && (int) $w->links[ $b ]->lead_id === (int) $lead->id );
+check( 'B1.8 yes on B with B\'s key → accepted, with the lead as it stands', 200 === status_of( $r ) && 'accepted' === $w->links[ $b ]->status && (int) $w->links[ $b ]->lead_id === (int) $lead->id
+    && (float) $lead->rate_of_ageing == $w->links[ $b ]->shared_rate && 'F' === $w->links[ $b ]->shared_sex );
 foreach ( array( OWNER_T => 'A\'s', OTHER_T => 'B\'s' ) as $t => $who ) {
     $json = json_encode( body_of( HDLV2_Timeline_Links::rest_list( owner_req( array(), $t ) ) ) );
     check( "B1.9 $who inviter's list shows no lead and no address", false === strpos( $json, 'lead' ) && false === strpos( $json, 'sam@' ) && false === strpos( $json, 'example.test' ) && false === strpos( $json, (string) $lead->id ) );
