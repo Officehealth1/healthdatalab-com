@@ -2,7 +2,7 @@
 /** Family pack suite (v0.48.35). Standalone, no WP, no DB. php tests/healthspan-timeline-pack/test-pack.php */
 $php  = escapeshellarg( PHP_BINARY );
 $fail = 0;
-$files = array( 'scenario-migration.php', 'scenario-pack.php', 'scenario-seat-consent.php', 'scenario-existing-report.php', 'scenario-cleanup.php', '../healthspan-timeline-links/scenario-enumeration.php' );
+$files = array( 'scenario-migration.php', 'scenario-pack.php', 'scenario-seat-consent.php', 'scenario-existing-report.php', 'scenario-cleanup.php', 'scenario-inbox-proof-seat.php', '../healthspan-timeline-links/scenario-enumeration.php' );
 foreach ( $files as $f ) {
     $out = array();
     exec( $php . ' ' . escapeshellarg( __DIR__ . '/' . $f ) . ' 2>&1', $out, $code );
