@@ -105,7 +105,7 @@ if (v62) {
   ctx.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };
   M.copyLink(inp, btn, note);
   var pageDone = new Promise((resolve) => setTimeout(() => {
-    ok(btn.textContent === 'Copy' && note.textContent === 'Copy did not work here. Press and hold the link to copy it.' && inp.selected,
+    ok(btn.textContent === 'Copy' && note.textContent === 'Copy did not work here. Press and hold the message to copy it.' && inp.selected,
       'a refused copy: the button stays "Copy", the note says so, the text stays selected');
     const btn2 = { textContent: 'Copy' }, note2 = { textContent: 'old' };
     ctx.navigator = { clipboard: { writeText: () => Promise.resolve() } };
