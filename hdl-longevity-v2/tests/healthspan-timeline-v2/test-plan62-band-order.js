@@ -101,8 +101,8 @@ console.log('--- S1 the band');
   const media = (css.split('@media (max-width:940px){')[1] || '');
   ok(/max-width:1200px!important/.test(rule(P + ' .et_pb_row')) && /padding:26px 24px 0!important/.test(rule(P + ' .et_pb_row')) && /align-items:center!important/.test(rule(P + ' .et_pb_row')), 'S1 the band row, this page only: on the Timeline\'s content box (1200 px, 24 px sides), items centred');
   ok(/height:27px!important/.test(rule(P + ' .et_pb_image img')), 'S1 the HealthDataLab logo 27 px high (40 % of 68), this page only');
-  ok(/height:34px/.test(rule('.htv2-band-logo')) && /margin-left:auto/.test(rule('.htv2-band-logo')), 'S1 the practitioner logo 34 px (1.25 x 27), at the row\'s end');
-  ok(media.indexOf(P + ' .et_pb_image img{height:20px!important}') !== -1 && media.indexOf('.htv2-band-logo{height:25px}') !== -1 && media.indexOf(P + ' .et_pb_row{padding:26px 16px 0!important}') !== -1, 'S1 at 940 px and below: 20 px and 25 px, 16 px sides as the Timeline');
+  ok(/height:34px/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')) && /margin-left:auto/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')), 'S1 the practitioner logo 34 px (1.25 x 27), at the row\'s end');
+  ok(media.indexOf(P + ' .et_pb_image img{height:20px!important}') !== -1 && media.indexOf('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{height:25px}') !== -1 && media.indexOf(P + ' .et_pb_row{padding:26px 16px 0!important}') !== -1, 'S1 at 940 px and below: 20 px and 25 px, 16 px sides as the Timeline');
   ok(!/^\s*\.et-l--header|[},]\s*\.et-l--header/m.test(css), 'S2 no rule reaches the header band without the page\'s own prefix');
 }
 

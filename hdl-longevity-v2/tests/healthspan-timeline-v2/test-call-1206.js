@@ -384,8 +384,8 @@ console.log('--- V6 group');
   ok(!!G, 'V6 the page boots with a family pack' + (g.err ? ': ' + g.err.message : ''));
   if (G) {
     ok(!!G.$('#htv2-editor') && !G.$('#ht-group') && !/Group by relationship/.test(G.root.textContent) && !G.root.querySelector('.htv2-group'), 'V6 no #ht-group, no "Group by relationship", no group headings');
-    const order = G.root.querySelectorAll('.htv2-others .htv2-lane').map(l => l.dataset.lane), want = people.slice().sort((x, y) => x.born - y.born).map(p => p.id);
-    ok(order.join() === want.join(), 'V6 with group: true kept, the lanes are one list by year of birth (' + order.join(', ') + ')');
+    const order = G.root.querySelectorAll('.htv2-others .htv2-lane').map(l => l.dataset.lane), want = people.map(p => p.id); // plan 62 (Matthew, 12-07): the list's own order; was by year of birth
+    ok(order.join() === want.join(), 'V6 with group: true kept, the lanes are one list in the people list\'s own order (plan 62) (' + order.join(', ') + ')');
     ok(G.V.keepOf().group === true, 'V6 the kept value is written back unchanged (group: true)');
   }
   ok(!/\.htv2-group\{|ht-group-btn/.test(css), 'V6 the group\'s two style rules are gone');
@@ -568,7 +568,7 @@ console.log('--- V11 no small line under the block');
 /* ---------- V12: nothing else moved ---------- */
 console.log('--- V12 nothing else moved');
 {
-  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '75e2b6a18a399fbaf91a3e82e50018dc', 'the number model', 'build 54\'s with plan 53 merged in (plan 54 changed it on purpose: hdlv2_ff_ht_paths_v2 and hdlv2_ff_ht_science_v2, off unless set; test-call-1206b-guard.js pins the numbers off; plan 53: the links rows and box, no number; plan 58: one word in the refused-copy note, no number)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'a4ec38e13bc6b21bd3f84ee48b635327', 'the traj file', 'build 54\'s (plan 54 added bump() and lift(); arc() unchanged, test-call-1206b-guard.js)'],
+  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '3e75dcf508ad7e00fa8e636d8b497491', 'the number model', 'build 54\'s with plan 53 merged in (plan 54 changed it on purpose: hdlv2_ff_ht_paths_v2 and hdlv2_ff_ht_science_v2, off unless set; test-call-1206b-guard.js pins the numbers off; plan 53: the links rows and box, no number; plan 58: one word in the refused-copy note, no number; plan 62: the practitioner line, no number)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'a4ec38e13bc6b21bd3f84ee48b635327', 'the traj file', 'build 54\'s (plan 54 added bump() and lift(); arc() unchanged, test-call-1206b-guard.js)'],
     ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'],
     ['assets/js/hdlv2-healthspan-timeline-invest.js', 'd43357cf894aded6c1b2a60dd58922e3', 'the invest file', 'build 54\'s (plan 54 changed it on purpose: the notes as pop-ups; test-call-1205-invest.js d)']];
   PIN.forEach(([f, h, words, at]) => ok(md5(f) === h, 'V12 ' + words + ' is byte for byte ' + (at || 'build 44\'s') + ' (' + f + ' ' + md5(f) + ')'));
