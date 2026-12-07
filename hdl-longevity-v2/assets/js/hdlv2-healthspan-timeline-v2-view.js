@@ -58,7 +58,6 @@
   var dividend = M.dividend, fsLabel = M.fsLabel; // plan 54: one home each, the model's (they read its science switch)
   function derivedBio() { return Math.round(S.you.rate0 * (NOW_Y - S.you.born) * 10) / 10; }
   var others = function () { return S.people.concat((S.links || []).map(function (l) { return M.linkedPerson(l, S.you); })); };
-  var byBorn = function (a, b) { return a.born - b.born; };
   var alive = function (st) { return st >= 1 && st <= 5; }; // 0 = not born yet, 6 = past the end
 
   /* ---------- figures ---------- */
@@ -480,7 +479,7 @@
       + '<p class="htv2-box-line">' + esc(head) + ' · <b class="htv2-wk">' + W + '</b>' + unit + ' together</p></div>';
   }
   function lanesHtml() {
-    var preview = S.mode === 'preview', rest = others().sort(byBorn), to = laneEnd([S.you].concat(rest)), n = to - NOW_Y;
+    var preview = S.mode === 'preview', rest = others(), to = laneEnd([S.you].concat(rest)), n = to - NOW_Y;
     var axis = '<span style="left:0">today</span>', boxes = rest.map(boxHtml).join('');
     // the first decade only from 12 % in: room for "today" on the narrower lane ruler
     for (var y = Math.ceil(NOW_Y / 10) * 10; y < to; y += 10) { var x = 100 * (y - NOW_Y) / n; if (x >= 12) axis += '<span style="left:' + x.toFixed(2) + '%">' + y + '</span>'; }
@@ -491,6 +490,21 @@
       + (!rest.length ? '' : preview ? veil(boxes, 'htv2-boxes') : '<div class="htv2-boxes">' + boxes + '</div>')
       + '<p class="htv2-note">' + esc(preview ? M.sampleNote(S.people, 'preview')
         : S.people.length && S.people.every(function (p) { return p.sample === true; }) ? 'Sample people. Press Edit people to change them or add your own.' : '') + '</p>';
+  }
+
+  // plan 62 (Matthew's call, 12-07): the practitioner's logo at the end of the site's header band, this page only (the
+  // stylesheet lays the band on the page's content edges). Divi's Theme Builder row has no hook; no such row (another
+  // theme or layout) = the logo stays in the line, as before; so does a browser without :has(), where the band's rules
+  // would not apply. A logo that does not load takes itself away. Named only when no line names the practitioner.
+  function showBrand(el, prac) {
+    var row = /^https:\/\//i.test(prac.logo || '') && root.CSS && CSS.supports('selector(:has(a))') && document.querySelector('.et-l--header .et_pb_row');
+    if (row) {
+      var img = document.createElement('img');
+      img.className = 'htv2-band-logo'; img.alt = prac.name ? '' : 'Practitioner logo'; img.decoding = 'async';
+      img.onerror = function () { img.remove(); };
+      img.src = prac.logo; row.appendChild(img);
+    }
+    el.innerHTML = M.brandRowHtml(row ? { name: prac.name } : prac);
   }
 
   /* ---------- the editor (full mode) ---------- */
@@ -848,7 +862,7 @@
 
     var brand = $('#htv2-brand'), pracId = cfg.mode !== 'full' && cfg.rest ? M.fragmentPrac(root.location.hash) : '';
     if ((cfg.prac && cfg.prac.name) || pracId) brand.className = 'ht-brand-wait'; // the row's height held before it lands: no layout shift
-    if (cfg.prac) brand.innerHTML = M.brandRowHtml(cfg.prac); else if (pracId) M.loadBrand(String(cfg.rest), pracId, brand);
+    if (cfg.prac) showBrand(brand, cfg.prac); else if (pracId) M.loadBrand(String(cfg.rest), pracId, brand, function (p) { showBrand(brand, p); });
 
     var rate = $('#htv2-rate');
     M.paintRange(rate); // today's track fill (--p), the theme strips the native look
@@ -904,7 +918,7 @@
   root.HDLV2HealthspanTimelineV2 = {
     STAGES: STAGES, use: use, pageHtml: pageHtml, figures: figures, barScale: barScale, laneStages: laneStages, laneHtml: laneHtml,
     editorHtml: editorHtml, applyEdit: applyEdit, restoreInto: restoreInto, keepOf: keepOf, derivedBio: function () { return derivedBio(); },
-    dividend: dividend, fsLabel: fsLabel, rateNote: rateNote, placeLabel: placeLabel
+    dividend: dividend, fsLabel: fsLabel, rateNote: rateNote, placeLabel: placeLabel, showBrand: showBrand
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

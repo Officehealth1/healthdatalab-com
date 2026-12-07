@@ -247,7 +247,7 @@ if (has('sampleNote') && has('defaultPeople') && has('cleanPerson')) {
 ok(has('brandRowHtml'), 'B2 brandRowHtml exposed');
 if (has('brandRowHtml')) {
   const br = M.brandRowHtml({ name: "Matthew D'haemer", logo: 'https://stby.test/logo.png' });
-  ok(/<img [^>]*src="https:\/\/stby\.test\/logo\.png"[^>]*alt=""/.test(br) && br.replace(/<[^>]+>/g, '').indexOf('Your practitioner · Matthew D&#39;haemer') !== -1, 'B2 the logo (decorative) and "Your practitioner · <name>", escaped');
+  ok(/<img [^>]*src="https:\/\/stby\.test\/logo\.png"[^>]*alt=""/.test(br) && br.replace(/<[^>]+>/g, '').indexOf('Practitioner · Matthew D&#39;haemer') !== -1 && !/Your/.test(br), 'B2 the logo (decorative) and "Practitioner · <name>" (plan 62: no "Your"), escaped');
   ok(!/<img/.test(M.brandRowHtml({ name: 'Ana', logo: 'javascript:alert(1)' })) && /Ana/.test(M.brandRowHtml({ name: 'Ana', logo: '' })), 'B2 no https logo → the name alone');
   ok(M.brandRowHtml({ name: '', logo: 'https://stby.test/logo.png' }) === '' && M.brandRowHtml(null) === '', 'B2 no name → nothing');
 }
@@ -440,7 +440,7 @@ async function brandLookup() {
   const json = (body, okFlag = true) => ({ ok: okFlag, json: () => Promise.resolve(body) });
   const good = json({ config: { practitioner_name: 'Matthew', logo_url: 'https://stby.test/l.png' } });
   let r = await run(good, false);
-  ok(/Your practitioner · <b>Matthew<\/b>/.test(r.el.innerHTML) && r.calls.length === 1 && r.calls[0][0] === 'https://stby.test/wp-json/hdl-v2/v1/widget/public-config?practitioner_id=122' && r.calls[0][1].credentials === 'omit' && r.timers[0].ms === 1500 && !r.timers[0].live, 'B4 an answer inside 1.5 s fills the brand row (no cookies sent; the timer is cleared)');
+  ok(/>Practitioner · <b>Matthew<\/b>/.test(r.el.innerHTML) && r.calls.length === 1 && r.calls[0][0] === 'https://stby.test/wp-json/hdl-v2/v1/widget/public-config?practitioner_id=122' && r.calls[0][1].credentials === 'omit' && r.timers[0].ms === 1500 && !r.timers[0].live, 'B4 an answer inside 1.5 s fills the brand row (no cookies sent; the timer is cleared)');
   r = await run(good, true);
   ok(r.el.innerHTML === '', 'B4 an answer after 1.5 s is ignored');
   r = await run(json({ config: null }), false);

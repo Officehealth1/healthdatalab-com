@@ -635,15 +635,16 @@
   function brandRowHtml(prac) {
     if (!prac || !prac.name) return '';
     var logo = /^https:\/\//i.test(prac.logo || '') ? '<img src="' + esc(prac.logo) + '" alt="" height="28" decoding="async">' : '';
-    return '<p class="ht-brand">' + logo + '<span>Your practitioner · <b>' + esc(prac.name) + '</b></span></p>';
+    return '<p class="ht-brand">' + logo + '<span>Practitioner · <b>' + esc(prac.name) + '</b></span></p>';
   }
   // The open page (fragment) asks the widget's own public config, once, fail-silent; after 1.5 s the answer is ignored.
-  function loadBrand(rest, id, el) {
+  // plan 62: draw(prac), when given, places it (the new page's band); without it, the line as before.
+  function loadBrand(rest, id, el, draw) {
     if (typeof fetch !== 'function') return;
     var late = false, t = setTimeout(function () { late = true; }, 1500);
     fetch(rest + 'widget/public-config?practitioner_id=' + id, { credentials: 'omit', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { clearTimeout(t); var c = j && j.config; if (!late && c) el.innerHTML = brandRowHtml({ name: c.practitioner_name, logo: c.logo_url }); }, function () { clearTimeout(t); });
+      .then(function (j) { clearTimeout(t); var c = j && j.config; if (!late && c) { var p = { name: c.practitioner_name, logo: c.logo_url }; if (draw) draw(p); else el.innerHTML = brandRowHtml(p); } }, function () { clearTimeout(t); });
   }
   function renderStatic(cfg) {
     $('#ht-title').textContent = cfg.title || 'Healthspan Timeline';
