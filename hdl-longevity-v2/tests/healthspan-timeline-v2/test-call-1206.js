@@ -566,7 +566,7 @@ console.log('--- V11 no small line under the block');
 /* ---------- V12: nothing else moved ---------- */
 console.log('--- V12 nothing else moved');
 {
-  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', 'ae2ccb329dddfe0f79c6442887b4fd26', 'the number model', 'build 47\'s (plan 47 changed it on purpose: the guard, off unless HDLV2_HT.caps; test-guard.js Y3 pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
+  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '35ff0e97d7f50d4072c30547f823e9ea', 'the number model', 'plan 53\'s (plan 47 changed it on purpose: the guard, off unless HDLV2_HT.caps; test-guard.js Y3 pins the numbers off; plan 53 the links rows and box, no number)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
     ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'],
     ['assets/js/hdlv2-healthspan-timeline-invest.js', '72d06f7fca99ef2354bf64e4fb8e8860', 'the invest file']];
   PIN.forEach(([f, h, words, at]) => ok(md5(f) === h, 'V12 ' + words + ' is byte for byte ' + (at || 'build 44\'s') + ' (' + f + ' ' + md5(f) + ')'));

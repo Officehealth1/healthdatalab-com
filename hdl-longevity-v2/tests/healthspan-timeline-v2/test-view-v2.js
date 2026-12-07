@@ -317,6 +317,13 @@ page = V.pageHtml(P.cfg);
 ok(page.includes('data-lane="L4"') && !page.includes('ht-group') && !page.includes('Group by relationship'), 'l a shared link draws its own lane; the family pack shows no group switch (plan 45)');
 V.use(P.S, P.cfg, { links: false, family: false });
 ok(!/Invite /.test(V.editorHtml()) && !/Family pack/.test(V.editorHtml()), 'l links and pack off: no invite line, no pack line');
+// Plan 53 (W1): no report page → the invite goes, the shared people and the way to remove them stay
+ok(typeof M.canInvite === 'function' && M.canInvite({ url: 'https://x', invite: true }) && M.canInvite(true) && M.canInvite({ url: 'https://x' })
+  && !M.canInvite({ url: 'https://x', invite: false }) && !M.canInvite(null), 'l canInvite: true unless the page says invite false (a page cached before plan 53 has no key)');
+V.use(P.S, P.cfg, { links: { url: 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', nonce: 'n', invite: false }, family: false });
+const edn = V.editorHtml();
+ok(!/Invite /.test(edn) && !/htv2-invite/.test(edn), 'l no report page: no invite line under anyone');
+ok(edn.includes(M.linkedListHtml(P.S.links, null, false)) && /data-act="end"[^>]*data-id="4"/.test(edn), 'l no report page: the shared person\'s row and its remove control still show');
 
 if (fails.length) console.log('\nfirst failures:\n  ' + fails.slice(0, 12).join('\n  '));
 finish();

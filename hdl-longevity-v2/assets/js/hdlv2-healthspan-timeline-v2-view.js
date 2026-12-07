@@ -484,7 +484,7 @@
     var canShare = typeof navigator !== 'undefined' && !!navigator.share;
     var rows = S.people.map(function (p, i) {
       return '<div class="ht-row" data-i="' + i + '">' + M.lovedRowHtml(p)
-        + (LINKS ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
+        + (M.canInvite(LINKS) ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
     }).join('');
     return (FAMILY ? '<p class="htv2-pack" id="htv2-pack">' + esc(M.packLine(S.pack)) + '</p>' : '')
       + '<div class="htv2-head" aria-hidden="true"><span>Name</span><span>Relationship</span><span>Born</span><span>Sex</span><span>Pace of ageing</span><span></span></div>'
