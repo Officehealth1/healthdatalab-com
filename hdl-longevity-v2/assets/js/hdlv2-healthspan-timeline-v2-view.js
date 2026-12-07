@@ -505,7 +505,7 @@
     var alt = function (i) { return i % 2 ? ' htv2-alt' : ''; };
     var rows = S.people.map(function (p, i) {
       return '<div class="ht-row' + alt(i) + '" data-i="' + i + '">' + M.lovedRowHtml(p)
-        + (M.canInvite(LINKS) ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
+        + (M.canInvite(LINKS) && S.links ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
     }).join('');
     var linked = (S.links || []).map(function (l, j) {
       return '<div class="htv2-person' + alt(S.people.length + j) + '">' + M.linkedRowHtml(l) + M.inviteBoxFor(S.inviteBox, l, canShare, S.you.name) + '</div>';

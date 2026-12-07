@@ -218,7 +218,7 @@ const LINKS0 = () => [
   { id: 7, label: 'Gone', relationship: 'friend', born_guess: 1980, sex_guess: 'F', status: 'expired', shared: null },
   { id: 6, label: 'Old', relationship: 'friend', born_guess: 1981, sex_guess: 'M', status: 'revoked', shared: null }
 ];
-/** A fake server: GET lists, POST makes link 9 (or o.post answers), DELETE answers o.del or 200. Every call kept. */
+/** A fake server: GET lists (or o.get answers), POST makes link 9 (or o.post answers), DELETE answers o.del or 200. Every call kept. */
 function server(o) {
   o = o || {};
   const calls = [];
@@ -226,7 +226,7 @@ function server(o) {
     const body = opt && opt.body ? JSON.parse(opt.body) : null, c = { url, method: opt.method, headers: opt.headers, body };
     calls.push(c);
     let r;
-    if (opt.method === 'GET') r = { status: 200, body: { links: o.links || LINKS0(), pack: null } };
+    if (opt.method === 'GET') r = o.get ? o.get() : { status: 200, body: { links: o.links || LINKS0(), pack: null } };
     else if (opt.method === 'POST') r = o.post ? o.post(body) : { status: 201, body: { id: 9, url: linkUrl(9), link: { id: 9, label: body.label, relationship: body.relationship, born_guess: body.born_guess, sex_guess: body.sex_guess, status: 'invited', shared: null } } };
     else r = o.del ? o.del(url) : { status: 200, body: { status: 'revoked' } };
     return Promise.resolve({ status: r.status, json: () => Promise.resolve(r.body) });
@@ -385,6 +385,17 @@ const cssVar = n => (new RegExp('--' + n + ':(#[0-9a-f]{6})', 'i').exec(css) || 
   P = await open();
   add(P, 'Lee', 'same');
   ok(P.srv.calls.length === 1 && P.S().people.some(p => p.name === 'Lee' && p.rate === 'same'), 'P6.8 any other choice adds as today, no call');
+
+  /* ---------- P7: plan 58 (R4), a guessed row's invite waits for the list ---------- */
+  console.log('--- P7 plan 58 (R4): no invite line before the list is there');
+  const guessed = P2 => P2.root.querySelectorAll('#htv2-people .ht-row');
+  const lines = P2 => P2.root.querySelectorAll('#htv2-people .htv2-invite');
+  P = await open({ noFlush: true });
+  ok(guessed(P).length === 2 && lines(P).length === 0, 'P7.1 the list still loading: both guessed people, no "Invite … by link" (' + lines(P).length + ')');
+  await flush();
+  ok(guessed(P).length === 2 && lines(P).length === 2 && txt(lines(P)[0]) === 'Invite Alex by link', 'P7.2 the list arrived: each guessed row has its line ("' + txt(lines(P)[0]) + '")');
+  P = await open({ server: { get: () => ({ status: 500, body: { message: 'Your links could not be loaded.' } }) } });
+  ok(guessed(P).length === 2 && lines(P).length === 0 && txt(P.$('#htv2-links-msg')) === 'Your links could not be loaded.', 'P7.3 a list that did not load: no invite line, the reason in the status line');
 
   finish();
 })().catch(e => { ok(false, 'threw: ' + (e && e.stack || e)); finish(); });
