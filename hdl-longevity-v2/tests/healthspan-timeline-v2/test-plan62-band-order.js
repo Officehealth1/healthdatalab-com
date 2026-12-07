@@ -48,9 +48,9 @@ function stubDoc(withRow) {
     createElement: tag => ({ tag, removed: false, remove() { this.removed = true; if (this.parent) this.parent.kids = this.parent.kids.filter(k => k !== this); } })
   } };
 }
-function boot(withRow) {
+function boot(withRow, hasSupport) {
   const s = stubDoc(withRow);
-  const ctx = load(modelSrc, viewSrc, { document: s.doc });
+  const ctx = load(modelSrc, viewSrc, { document: s.doc, CSS: { supports: q => q === 'selector(:has(a))' && hasSupport !== false } });
   return { M: ctx.HDLV2HealthspanTimeline, V: ctx.HDLV2HealthspanTimelineV2, row: s.row };
 }
 
@@ -82,6 +82,14 @@ console.log('--- S1 the band');
     const el3 = { innerHTML: '' }; V.showBrand(el3, { name: 'Sam Lee', logo: 'http://example.org/x.png' });
     ok(row.kids.length === 0, 'S1 a logo that is not https: nothing in the band');
   }
+  { // final review W2: a browser without :has() would get the logo unsized in the band; it keeps the line
+    const old = boot(true, false);
+    if (typeof old.V.showBrand === 'function') { const el = { innerHTML: '' }; old.V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
+      ok(old.row.kids.length === 0 && /<img src="https:\/\/example.org\/logo.png"/.test(el.innerHTML), 'S1 no :has() support: nothing in the band, the logo stays in the line'); }
+    // final review m3: a practitioner with a logo and no name: the band's logo is the only sign of them, so it is named
+    const solo = boot(true); if (typeof solo.V.showBrand === 'function') { solo.V.showBrand({ innerHTML: '' }, { name: '', logo: LOGO });
+      ok(solo.row.kids.length === 1 && solo.row.kids[0].alt === 'Practitioner logo', 'S1 a logo with no name: alt "Practitioner logo"'); }
+  }
   const other = boot(false);
   if (typeof other.V.showBrand === 'function') {
     const el = { innerHTML: '' }; other.V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
@@ -103,6 +111,9 @@ console.log('--- S1 the band');
   ok(/height:27px!important/.test(rule(P + ' .et_pb_image img')), 'S1 the HealthDataLab logo 27 px high (40 % of 68), this page only');
   ok(/height:34px/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')) && /margin-left:auto/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')), 'S1 the practitioner logo 34 px (1.25 x 27), at the row\'s end');
   ok(media.indexOf(P + ' .et_pb_image img{height:20px!important}') !== -1 && media.indexOf('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{height:25px}') !== -1 && media.indexOf(P + ' .et_pb_row{padding:26px 16px 0!important}') !== -1, 'S1 at 940 px and below: 20 px and 25 px, 16 px sides as the Timeline');
+  ok(/order:0!important/.test(rule(P + ' .et_pb_row>.et_pb_column')), 'S1 Divi\'s desktop column order (1) is reset: the HealthDataLab logo first, the practitioner\'s last');
+  ok(/display:none!important/.test(rule(P + ' .et_pb_row::after')), 'S1 Divi\'s clearfix ::after is not a flex item: the logo reaches the content edge');
+  ok(/min-height:60px!important/.test(rule(P + ' .et_pb_row')), 'S1 the row holds the practitioner logo\'s height (26 + 34) before it lands: no shift');
   ok(!/^\s*\.et-l--header|[},]\s*\.et-l--header/m.test(css), 'S2 no rule reaches the header band without the page\'s own prefix');
 }
 

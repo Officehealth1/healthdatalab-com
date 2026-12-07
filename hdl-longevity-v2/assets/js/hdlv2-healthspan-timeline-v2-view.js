@@ -494,12 +494,13 @@
 
   // plan 62 (Matthew's call, 12-07): the practitioner's logo at the end of the site's header band, this page only (the
   // stylesheet lays the band on the page's content edges). Divi's Theme Builder row has no hook; no such row (another
-  // theme or layout) = the logo stays in the line, as before. A logo that does not load takes itself away.
+  // theme or layout) = the logo stays in the line, as before; so does a browser without :has(), where the band's rules
+  // would not apply. A logo that does not load takes itself away. Named only when no line names the practitioner.
   function showBrand(el, prac) {
-    var row = /^https:\/\//i.test(prac.logo || '') && document.querySelector('.et-l--header .et_pb_row');
+    var row = /^https:\/\//i.test(prac.logo || '') && root.CSS && CSS.supports('selector(:has(a))') && document.querySelector('.et-l--header .et_pb_row');
     if (row) {
       var img = document.createElement('img');
-      img.className = 'htv2-band-logo'; img.alt = ''; img.decoding = 'async';
+      img.className = 'htv2-band-logo'; img.alt = prac.name ? '' : 'Practitioner logo'; img.decoding = 'async';
       img.onerror = function () { img.remove(); };
       img.src = prac.logo; row.appendChild(img);
     }
