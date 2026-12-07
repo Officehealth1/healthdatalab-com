@@ -311,7 +311,7 @@ P.S.links = [{ id: 4, label: 'Mum', relationship: 'parent', born_guess: 1950, se
 P.S.pack = { status: 'active', seats_total: 5, seats_used: 2 };
 const edl = V.editorHtml();
 ok(P.S.people.every(p => edl.includes(M.inviteLineHtml(p.name, P.S.pack, ''))), 'l links on: an invite line under each person');
-ok(edl.includes(M.linkedListHtml(P.S.links, null, false)), 'l links on: the linked people, read-only');
+ok(P.S.links.every(l => edl.includes(M.linkedRowHtml(l))), 'l links on: the linked people, read-only (plan 53: each in its own block)');
 ok(edl.includes(M.packLine(P.S.pack)), 'l pack on: "Family pack · 5 seats · 3 left"');
 page = V.pageHtml(P.cfg);
 ok(page.includes('data-lane="L4"') && !page.includes('ht-group') && !page.includes('Group by relationship'), 'l a shared link draws its own lane; the family pack shows no group switch (plan 45)');
@@ -323,7 +323,7 @@ ok(typeof M.canInvite === 'function' && M.canInvite({ url: 'https://x', invite: 
 V.use(P.S, P.cfg, { links: { url: 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', nonce: 'n', invite: false }, family: false });
 const edn = V.editorHtml();
 ok(!/Invite /.test(edn) && !/htv2-invite/.test(edn), 'l no report page: no invite line under anyone');
-ok(edn.includes(M.linkedListHtml(P.S.links, null, false)) && /data-act="end"[^>]*data-id="4"/.test(edn), 'l no report page: the shared person\'s row and its remove control still show');
+ok(P.S.links.every(l => edn.includes(M.linkedRowHtml(l))) && /data-act="remove"[^>]*data-id="4"/.test(edn), 'l no report page: the shared person\'s row and its remove control (plan 53: the row\'s ×) still show');
 
 /* ---------- plan 54, E1: a sample person in the open page's address is text, never boxes ---------- */
 {

@@ -103,13 +103,16 @@ echo "── C4b. the yes given later, from the same browser (v0.48.62 resume) �
 $w = world();
 $a = body_of( create_link() );
 list( $tok, $key ) = invitee_did_check( $a['id'] );
-$w->invites[ (int) $w->links[ $a['id'] ]->invite_id ]->expires_at = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
-check( 'C4b.1 the ticket long since "completed", one day left, the stored key → the yes still works', 'accepted' === ( body_of( consent( $tok, $key, 'yes' ) )['status'] ?? '' ) );
+// plan 53 (P2): a link lives 4 days; near its end (an hour left) the stored key still works
+$t = $w->invites[ (int) $w->links[ $a['id'] ]->invite_id ];
+check( 'C4b.0 the link\'s ticket was made for 4 days', abs( strtotime( $t->expires_at . ' UTC' ) - ( time() + 4 * DAY_IN_SECONDS ) ) < 60 );
+$t->expires_at = gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS );
+check( 'C4b.1 the ticket long since "completed", near the 4-day end (an hour left), the stored key → the yes still works', 'accepted' === ( body_of( consent( $tok, $key, 'yes' ) )['status'] ?? '' ) );
 $w = world();
 $a = body_of( create_link() );
 list( $tok, $key ) = invitee_did_check( $a['id'] );
 $w->invites[ (int) $w->links[ $a['id'] ]->invite_id ]->expires_at = gmdate( 'Y-m-d H:i:s', time() - 60 );
-check( 'C4b.2 after the link\'s 90 days → 404, nothing shared', gone( consent( $tok, $key, 'yes' ) ) && 'invited' === $w->links[ $a['id'] ]->status && ! $GLOBALS['mails'] );
+check( 'C4b.2 after the link\'s 4 days → 404, nothing shared', gone( consent( $tok, $key, 'yes' ) ) && 'invited' === $w->links[ $a['id'] ]->status && ! $GLOBALS['mails'] );
 
 echo "── C5. an ended link ──\n";
 $w = world();

@@ -48,7 +48,8 @@ class HDLV2_Timeline_Links {
     const FLAG        = 'hdlv2_ff_timeline_links';
     const MAX_TOTAL   = 25;
     const MAX_PER_DAY = 10;
-    const DAYS        = 90;
+    const DAYS        = 90; // a family seat's Full Report tickets
+    const LINK_DAYS   = 4;  // plan 53: a link says "the next three days" and stops after four (time zones)
     const REL         = array( 'spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other' );
     const GONE        = 'This link is no longer valid.';
     const ADULTS      = 'This link is for adults. Your report is yours; nothing is shared.';
@@ -159,7 +160,7 @@ class HDLV2_Timeline_Links {
             'created_at'        => $now,
             'updated_at'        => $now,
         ) ) ? (int) $wpdb->insert_id : 0;
-        $ticket = $id ? HDL_Stage1_Ticket::mint_timeline_link( (int) $owner->practitioner_user_id, $label, 'tl:' . $id, self::DAYS ) : null;
+        $ticket = $id ? HDL_Stage1_Ticket::mint_timeline_link( (int) $owner->practitioner_user_id, $label, 'tl:' . $id, self::LINK_DAYS ) : null;
         if ( ! is_array( $ticket ) || ! $wpdb->update( $table, array( 'invite_id' => (int) $ticket['id'] ), array( 'id' => $id ) ) ) {
             $wpdb->query( 'ROLLBACK' );
             error_log( '[HDLV2 timeline-links] link not saved for progress ' . (int) $owner->id );
@@ -683,7 +684,7 @@ class HDLV2_Timeline_Links {
         ) );
         $out = array();
         foreach ( (array) $rows as $r ) {
-            // A link nobody answered ends with its ticket (90 days).
+            // A link nobody answered ends with its ticket (LINK_DAYS; links made before plan 53 keep the 90 days they were made with).
             if ( 'invited' === $r->status && ( empty( $r->expires_at ) || strtotime( $r->expires_at . ' UTC' ) < time() ) ) {
                 $wpdb->update( $p . 'hdlv2_timeline_links', array( 'status' => 'expired', 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => (int) $r->id, 'status' => 'invited' ) );
                 $r->status = 'expired';
