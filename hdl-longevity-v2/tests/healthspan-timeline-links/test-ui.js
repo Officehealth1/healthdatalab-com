@@ -175,12 +175,15 @@ async function widgetCases() {
     return e;
   }
 
-  function run(search, stored, replies) {
+  function run(search, stored, replies, src) {
     const host = el('div'); host.attrs = { class: 'hdl-rate-widget', 'data-api': API, 'data-practitioner-id': '122' };
     const store = Object.assign({}, stored), calls = [];
     const fetchFake = (url, o) => {
-      calls.push({ url: String(url), method: (o && o.method) || 'GET', body: o && o.body ? JSON.parse(o.body) : null });
-      const hit = replies.find((r) => String(url).indexOf(r.path) !== -1) || { status: 200, body: {} };
+      const sent = o && o.body ? JSON.parse(o.body) : null;
+      calls.push({ url: String(url), method: (o && o.method) || 'GET', body: sent });
+      if (replies.offline) return Promise.reject(new Error('offline'));
+      // plan 59: a reply may answer only the posts it matches (the confirm page's look, then its yes)
+      const hit = replies.find((r) => String(url).indexOf(r.path) !== -1 && (!r.match || r.match(sent || {}))) || { status: 200, body: {} };
       return Promise.resolve({ ok: hit.status < 400, status: hit.status, json: () => Promise.resolve(hit.body) });
     };
     const doc = { readyState: 'complete', head: el('head'), body: el('body'), createElement: el, getElementById: () => null, querySelector: () => null, getElementsByTagName: () => [],
@@ -190,7 +193,7 @@ async function widgetCases() {
       localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
       navigator: { userAgent: 'test' }, matchMedia: () => ({ matches: false, addEventListener() {} }) };
     wctx.window = wctx;
-    vm.runInNewContext(wsrc, wctx);
+    vm.runInNewContext(src || wsrc, wctx);
     return { host, store, calls };
   }
   const posts = (w, p) => w.calls.filter((c) => c.method === 'POST' && c.url.indexOf(p) !== -1);
@@ -291,11 +294,12 @@ async function widgetCases() {
     ok(N({ parentNode: null }, cardEl, 'Quim') === null && N(null, cardEl, 'Quim') === null, 'no gauge card on the page: no line, no error');
 
     // the line goes once the card shows a final answer, and stays on a network failure (the person can try again)
-    const C = vm.runInNewContext(cut('escHtml') + cut('linkKeyStore') + cut('consentCard') + '\nconsentCard;',
+    const C = vm.runInNewContext(cut('escHtml') + cut('linkKeyStore') + cut('seatSentence') + cut('consentCard') + '\nconsentCard;',
       { document: { createElement: el }, window: { localStorage: { getItem: () => null, setItem() {}, removeItem() {} } }, JSON, console,
         fetch: () => nctx.reply() });
     for (const [what, reply, gone] of [['a yes', { status: 200, body: { status: 'accepted', label: 'Spouse' } }, true], ['a no', { status: 200, body: { status: 'declined' } }, true],
-      ['a refusal', { status: 403, body: { message: 'This link is for adults.' } }, true], ['no network', null, false]]) {
+      ['a refusal', { status: 403, body: { message: 'This link is for adults.' } }, true], ['no network', null, false],
+      ['plan 59: the confirm e-mail sent', { status: 200, body: { status: 'confirm_email', message: 'Check your email.' } }, true]]) {
       let removed = null;
       const line = { parentNode: { removeChild(n) { removed = n; } } };
       nctx.reply = () => (reply ? Promise.resolve({ ok: reply.status < 400, status: reply.status, json: () => Promise.resolve(reply.body) }) : Promise.reject(new Error('offline')));
@@ -309,4 +313,91 @@ async function widgetCases() {
   ok(card.indexOf('linkNotice(') > card.indexOf('age < 18') && card.indexOf('linkNotice(') > card.indexOf('if (!key)'),
     'the result page draws the line only for an adult with a key (after the under-18 and no-key returns)');
   ok(/note: note/.test(card) || /note: linkNotice\(/.test(card), 'the result page hands the line to the card, so a final answer removes it');
+
+  /* ---------- plan 59 — a yes counts only after the inbox has proved itself ---------- */
+  const C = 'f'.repeat(64);
+  const WAITMSG = 'Check your email. We sent a message to sam@example.test: press the button in it to finish. Until then nothing is shared.';
+  const look = (body, status) => ({ path: '/timeline/confirm', status: status || 200, body, match: (b) => !('decision' in b) });
+  const press = (body, status) => ({ path: '/timeline/confirm', status: status || 200, body, match: (b) => b.decision === 'yes' });
+  const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  // the yes on the screen: the server's sentence, the kept key swapped for a mark, nothing else said
+  w = run('?invite=' + T, { [NAME]: K }, [used, { path: '/timeline/consent', status: 200, body: { status: 'confirm_email', message: WAITMSG } }]);
+  await flush(); w.host.querySelectorAll('button').find((b) => b.getAttribute('data-d') === 'yes').click(); await flush();
+  ok(w.host.innerHTML.indexOf(WAITMSG) !== -1 && !/Nothing was shared/.test(w.host.innerHTML) && !/now on/.test(w.host.innerHTML),
+    'confirm_email: the server\'s sentence 1 as it is ("Check your email … Until then nothing is shared."), no other sentence');
+  ok(w.store[NAME] === 'sent', 'the kept key is replaced by a mark that the yes was given');
+  w = run('?invite=' + T, { [NAME]: K }, [used, { path: '/timeline/consent', status: 200, body: { status: 'confirm_email', message: 'Check <b>x</b>' } }]);
+  await flush(); w.host.querySelectorAll('button')[0].click(); await flush();
+  ok(w.host.innerHTML.indexOf('<b>x</b>') === -1 && w.host.innerHTML.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1, 'the server\'s sentence is escaped');
+
+  // a return visit while it waits: the sentence again, not the yes and no buttons
+  w = run('?invite=' + T, { [NAME]: 'sent' }, [used]);
+  await flush();
+  ok(/Check your email/.test(w.host.innerHTML) && /Nothing is shared unless you press the button in the email we sent you\./.test(w.host.innerHTML)
+    && !/<button/.test(w.host.innerHTML) && posts(w, '/timeline/consent').length === 0,
+    'a return visit after the yes: "Check your email" and a line true before and after the press (review W3), no buttons, no request');
+  w = run('?invite=' + T, { [NAME]: 'sent' }, [{ path: '/widget/verify-invite', status: 200, body: { valid: false, reason: 'expired' } }]);
+  await flush();
+  ok(!(NAME in w.store), 'the mark goes when the link has ended, as a kept key does');
+
+  // the e-mail's link: it looks, asks, and shares only on the press
+  w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ status: 'accepted', link_from: 'Quim', label: 'Spouse' })]);
+  await flush();
+  let cf = posts(w, '/timeline/confirm');
+  ok(cf.length === 1 && cf[0].body.confirm_token === C && !('decision' in cf[0].body) && w.calls.length === 1,
+    'confirm: opening the link makes one request, a look (no decision): a mail scanner shares nothing');
+  ok(/Share your pace of ageing, age and sex with Quim\?/.test(w.host.innerHTML) && (w.host.innerHTML.match(/<button/g) || []).length === 1 && />Yes, share<\/button>/.test(w.host.innerHTML),
+    'the page asks "Share your pace of ageing, age and sex with Quim?" with one button, "Yes, share"');
+  w.host.querySelector('button').click();
+  await flush();
+  cf = posts(w, '/timeline/confirm');
+  ok(cf.length === 2 && cf[1].body.confirm_token === C && cf[1].body.decision === 'yes', 'the press posts the token and "yes"');
+  ok(/You’re now on Quim’s timeline as Spouse\./.test(text(w.host.innerHTML)) && /Withdraw any time from the email we sent\./.test(w.host.innerHTML) && !/<button/.test(w.host.innerHTML),
+    'then "You’re now on Quim’s timeline as Spouse." and "Withdraw any time from the email we sent."');
+  w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ status: 'accepted', link_from: 'Quim', label: 'Spouse', full_report: { state: 'sent' } })]);
+  await flush(); w.host.querySelector('button').click(); await flush();
+  ok(/Your Full Report is unlocked\. We emailed your link to you\./.test(w.host.innerHTML), 'a family seat: the seat sentence moved here, "Your Full Report is unlocked. We emailed your link to you."');
+  w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ message: 'This link is no longer valid.' }, 404)]);
+  await flush(); w.host.querySelector('button').click(); await flush();
+  ok(/Nothing to confirm/.test(w.host.innerHTML) && !/now on/.test(w.host.innerHTML), 'a press that comes too late (ended between): "Nothing to confirm"');
+  w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ code: 'adults_only', message: 'This link is for adults. Your report is yours; nothing is shared.' }, 403)]);
+  await flush(); w.host.querySelector('button').click(); await flush();
+  ok(/Nothing to confirm/.test(w.host.innerHTML) && !/could not reach/.test(w.host.innerHTML), 'a press refused (under 18 by then): "Nothing to confirm", not "could not reach the server"');
+
+  // the same link after the share: the withdraw
+  w = run('?confirm=' + C, {}, [look({ status: 'accepted', link_from: 'Quim' }), { path: '/timeline/withdraw', status: 200, body: { status: 'withdrawn', link_from: 'Quim' } }]);
+  await flush();
+  ok(/Withdraw your numbers\?/.test(w.host.innerHTML) && />Withdraw my numbers<\/button>/.test(w.host.innerHTML) && posts(w, '/timeline/withdraw').length === 0,
+    'opened again after the share: "Withdraw your numbers?" with "Withdraw my numbers", nothing posted yet');
+  w.host.querySelector('button').click(); await flush();
+  const wd = posts(w, '/timeline/withdraw');
+  ok(wd.length === 1 && wd[0].body.withdraw_token === C && /Done\. Quim no longer sees your numbers\./.test(w.host.innerHTML), 'its press withdraws with the same token');
+
+  // what is not there
+  w = run('?confirm=' + C, {}, [look({ code: 'link_gone', message: 'This link is no longer valid.' }, 404)]);
+  await flush();
+  ok(/Nothing to confirm/.test(w.host.innerHTML) && !/<button/.test(w.host.innerHTML), 'a used, ended or unknown link: "Nothing to confirm", no button');
+  w = run('?confirm=nothex', {}, []);
+  await flush();
+  ok(w.calls.length === 0 && /Nothing to confirm/.test(w.host.innerHTML), 'a malformed link: no request, "Nothing to confirm"');
+  const off = []; off.offline = true;
+  w = run('?confirm=' + C, {}, off);
+  await flush();
+  ok(/We could not reach the server/.test(w.host.innerHTML) && /Nothing has changed yet/.test(w.host.innerHTML), 'no network: "We could not reach the server … Nothing has changed yet."');
+
+  // S5 — a browser that still holds the widget file of 6aa1237 posts a yes to the new server
+  let oldSrc = '';
+  try {
+    const cp = require('child_process');
+    const top = cp.execSync('git rev-parse --show-toplevel', { cwd: __dirname }).toString().trim();
+    oldSrc = cp.execSync('git show 6aa1237:hdl-longevity-v2/widget/hdl-lead-magnet.js', { cwd: top, maxBuffer: 1 << 24 }).toString();
+  } catch (e) { oldSrc = ''; }
+  ok(oldSrc.indexOf('function consentCard(') !== -1, 'S5 (setup) the widget file at 6aa1237 could be read from git');
+  if (oldSrc) {
+    w = run('?invite=' + T, { [NAME]: K }, [used, { path: '/timeline/consent', status: 200, body: { status: 'confirm_email', message: WAITMSG } }], oldSrc);
+    await flush(); w.host.querySelectorAll('button').find((b) => b.getAttribute('data-d') === 'yes').click(); await flush();
+    ok(w.host.innerHTML.indexOf(WAITMSG + ' Nothing was shared.') !== -1 && !/now on/.test(w.host.innerHTML),
+      'S5 the old file shows "Check your email … Until then nothing is shared. Nothing was shared.": a true sentence, no "You’re now on"');
+  }
 }

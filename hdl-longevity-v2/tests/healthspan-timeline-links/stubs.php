@@ -115,6 +115,9 @@ class TlWpdb {
             foreach ( $this->invites as $r ) { if ( $r->external_ref === $this->a( 0 ) ) return $r; }
             return null;
         }
+        if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_invites' ) && false !== strpos( $sql, 'WHERE id =' ) ) {
+            return $this->invites[ (int) $this->a( 0 ) ] ?? null;
+        }
         if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_invites' ) && false !== strpos( $sql, 'WHERE token =' ) ) {
             foreach ( $this->invites as $r ) { if ( $r->token === $this->a( 0 ) && 'timeline_link' === $r->source ) return $r; }
             return null;
@@ -133,7 +136,10 @@ class TlWpdb {
             return null;
         }
         if ( false !== strpos( $sql, 'FROM wp_hdlv2_timeline_links' ) && false !== strpos( $sql, 'WHERE withdraw_token_hash =' ) ) {
-            foreach ( $this->links as $r ) { if ( $r->withdraw_token_hash === $this->a( 0 ) && 'accepted' === $r->status ) return $r; }
+            // Plan 59: the statuses the query names (status = 'x' or status IN ('x','y')), as MySQL would read them.
+            preg_match( "/status (?:= '(\\w+)'|IN \\(([^)]+)\\))/", $sql, $m );
+            $want = isset( $m[2] ) ? array_map( function ( $s ) { return trim( $s, " '" ); }, explode( ',', $m[2] ) ) : array( $m[1] ?? 'accepted' );
+            foreach ( $this->links as $r ) { if ( null !== $r->withdraw_token_hash && $r->withdraw_token_hash === $this->a( 0 ) && in_array( $r->status, $want, true ) ) return $r; }
             return null;
         }
         if ( false !== strpos( $sql, 'FROM wp_hdlv2_timeline_links' ) && false !== strpos( $sql, 'WHERE id =' ) ) {
@@ -208,7 +214,10 @@ class TlWpdb {
         $this->insert_id = $id;
         return 1;
     }
+    /** Plan 59: a twin request that commits first. Called before each update; it returns true once it has acted. */
+    public $race = null;
     public function update( $table, $data, $where, $format = null, $wf = null ) {
+        if ( $this->race && call_user_func( $this->race, $this, $table, $data, $where ) ) { $this->race = null; }
         $rows = &$this->table( $table );
         $n = 0;
         foreach ( $rows as $r ) {
@@ -256,7 +265,7 @@ require_once $ROOT . '/includes/security/class-hdl-stage1-ticket.php';
 if ( ! class_exists( 'HDLV2_Widget_Config' ) ) { // the pack suite brings its own stand-in
     require_once $ROOT . '/includes/sprint-1/class-hdlv2-widget-config.php'; // plan 53: lead_digest(), which the consent key covers
 }
-$links_src = $ROOT . '/includes/sprint-2c/class-hdlv2-timeline-links.php';
+$links_src = getenv( 'HDLV2_LINKS_SRC' ) ?: $ROOT . '/includes/sprint-2c/class-hdlv2-timeline-links.php'; // plan 59: the switch-off pin runs an older copy
 if ( file_exists( $links_src ) ) {
     require_once $links_src;
 }

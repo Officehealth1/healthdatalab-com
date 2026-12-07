@@ -31,4 +31,53 @@ exec( $php . ' ' . escapeshellarg( __DIR__ . '/scenario-verify.php' ) . ' 2>&1',
 echo implode( "\n", preg_grep( '/PASS|FAIL|Fatal/', $out ) ) . "\n";
 check( 'E3 scenario-verify.php green', 0 === $code );
 
+echo "── E4. plan 59: POST /timeline/confirm (S7) ──\n";
+require_once $ROOT . '/includes/security/class-hdlv2-rate-limit-policy.php';
+$route = function ( $r ) { return HDLV2_Rate_Limit_Policy::tier_for_request( 'POST', $r ); };
+check( 'E4.1 the three open routes of this path are on the write tier (60 an hour for each address)', HDLV2_Rate_Limit_Policy::TIER_WRITE === $route( '/hdl-v2/v1/timeline/confirm' )
+    && HDLV2_Rate_Limit_Policy::TIER_WRITE === $route( '/hdl-v2/v1/timeline/consent' ) && HDLV2_Rate_Limit_Policy::TIER_WRITE === $route( '/hdl-v2/v1/timeline/withdraw' ) );
+if ( ! method_exists( 'HDLV2_Timeline_Links', 'rest_confirm' ) ) {
+    check( 'E4.2 HDLV2_Timeline_Links::rest_confirm() exists', false );
+    done();
+}
+$confirm = function ( $t, $d = null ) { return HDLV2_Timeline_Links::rest_confirm( new FakeRequest( array( 'confirm_token' => $t, 'decision' => $d ) ) ); };
+$gone    = array( 'code' => 'link_gone', 'message' => HDLV2_Timeline_Links::GONE );
+$w = world();
+$GLOBALS['options']['hdlv2_ff_timeline_inbox_proof'] = '1';
+$mk = function () use ( $w ) {
+    $id = body_of( create_link() )['id'];
+    list( $tok, $key ) = post_stage1( $id, 'team+sam@irislab.com' );
+    consent( $tok, $key, 'yes' );
+    preg_match( '/\?confirm=([a-f0-9]{64})/', end( $GLOBALS['mails'] )['body'], $m );
+    return array( $id, $m[1] );
+};
+list( $used, $t_used ) = $mk();
+$confirm( $t_used, 'yes' );
+HDLV2_Timeline_Links::rest_withdraw( new FakeRequest( array( 'withdraw_token' => $t_used ) ) );
+list( $old, $t_old ) = $mk();
+$w->invites[ (int) $w->links[ $old ]->invite_id ]->expires_at = gmdate( 'Y-m-d H:i:s', time() - 60 );
+list( $rev, $t_rev ) = $mk();
+HDLV2_Timeline_Links::rest_revoke( owner_req( array( 'id' => $rev ) ) );
+$w->queries = array();
+$bad = array( 'malformed' => 'abc', 'upper case' => strtoupper( str_repeat( 'ab', 32 ) ), '63 long' => str_repeat( 'a', 63 ), '65 long' => str_repeat( 'a', 65 ),
+    'not a string' => array( str_repeat( 'a', 64 ) ), 'missing' => null, 'unknown' => str_repeat( 'd', 64 ) );
+$all = true;
+foreach ( $bad as $why => $t ) {
+    foreach ( array( null, 'yes' ) as $d ) {
+        $r = $confirm( $t, $d );
+        if ( 404 !== status_of( $r ) || $gone !== body_of( $r ) ) { $all = false; echo "    ($why, " . var_export( $d, true ) . ")\n"; }
+    }
+}
+check( 'E4.2 malformed, upper case, wrong length, not a string, missing, unknown: one 404 body, opened or pressed', $all );
+check( 'E4.3 none of them looked up a lead, a client or a ticket', ! array_filter( $w->queries, function ( $q ) { return false !== strpos( $q, 'widget_leads' ) || false !== strpos( $q, 'form_progress' ) || false !== strpos( $q, 'widget_invites' ); } ) );
+$same = true;
+foreach ( array( 'used' => $t_used, 'out of date' => $t_old, 'removed' => $t_rev ) as $why => $t ) {
+    foreach ( array( null, 'yes' ) as $d ) {
+        $r = $confirm( $t, $d );
+        if ( 404 !== status_of( $r ) || $gone !== body_of( $r ) ) { $same = false; echo "    ($why, " . var_export( $d, true ) . ")\n"; }
+    }
+}
+check( 'E4.4 a used, an out-of-date and a removed token: the same 404 body', $same );
+check( 'E4.5 the answers carry no address, no lead, no number', false === strpos( json_encode( body_of( $confirm( $t_rev ) ) ), '@' ) );
+
 done();

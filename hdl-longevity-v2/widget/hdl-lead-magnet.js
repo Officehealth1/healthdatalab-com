@@ -2529,17 +2529,20 @@
       });
   }
 
+  // The timeline link cards drawn on their own (the withdraw, the confirm, a return visit): one frame, plain text in.
+  function linkCard(el, title, msg, button) {
+    el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card hdlw-locked"><p class="hdlw-error-eyebrow">Healthspan timeline</p>'
+      + '<h3 class="hdlw-error-title">' + escHtml(title) + '</h3><p class="hdlw-error-msg" role="status">' + escHtml(msg) + '</p>'
+      + (button ? '<button type="button" class="hdlw-buy">' + escHtml(button) + '</button>' : '') + '</div></div>';
+  }
+
   // v0.48.34 — ?withdraw=<token> from a Healthspan Timeline confirmation email; no questions on this visit.
   // v0.48.62 — it asks first and posts only on the tap: a mail scanner that opens the link withdraws nothing.
   function showWithdraw(el, token) {
     loadFonts();
     injectEditorialStyles();
     injectLinkStyles();
-    var card = function (title, msg, button) {
-      el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card hdlw-locked"><p class="hdlw-error-eyebrow">Healthspan timeline</p>'
-        + '<h3 class="hdlw-error-title">' + escHtml(title) + '</h3><p class="hdlw-error-msg" role="status">' + escHtml(msg) + '</p>'
-        + (button ? '<button type="button" class="hdlw-buy">' + escHtml(button) + '</button>' : '') + '</div></div>';
-    };
+    var card = function (title, msg, button) { linkCard(el, title, msg, button); };
     var api = el.getAttribute('data-api') || '';
     var url = api.replace(/\/widget\/lead\/?$/, '/timeline/withdraw');
     var none = function () { card('Nothing to withdraw', 'This link has been used already, or the link has ended. Your numbers are not shared through it.'); };
@@ -2557,6 +2560,41 @@
         })
         .catch(function () { card('We could not reach the server', 'Nothing has changed yet. Please open the link from your email again.'); });
     });
+  }
+
+  // Plan 59 — ?confirm=<token> from the e-mail that asks the inbox to confirm a yes. It looks first and shares only on
+  // the tap, so a mail scanner that opens the link shares nothing; after the share the same link offers the withdraw.
+  function showConfirm(el, token) {
+    loadFonts();
+    injectEditorialStyles();
+    injectLinkStyles();
+    var api = el.getAttribute('data-api') || '';
+    var url = api.replace(/\/widget\/lead\/?$/, '/timeline/confirm');
+    var none = function () { linkCard(el, 'Nothing to confirm', 'This link has been used already, or the link has ended. Nothing is shared through it.'); };
+    var offline = function () { linkCard(el, 'We could not reach the server', 'Nothing has changed yet. Please open the link from your email again.'); };
+    if (!/^[a-f0-9]{64}$/.test(token) || url === api) { none(); return; }
+    var post = function (body) {
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j || {} }; }); });
+    };
+    // A 404 (used, ended, unknown) or a 403 (under 18 by then) is final; anything else that fails (busy, offline) can be tried again.
+    var failed = function (res) { if (res.status === 404 || res.status === 403 || res.ok) none(); else offline(); };
+    post({ confirm_token: token }).then(function (res) {
+      if (res.ok && res.body.status === 'accepted') { showWithdraw(el, token); return; }
+      if (!res.ok || res.body.status !== 'waiting') { failed(res); return; }
+      var from = String(res.body.link_from || 'Someone').slice(0, 40);
+      linkCard(el, 'Share your pace of ageing, age and sex with ' + from + '?', 'They will see only these three numbers on their timeline. You can withdraw at any time.', 'Yes, share');
+      var btn = el.querySelector('button');
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        btn.textContent = 'Saving your answer\u2026';
+        post({ confirm_token: token, decision: 'yes' }).then(function (done) {
+          if (!done.ok || done.body.status !== 'accepted') { failed(done); return; }
+          linkCard(el, 'Shared', 'You\u2019re now on ' + (done.body.link_from || from) + '\u2019s timeline as ' + (done.body.label || '') + '. '
+            + seatSentence(done.body.full_report ? done.body.full_report.state : '', '') + 'Withdraw any time from the email we sent.');
+        }).catch(offline);
+      });
+    }).catch(offline);
   }
 
   // v0.48.62 — the timeline cards' buttons (the withdraw ask; the yes or no on a return visit), beside the
@@ -2578,7 +2616,10 @@
     return {
       get: function () { try { var k = window.localStorage.getItem(name) || ''; return /^[a-f0-9]{64}$/.test(k) ? k : ''; } catch (e) { return ''; } },
       set: function (k) { try { window.localStorage.setItem(name, k); } catch (e) { /* private mode: today's behaviour */ } },
-      drop: function () { try { window.localStorage.removeItem(name); } catch (e) { /* private mode */ } }
+      drop: function () { try { window.localStorage.removeItem(name); } catch (e) { /* private mode */ } },
+      // Plan 59 — after the yes, the key is spent; this mark lets a return visit say "check your email" again.
+      wait: function () { try { window.localStorage.setItem(name, 'sent'); } catch (e) { /* private mode */ } },
+      waiting: function () { try { return window.localStorage.getItem(name) === 'sent'; } catch (e) { return false; } }
     };
   }
 
@@ -2669,6 +2710,13 @@
     return note;
   }
 
+  // v0.48.35 — what a family seat did at the share, as plain text (plan 59: said on the confirm page too).
+  function seatSentence(fr, email) {
+    return fr === 'sent' ? 'Your Full Report is unlocked. We emailed your link to ' + (email || 'you') + '. '
+      : fr === 'unsent' ? 'Your Full Report is unlocked, but the email did not go. Your practitioner can resend it. '
+      : fr === 'failed' ? 'Your Full Report could not be unlocked just now; your numbers are shared. ' : '';
+  }
+
   // v0.48.34 — the yes or no to sharing three numbers. v0.48.62 — one card for the result page and for a
   // return visit (o.shell: drawn on its own, in the link-card frame). The kept key goes after a yes, a no, a 404 or a 403;
   // the line at the top of the result (o.note) goes with any final answer.
@@ -2707,10 +2755,10 @@
             var fr = res.body.full_report ? res.body.full_report.state : '';
             if (fr === 'sent' && o.onSent) o.onSent();
             say('You\u2019re now on ' + escHtml(res.body.link_from || o.from) + '\u2019s timeline as ' + escHtml(res.body.label || '') + '. '
-              + (fr === 'sent' ? 'Your Full Report is unlocked. We emailed your link to ' + escHtml(o.email || 'you') + '. '
-                : fr === 'unsent' ? 'Your Full Report is unlocked, but the email did not go. Your practitioner can resend it. '
-                : fr === 'failed' ? 'Your Full Report could not be unlocked just now; your numbers are shared. ' : '')
-              + 'Withdraw any time from the email we just sent.');
+              + escHtml(seatSentence(fr, o.email)) + 'Withdraw any time from the email we just sent.');
+          } else if (res.ok && res.body.status === 'confirm_email') {
+            store.wait(); // plan 59: nothing is shared until the inbox confirms; the server's sentence says so
+            say(escHtml(res.body.message || 'Check your email.'));
           } else if (res.ok && res.body.status === 'declined') {
             say('Not shared. Your report is yours.');
           } else {
@@ -2731,7 +2779,10 @@
     injectEditorialStyles();
     injectLinkStyles();
     from = String(from || 'Someone').slice(0, 40);
-    var key = linkKeyStore(token).get();
+    var store = linkKeyStore(token);
+    // Plan 59 — the yes was given in this browser and waits for the inbox: say so again, not the yes and no.
+    if (store.waiting()) { linkCard(el, 'Check your email', 'Nothing is shared unless you press the button in the email we sent you.'); return; }
+    var key = store.get();
     if (key) { consentCard(el, { api: el.getAttribute('data-api') || '', token: token, key: key, from: from, shell: true }); return; }
     el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card hdlw-locked"><p class="hdlw-error-eyebrow">Healthspan timeline</p>'
       + '<h3 class="hdlw-error-title">This link has already been used</h3><p class="hdlw-error-msg">To share with ' + escHtml(from) + ', ask them for a new link.</p></div></div>';
@@ -2739,8 +2790,12 @@
 
   function init() {
     var inviteToken = getInviteToken();
-    var withdrawToken = '';
-    try { withdrawToken = new URLSearchParams(window.location.search).get('withdraw') || ''; } catch (e) { withdrawToken = ''; }
+    var withdrawToken = '', confirmToken = '';
+    try {
+      var query = new URLSearchParams(window.location.search);
+      withdrawToken = query.get('withdraw') || '';
+      confirmToken = query.get('confirm') || ''; // plan 59
+    } catch (e) { withdrawToken = confirmToken = ''; }
     var widgets = document.querySelectorAll('.hdl-rate-widget');
 
     // v0.47.85 — a widget locked by its own data-access attribute makes no
@@ -2755,6 +2810,8 @@
 
       if (withdrawToken && i === 0) {
         showWithdraw(widgets[i], withdrawToken);
+      } else if (confirmToken && i === 0) {
+        showConfirm(widgets[i], confirmToken);
       } else if (inviteToken && i === 0) {
         needsGeo = true;
         (function (el, token) {

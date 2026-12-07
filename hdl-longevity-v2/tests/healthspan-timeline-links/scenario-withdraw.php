@@ -37,4 +37,20 @@ list( $l, $wt ) = accepted_link();
 HDLV2_Timeline_Links::rest_revoke( owner_req( array( 'id' => $l->id ) ) );
 check( 'W2.3 a link the inviter ended → its withdraw token answers 404', 404 === status_of( withdraw( $wt ) ) && 'revoked' === $l->status );
 
+echo "── W3. plan 59: the e-mail that asked the inbox to confirm is the one that withdraws (S3) ──\n";
+$w = world();
+$GLOBALS['options']['hdlv2_ff_timeline_inbox_proof'] = '1';
+$a = body_of( create_link() );
+list( $tok, $key ) = post_stage1( $a['id'], 'team+sam@irislab.com' );
+consent( $tok, $key, 'yes' );
+preg_match( '/\?confirm=([a-f0-9]{64})/', $GLOBALS['mails'][0]['body'] ?? '', $m );
+$ct = $m[1] ?? '';
+$l  = $w->links[ $a['id'] ];
+check( 'W3.1 while it waits there is nothing to withdraw: 404, the link still waits', 404 === status_of( withdraw( $ct ) ) && 'invited' === $l->status && hash( 'sha256', $ct ) === $l->withdraw_token_hash );
+if ( method_exists( 'HDLV2_Timeline_Links', 'rest_confirm' ) ) {
+    HDLV2_Timeline_Links::rest_confirm( new FakeRequest( array( 'confirm_token' => $ct, 'decision' => 'yes' ) ) );
+}
+$r = withdraw( $ct );
+check( 'W3.2 after the press the same token withdraws, as today', 'withdrawn' === ( body_of( $r )['status'] ?? '' ) && 'withdrawn' === $l->status && null === $l->shared_rate && null === $l->withdraw_token_hash );
+
 done();
