@@ -7,7 +7,7 @@
 $php  = escapeshellarg( PHP_BINARY );
 $fail = 0;
 foreach ( array( 'scenario-rename.php', 'scenario-email-snapshot.php', 'scenario-offer.php', 'scenario-ticket-full-report.php',
-                 'scenario-bulk-confirm.php', 'scenario-branding.php', 'scenario-migration.php' ) as $f ) {
+                 'scenario-bulk-confirm.php', 'scenario-branding.php', 'scenario-migration.php', 'scenario-second-payment.php' ) as $f ) {
     $out = array();
     exec( $php . ' ' . escapeshellarg( __DIR__ . '/' . $f ) . ' 2>/dev/null', $out, $code );
     echo "── $f: " . end( $out ) . "\n";
