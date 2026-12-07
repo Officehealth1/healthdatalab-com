@@ -294,7 +294,7 @@ async function widgetCases() {
     ok(N({ parentNode: null }, cardEl, 'Quim') === null && N(null, cardEl, 'Quim') === null, 'no gauge card on the page: no line, no error');
 
     // the line goes once the card shows a final answer, and stays on a network failure (the person can try again)
-    const C = vm.runInNewContext(cut('escHtml') + cut('linkKeyStore') + cut('consentCard') + '\nconsentCard;',
+    const C = vm.runInNewContext(cut('escHtml') + cut('linkKeyStore') + cut('seatSentence') + cut('consentCard') + '\nconsentCard;',
       { document: { createElement: el }, window: { localStorage: { getItem: () => null, setItem() {}, removeItem() {} } }, JSON, console,
         fetch: () => nctx.reply() });
     for (const [what, reply, gone] of [['a yes', { status: 200, body: { status: 'accepted', label: 'Spouse' } }, true], ['a no', { status: 200, body: { status: 'declined' } }, true],
