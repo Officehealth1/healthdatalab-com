@@ -334,8 +334,9 @@ async function widgetCases() {
   // a return visit while it waits: the sentence again, not the yes and no buttons
   w = run('?invite=' + T, { [NAME]: 'sent' }, [used]);
   await flush();
-  ok(/Check your email/.test(w.host.innerHTML) && /We sent you a message: press the button in it to finish\. Until then nothing is shared\./.test(w.host.innerHTML)
-    && !/<button/.test(w.host.innerHTML) && posts(w, '/timeline/consent').length === 0, 'a return visit after the yes: "Check your email … Until then nothing is shared.", no buttons, no request');
+  ok(/Check your email/.test(w.host.innerHTML) && /Nothing is shared unless you press the button in the email we sent you\./.test(w.host.innerHTML)
+    && !/<button/.test(w.host.innerHTML) && posts(w, '/timeline/consent').length === 0,
+    'a return visit after the yes: "Check your email" and a line true before and after the press (review W3), no buttons, no request');
   w = run('?invite=' + T, { [NAME]: 'sent' }, [{ path: '/widget/verify-invite', status: 200, body: { valid: false, reason: 'expired' } }]);
   await flush();
   ok(!(NAME in w.store), 'the mark goes when the link has ended, as a kept key does');
@@ -360,6 +361,9 @@ async function widgetCases() {
   w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ message: 'This link is no longer valid.' }, 404)]);
   await flush(); w.host.querySelector('button').click(); await flush();
   ok(/Nothing to confirm/.test(w.host.innerHTML) && !/now on/.test(w.host.innerHTML), 'a press that comes too late (ended between): "Nothing to confirm"');
+  w = run('?confirm=' + C, {}, [look({ status: 'waiting', link_from: 'Quim' }), press({ code: 'adults_only', message: 'This link is for adults. Your report is yours; nothing is shared.' }, 403)]);
+  await flush(); w.host.querySelector('button').click(); await flush();
+  ok(/Nothing to confirm/.test(w.host.innerHTML) && !/could not reach/.test(w.host.innerHTML), 'a press refused (under 18 by then): "Nothing to confirm", not "could not reach the server"');
 
   // the same link after the share: the withdraw
   w = run('?confirm=' + C, {}, [look({ status: 'accepted', link_from: 'Quim' }), { path: '/timeline/withdraw', status: 200, body: { status: 'withdrawn', link_from: 'Quim' } }]);

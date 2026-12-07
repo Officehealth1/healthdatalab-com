@@ -29,7 +29,9 @@
  *
  * Plan 59 (hdlv2_ff_timeline_inbox_proof, absent = off): whoever holds a link can type any address with the answers,
  * so with the switch on a yes on the screen shares nothing. It keeps the snapshot and asks that inbox, by one e-mail,
- * to confirm; the press in it shares, tells the client and gives the seat, and its token withdraws from then on.
+ * to confirm; the press in it shares, tells the client and gives the seat, and its token withdraws from then on. A
+ * waiting snapshot goes on a no, a removal, a deletion, an under-18 answer at the press, or the link's end (cleared
+ * when the inviter's list next loads, as the end itself is marked).
  *   POST   /timeline/confirm     the invitee: {confirm_token, decision absent (look) | yes}
  *
  * The family pack (v0.48.35, DB 3.33, also needs hdlv2_ff_timeline_pack): one payer's seats. A
@@ -393,6 +395,11 @@ class HDLV2_Timeline_Links {
         ) );
         if ( ! $lead ) {
             return self::gone();
+        }
+        // The press is the consent now: an address whose answers say under 18 by then shares nothing (legal line 3).
+        if ( (int) $lead->visitor_age < 18 ) {
+            $wpdb->update( $table, self::cleared( array( 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ) ), array( 'id' => (int) $link->id, 'status' => 'invited', 'withdraw_token_hash' => $hash ) );
+            return new WP_Error( 'adults_only', self::ADULTS, array( 'status' => 403 ) );
         }
         $answer += array( 'label' => (string) $link->label );
         $now     = gmdate( 'Y-m-d H:i:s' );

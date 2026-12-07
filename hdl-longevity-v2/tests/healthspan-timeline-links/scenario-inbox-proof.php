@@ -197,4 +197,11 @@ echo "── I12. the decision ──\n";
 list( $id, $tok, $key, $ct ) = $waiting();
 check( 'I12.1 a decision that is neither absent nor yes → 400, nothing changed', 400 === status_of( confirm( $ct, 'no' ) ) && 400 === status_of( confirm( $ct, 'maybe' ) ) && 'invited' === $w->links[ $id ]->status );
 
+echo "── I13. the press is the moment of consent: under 18 then, nothing is shared (review W4) ──\n";
+list( $id, $tok, $key, $ct ) = $waiting();
+post_open( STRANGER, 16, 'female', 0.90 ); // the row for that address now says 16
+$r = confirm( $ct, 'yes' );
+check( 'I13.1 the press → 403 adults_only, nothing shared, no mail', 403 === status_of( $r ) && 'adults_only' === body_of( $r )['code'] && 'invited' === $w->links[ $id ]->status && 1 === count( $GLOBALS['mails'] ) );
+check( 'I13.2 the waiting snapshot and the token go', null === $w->links[ $id ]->shared_rate && null === $w->links[ $id ]->withdraw_token_hash && gone( confirm( $ct, 'yes' ) ) );
+
 done();

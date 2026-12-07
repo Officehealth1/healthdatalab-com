@@ -2577,8 +2577,8 @@
       return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j || {} }; }); });
     };
-    // A 404 is the one answer for a used, ended or unknown link; anything else that fails (busy, offline) can be tried again.
-    var failed = function (res) { if (res.status === 404 || res.ok) none(); else offline(); };
+    // A 404 (used, ended, unknown) or a 403 (under 18 by then) is final; anything else that fails (busy, offline) can be tried again.
+    var failed = function (res) { if (res.status === 404 || res.status === 403 || res.ok) none(); else offline(); };
     post({ confirm_token: token }).then(function (res) {
       if (res.ok && res.body.status === 'accepted') { showWithdraw(el, token); return; }
       if (!res.ok || res.body.status !== 'waiting') { failed(res); return; }
@@ -2781,7 +2781,7 @@
     from = String(from || 'Someone').slice(0, 40);
     var store = linkKeyStore(token);
     // Plan 59 — the yes was given in this browser and waits for the inbox: say so again, not the yes and no.
-    if (store.waiting()) { linkCard(el, 'Check your email', 'We sent you a message: press the button in it to finish. Until then nothing is shared.'); return; }
+    if (store.waiting()) { linkCard(el, 'Check your email', 'Nothing is shared unless you press the button in the email we sent you.'); return; }
     var key = store.get();
     if (key) { consentCard(el, { api: el.getAttribute('data-api') || '', token: token, key: key, from: from, shell: true }); return; }
     el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card hdlw-locked"><p class="hdlw-error-eyebrow">Healthspan timeline</p>'
