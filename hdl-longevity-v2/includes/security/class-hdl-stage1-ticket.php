@@ -781,7 +781,11 @@ class HDL_Stage1_Ticket {
      * Plan 67 — a second Full Report payment by a person who holds $held (it still signs them in).
      * Nothing is inserted. A Timeline ticked on this payment is stamped once on $held, through the
      * conditional update grant_timeline() uses, unless the person has it already (a stamp on any
-     * of their tickets). The answer is the same however often this payment is asked about.
+     * of their tickets). The answer is the same however often this payment is asked about, while a
+     * ticket of theirs still signs them in.
+     * shortcut: this payment keeps no row of its own, so asked again after every ticket of theirs has
+     * ended it mints a new one; the same hole as a refund that leaves a ticket working (F8), closed by
+     * the refund plan.
      *
      * @return array as mint(), plus { already_owned: true, timeline_added, timeline_owned }.
      */
@@ -795,7 +799,7 @@ class HDL_Stage1_Ticket {
         }
         $added = false;
         if ( $timeline && self::stamp_ready() ) {
-            $added = (string) ( $held->timeline_paid_ref ?? '' ) === $external_ref // this payment, asked again
+            $added = in_array( $external_ref, $stamps, true ) // this payment, asked again (on whichever ticket it went)
                 || ( ! array_filter( $stamps, 'strlen' ) && $wpdb->query( $wpdb->prepare(
                     "UPDATE {$wpdb->prefix}hdlv2_widget_invites SET timeline_paid_ref = %s WHERE id = %d AND (timeline_paid_ref IS NULL OR timeline_paid_ref = '')",
                     $external_ref, (int) $held->id

@@ -159,6 +159,9 @@ check( 'P6.1 stamped once on the ticket they hold, with the second payment\'s re
 check( 'P6.2 timeline_added true, timeline_granted true, no ticket made', true === $b['timeline_added'] && true === $b['timeline_granted'] && true === $b['already_owned'] && 1 === made( $w ) );
 $c = second( array( 'timeline' => true ) );
 check( 'P6.3 asked again: the same answer, nothing more written (S2)', $b === $c && 1 === count( $w->stamps ) );
+$w->seed_ticket( array( 'client_email' => 'fr1@example.test', 'status' => 'pending', 'expires_at' => '2030-01-01 00:00:00', 'external_ref' => 'fam:9:9', 'timeline_paid_ref' => 'included' ) );
+$e = second( array( 'timeline' => true ) );
+check( 'P6.4 a newer ticket of theirs since: the repeat still finds its own stamp, timeline_added true (review W1)', true === $e['timeline_added'] && 1 === count( $w->stamps ) );
 
 echo "── P7. the second payment ticked the Timeline, they had it already ──\n";
 foreach ( array( 'included' => 'included with the Full Report', 'cs_test_first0001' => 'bought with the first payment' ) as $stamp => $why ) {
