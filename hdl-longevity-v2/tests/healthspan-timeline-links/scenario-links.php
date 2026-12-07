@@ -17,7 +17,7 @@ check( 'L1.1 201 with id and a url on the practitioner\'s ticket page ending ?in
 check( 'L1.2 the ticket: source timeline_link, client_email \'\', client_name = label, external_ref tl:<id>, pending',
     $ticket && 'timeline_link' === $ticket->source && '' === $ticket->client_email && 'Spouse' === $ticket->client_name
     && 'tl:' . $b['id'] === $ticket->external_ref && 'pending' === $ticket->status && 122 === (int) $ticket->practitioner_id );
-check( 'L1.3 the ticket lasts 90 days', $ticket && abs( strtotime( $ticket->expires_at . ' UTC' ) - ( time() + 90 * DAY_IN_SECONDS ) ) < 60 );
+check( 'L1.3 the ticket lasts 4 days (plan 53, Matthew 12-06: "valid for the next three days … expire after four days")', $ticket && abs( strtotime( $ticket->expires_at . ' UTC' ) - ( time() + 4 * DAY_IN_SECONDS ) ) < 60 );
 $link = $w->links[ $b['id'] ] ?? null;
 check( 'L1.4 the link row: owner 21, the ticket id, invited, the guesses kept, nothing shared', $link && 21 === (int) $link->owner_progress_id
     && (int) $link->invite_id === (int) $ticket->id && 'invited' === $link->status && 1975 === (int) $link->born_guess && 'F' === $link->sex_guess
@@ -93,7 +93,7 @@ $w = world();
 $a = body_of( create_link() );
 $b2 = body_of( create_link( array( 'label' => 'Mum', 'relationship' => 'parent' ) ) );
 list( $tok ) = invitee_did_check( $a['id'], 40, 'female', 0.96 );
-consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], 40, 'female' ), 'yes' );
+consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, $w->leads[ 900 + $a['id'] ] ), 'yes' );
 $r = HDLV2_Timeline_Links::rest_list( owner_req() );
 $list = body_of( $r )['links'] ?? array();
 check( 'L4.1 two links, in order, each with label, relationship, status', 2 === count( $list ) && 'Spouse' === $list[0]['label'] && 'parent' === $list[1]['relationship'] );
@@ -107,6 +107,20 @@ check( 'L4.5 another client\'s token lists only theirs (none)', array() === ( bo
 $w->invites[ (int) $w->links[ $b2['id'] ]->invite_id ]->expires_at = gmdate( 'Y-m-d H:i:s', time() - 60 );
 $list = body_of( HDLV2_Timeline_Links::rest_list( owner_req() ) )['links'];
 check( 'L4.6 an invited link whose ticket ran out reads expired (and is stored so)', 'expired' === $list[1]['status'] && 'expired' === $w->links[ $b2['id'] ]->status );
+// plan 53 (P2): five days on. The clock cannot move here, so the ticket's own end date moves five days back instead.
+$w = world();
+$a = body_of( create_link() );
+$b2 = body_of( create_link( array( 'label' => 'Mum', 'relationship' => 'parent' ) ) );
+list( $tok ) = invitee_did_check( $a['id'], 40, 'female', 0.96 );
+consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, $w->leads[ 900 + $a['id'] ] ), 'yes' );
+foreach ( array( $a['id'], $b2['id'] ) as $id ) {
+    $t = $w->invites[ (int) $w->links[ $id ]->invite_id ];
+    $t->expires_at = gmdate( 'Y-m-d H:i:s', strtotime( $t->expires_at . ' UTC' ) - 5 * DAY_IN_SECONDS );
+}
+$list = body_of( HDLV2_Timeline_Links::rest_list( owner_req() ) )['links'];
+check( 'L4.7 on the fifth day an unanswered link reads expired', 'expired' === $list[1]['status'] && 'expired' === $w->links[ $b2['id'] ]->status );
+check( 'L4.8 on the fifth day an accepted link is still accepted, its three values kept', 'accepted' === $list[0]['status'] && array( 'rate' => 0.96, 'age' => 40, 'sex' => 'F' ) == $list[0]['shared'] );
+check( 'L4.9 the seat tickets keep their 90 days (DAYS), only a link\'s own ticket has 4 (LINK_DAYS)', 90 === HDLV2_Timeline_Links::DAYS && defined( 'HDLV2_Timeline_Links::LINK_DAYS' ) && 4 === constant( 'HDLV2_Timeline_Links::LINK_DAYS' ) );
 
 echo "── L5. end a link ──\n";
 $w = world();
@@ -155,14 +169,21 @@ check( 'L7.4 preview mode → no links key', ! isset( HDLV2_Healthspan_Timeline:
 // Plan 51 C: no report page to build a link on → the page gets no invite control (the POST's own 409 stays, L2).
 $w = world();
 $w->config[122] = '';
-check( 'L7.4b the practitioner has no report page → page_config() is empty, no links key', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) && ! isset( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links'] ) );
+// Plan 53 (W1): without a report page only the invite goes; the people already shared, and the way to remove them, stay.
+$no_invite = array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest', 'invite' => false );
+check( 'L7.4b the practitioner has no report page → the address and the nonce, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] )
+    && false === ( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links']['invite'] ?? null ) );
 unset( $w->config[122] );
-check( 'L7.4c no widget settings at all → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+check( 'L7.4c no widget settings at all → the same, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
 $w->config[122] = 'http://example.test/page';
-check( 'L7.4d an http:// page → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+check( 'L7.4d an http:// page → the same, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
 $w->config[122] = PAGE;
 $pc = HDLV2_Timeline_Links::page_config( $w->progress[21] );
-check( 'L7.4e an https page → the address and the nonce, as before', array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest' ) === $pc );
+check( 'L7.4e an https page → the address and the nonce, invite true', array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest', 'invite' => true ) === $pc );
+$w->config[122] = '';
+$r = create_link();
+check( 'L7.4f no report page: making a link is still refused (409), listing still works', 409 === status_of( $r ) && 200 === status_of( HDLV2_Timeline_Links::rest_list( owner_req() ) ) );
+$w->config[122] = PAGE;
 $w = world();
 $a = body_of( create_link() );
 check( 'L7.5 dashboard count: nobody yet → 0', 0 === HDLV2_Timeline_Links::joined_count( 701 ) );

@@ -732,7 +732,7 @@
       n.onchange = function () { delete p.sample; p.name = n.value.trim().slice(0, 40) || p.name; save(); renderAll(); }; r.onchange = function () { delete p.sample; p.rel = REL.indexOf(r.value) !== -1 ? r.value : p.rel; save(); renderAll(); };
       b.onchange = function () { var v = parseInt(b.value, 10); if (v > 1850 && v < 2200) { delete p.sample; p.born = v; save(); renderAll(); } }; sx.onchange = function () { delete p.sample; p.sex = cleanSex(sx.value); save(); renderAll(); };
       rt.onchange = function () { delete p.sample; p.rate = rt.value; save(); renderAll(); }; x.onclick = function () { S.people = S.people.filter(function (q) { return q !== p; }); save(); renderAll(); }; pe.appendChild(d);
-      if (S.links) {
+      if (S.links && canInvite(LINKS)) {
         var inv = document.createElement('div'); inv.className = 'ht-link-line';
         inv.innerHTML = inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '');
         inv.firstChild.onclick = function () { invite(p, inv.firstChild); }; d.appendChild(inv);
@@ -759,6 +759,8 @@
       guessed: ['withdrawn', 'revoked', 'expired', 'declined'].indexOf(l.status) !== -1
     };
   }
+  // Plan 53 (W1): the page's links config says invite false when the practitioner has no report page; a page cached before has no key.
+  var canInvite = function (links) { return !!links && links.invite !== false; };
   var seatsLeft = function (pack) { return pack && pack.status === 'active' ? pack.seats_total - pack.seats_used : 0; };
   function packLine(pack) { return !pack ? '' : pack.status === 'active' ? 'Family pack · ' + pack.seats_total + ' seats · ' + seatsLeft(pack) + ' left' : 'Family pack ended'; }
   function inviteLabel(name, pack) { return 'Invite ' + name + ' by link' + (seatsLeft(pack) > 0 ? ' (uses a seat)' : ''); }
@@ -767,29 +769,51 @@
     return '<button type="button" class="ht-btn ht-btn-line">' + esc(inviteLabel(name, pack)) + '</button>' + (msg ? '<p class="ht-note" role="status">' + esc(msg) + '</p>' : '');
   }
   var capWord = function (w) { return w ? w[0].toUpperCase() + w.slice(1) : ''; };
-  // Read-only: the chip, the three values when shared, and "End link" with its inline confirm while the link is open.
+  // Read-only: the chip, the three values when shared, "Copy link" while it can be used, and the row's own × in every state
+  // (plan 53, Matthew 12-06: "End link" went; the × asks in the row first, and a link that ran out can be cleared too).
   function linkedRowHtml(l) {
-    var sh = l.status === 'accepted' && l.shared ? l.shared : null, open = l.status === 'invited' || l.status === 'accepted';
-    var act = !open ? '' : l.confirming
-      ? '<span class="ht-note">End this link?</span><button type="button" class="ht-btn" data-act="end-yes" data-id="' + l.id + '">Confirm</button><button type="button" class="ht-btn ht-btn-line" data-act="end-no" data-id="' + l.id + '">Keep</button>'
-      : (l.status === 'invited' && l.url ? '<button type="button" class="ht-btn ht-btn-line" data-act="show" data-id="' + l.id + '">Copy link</button>' : '')
-        + '<button type="button" class="ht-btn ht-btn-line" data-act="end" data-id="' + l.id + '">End link</button>';
-    return '<div class="ht-row ht-linked"><span class="ht-cell">' + esc(l.label) + '</span><span class="ht-cell">' + capWord(esc(l.relationship)) + '</span>'
+    var sh = l.status === 'accepted' && l.shared ? l.shared : null, name = esc(l.label), open = l.status === 'invited' || l.status === 'accepted';
+    var act = l.confirming // a link that already ended is only cleared from the list: nothing about it "stops working"
+      ? '<span class="ht-note">Remove ' + name + '?' + (open ? ' Their link stops working' + (sh ? ' and their numbers leave your timeline' : '') + '.' : '') + '</span>'
+        + '<button type="button" class="ht-btn" data-act="remove-yes" data-id="' + l.id + '">Confirm</button><button type="button" class="ht-btn ht-btn-line" data-act="remove-no" data-id="' + l.id + '">Keep</button>'
+      : (l.status === 'invited' && l.url ? '<button type="button" class="ht-btn ht-btn-line" data-act="show" data-id="' + l.id + '">Copy link</button>' : '');
+    return '<div class="ht-row ht-linked"><span class="ht-cell">' + name + '</span><span class="ht-cell">' + capWord(esc(l.relationship)) + '</span>'
       + '<span class="ht-cell">' + (sh ? 'age ' + sh.age : esc(l.born_guess || '–')) + '</span><span class="ht-cell">' + esc((sh ? sh.sex : l.sex_guess) || '–') + '</span>'
       + '<span class="ht-cell">' + (sh ? (+sh.rate).toFixed(2) + '× <small class="ht-mark">from their report</small>' : 'Same as you') + '</span>'
+      + '<button class="ht-x" type="button" aria-label="Remove ' + name + '" data-act="remove" data-id="' + l.id + '">×</button>'
       + '<span class="ht-link-act"><span class="ht-chip" data-status="' + esc(l.status) + '">' + chipLabel(l.status) + '</span>' + (l.full_report ? '<span class="ht-chip" data-status="report">' + rn('paid', 'Full Report') + '</span>' : '') + act + '</span></div>';
   }
-  function inviteBoxHtml(url, canShare) {
-    return '<div class="ht-invite"><label class="ht-eyebrow" for="ht-invite-url">Send this link yourself, by any message</label>'
-      + '<div class="ht-invite-row"><input id="ht-invite-url" readonly value="' + esc(url) + '"><button type="button" class="ht-btn" data-act="copy">Copy</button>'
+  // Plan 53 (Matthew 12-06, row 19): a ready message the client changes and sends from their own phone; a draft of his.
+  // "You" is the page's name when the record has none: then the name line is left out.
+  function inviteMessage(name, url, from) {
+    var me = String(from == null ? '' : from).trim();
+    return 'Hi ' + name + ',\n\n'
+      + 'I\'ve just done a longevity report to look after my health.\n\n'
+      + 'Part of it is a timeline of the years ahead and the time I could have with the people who matter to me. You are one of them.\n\n'
+      + 'Would you do the free check too? It takes about two minutes and shows your current rate of ageing.\n\n'
+      + 'There\'s no obligation, and nothing is shared with me unless you say yes at the end.\n\n'
+      + 'Your link, good for the next three days:\n' + url + '\n\n'
+      + 'Thank you,' + (me && me !== 'You' ? '\n' + me : '');
+  }
+  function inviteBoxHtml(text, canShare) {
+    return '<div class="ht-invite"><label class="ht-eyebrow" for="ht-invite-msg">Copy this message and send it yourself. You can change the words.</label>'
+      + '<textarea id="ht-invite-msg" rows="12">' + esc(text) + '</textarea>'
+      + '<div class="ht-invite-row"><button type="button" class="ht-btn" data-act="copy">Copy message</button>'
       + (canShare ? '<button type="button" class="ht-btn ht-btn-line" data-act="share">Share</button>' : '') + '</div>'
       + '<p class="ht-note ht-copy-msg" role="status" aria-live="polite"></p>'
-      + '<p class="ht-note">Nothing is sent by us. They do the free check through it, then choose whether to share three numbers with you.</p></div>';
+      + '<p class="ht-note">Nothing is sent by us. They do the free check through it, then choose whether to share three numbers with you.</p>'
+      + '<p class="ht-note">The link works for the next three days.</p></div>';
+  }
+  // the open box under link l, if it is l's: the client's own words once changed (box.msg), else the ready message
+  function inviteBoxFor(box, l, canShare, from) {
+    return box && box.id === l.id ? inviteBoxHtml(box.msg != null ? box.msg : inviteMessage(l.label, box.url, from), canShare) : '';
   }
   // one box at a time, under its own row (its ids stay unique)
-  function linkedListHtml(links, box, canShare) {
-    return links.map(function (l) { return linkedRowHtml(l) + (box && box.id === l.id ? inviteBoxHtml(box.url, canShare) : ''); }).join('');
+  function linkedListHtml(links, box, canShare, from) {
+    return links.map(function (l) { return linkedRowHtml(l) + inviteBoxFor(box, l, canShare, from); }).join('');
   }
+  // plan 53: a removed link is revoked on the server and is not listed again
+  function listedLinks(links) { return links.filter(function (l) { return l.status !== 'revoked'; }); }
   // v0.48.62 — the box comes to the client (on a phone it is drawn far below the tapped row), focus on Copy
   function revealBox(box) {
     if (!box) return;
@@ -815,13 +839,13 @@
   function renderLinked() {
     var el = $('#ht-linked'); if (!el) return;
     el.innerHTML = !LINKS ? '' : !S.links ? '<div class="ht-skel" aria-hidden="true"></div>'
-      : linkedListHtml(S.links, S.inviteBox, typeof navigator !== 'undefined' && !!navigator.share);
+      : linkedListHtml(S.links, S.inviteBox, typeof navigator !== 'undefined' && !!navigator.share, S.you.name);
     $('#ht-links-msg').textContent = S.linkMsg || '';
     if (FAMILY) $('#ht-pack').textContent = packLine(S.pack);
   }
   function loadLinks() {
     linksApi('GET', '').then(function (res) {
-      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = res.body.links; S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
+      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = listedLinks(res.body.links); S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
       renderAll();
     }, offline);
   }
@@ -841,22 +865,28 @@
     var b = e.target.closest('[data-act]'); if (!b) return;
     var act = b.dataset.act, l = (S.links || []).filter(function (x) { return String(x.id) === b.dataset.id; })[0];
     if (act === 'copy') {
-      copyLink($('#ht-invite-url'), b, $('#ht-linked .ht-copy-msg'));
+      copyLink($('#ht-invite-msg'), b, $('#ht-linked .ht-copy-msg'));
     } else if (l && act === 'show') {
       S.inviteBox = { id: l.id, url: l.url }; renderLinked(); revealBox($('#ht-linked .ht-invite'));
     } else if (act === 'share') {
-      navigator.share({ title: 'See our healthspans side by side', url: $('#ht-invite-url').value }).catch(function () { /* closed the share sheet */ });
-    } else if (l && (act === 'end' || act === 'end-no')) {
-      l.confirming = act === 'end'; renderLinked();
-    } else if (l && act === 'end-yes') {
+      navigator.share({ title: 'See our healthspans side by side', text: $('#ht-invite-msg').value }).catch(function () { /* closed the share sheet */ });
+    } else if (l && (act === 'remove' || act === 'remove-no')) {
+      l.confirming = act === 'remove'; renderLinked();
+      var k = $('#ht-linked [data-act="' + (act === 'remove' ? 'remove-no' : 'remove') + '"][data-id="' + l.id + '"]'); if (k) k.focus();
+    } else if (l && act === 'remove-yes') {
       b.disabled = true;
       linksApi('DELETE', '/' + l.id).then(function (res) {
-        if (res.status === 200) { l.status = 'revoked'; l.shared = null; if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
+        var i = S.links.indexOf(l), gone = res.status === 200;
+        if (gone) { S.links = S.links.filter(function (x) { return x !== l; }); if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
         else { S.linkMsg = res.body.message || 'The link could not be ended. Please try again.'; }
         l.confirming = false; renderAll();
+        var xs = rootEl.querySelectorAll('#ht-linked .ht-x'); // focus: the row now in its place, else the add row
+        (gone ? xs[Math.min(i, xs.length - 1)] || $('#ht-a-name') : $('#ht-linked .ht-x[data-id="' + l.id + '"]')).focus();
       }, offline);
     }
   }
+  // the client's own words in the box survive a redraw
+  function keepBoxText(e) { if (e.target.id === 'ht-invite-msg' && S.inviteBox) S.inviteBox.msg = e.target.value; }
 
   /* ---------- storage (DA3: this browser only, one key per client) ---------- */
   var STORE = 'hs-state-preview', fixedYou = false;
@@ -921,7 +951,7 @@
     if (S.mode === 'full' && cfg.links && /^https:\/\//.test(cfg.links.url || '')) {
       try { OWNER = new URLSearchParams(root.location.search).get('t') || ''; } catch (e) { OWNER = ''; }
       if (/^[a-f0-9]{64}$/.test(OWNER)) {
-        LINKS = cfg.links; $('#ht-tab-people').addEventListener('click', onLinkAction);
+        LINKS = cfg.links; $('#ht-tab-people').addEventListener('click', onLinkAction); $('#ht-tab-people').addEventListener('input', keepBoxText);
         if (LINKS.family) {
           FAMILY = true;
           $('#ht-tab-people').insertAdjacentHTML('afterbegin', '<p class="ht-pack" id="ht-pack"></p>');
@@ -961,7 +991,7 @@
     lifestyleFromScores: lifestyleFromScores, bornFromAge: bornFromAge, readFragment: readFragment, paceLabel: paceLabel,
     visibleZoomBands: visibleZoomBands, ageLabel: ageLabel, shellHtml: shellHtml, iconHtml: iconHtml, depBarHtml: depBarHtml, presetHtml: presetHtml,
     HT_ICONS: HT_ICONS, momentHtml: momentHtml, paintRange: paintRange,
-    linkedPerson: linkedPerson, chipLabel: chipLabel, linkedRowHtml: linkedRowHtml, inviteBoxHtml: inviteBoxHtml,
+    linkedPerson: linkedPerson, chipLabel: chipLabel, canInvite: canInvite, linkedRowHtml: linkedRowHtml, inviteMessage: inviteMessage, inviteBoxHtml: inviteBoxHtml, inviteBoxFor: inviteBoxFor, listedLinks: listedLinks,
     revealBox: revealBox, copyLink: copyLink, inviteLineHtml: inviteLineHtml, linkedListHtml: linkedListHtml,
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,

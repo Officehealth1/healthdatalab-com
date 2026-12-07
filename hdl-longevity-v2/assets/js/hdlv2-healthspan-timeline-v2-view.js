@@ -495,21 +495,28 @@
 
   /* ---------- the editor (full mode) ---------- */
   var relOpts = function (sel) { return REL.map(function (r) { return '<option value="' + r + '"' + (r === sel ? ' selected' : '') + '>' + r[0].toUpperCase() + r.slice(1) + '</option>'; }).join(''); };
-  var paceOpts = function () { return '<option value="same" selected>Same as you</option>' + K.PROFILES.map(function (p) { return '<option value="' + p.r + '">' + p.n + ' ' + p.r.toFixed(2) + '×</option>'; }).join(''); };
+  // plan 53 (row 23): where the page may invite, the add row's list ends in the invite (handled at "Add", in boot)
+  var paceOpts = function (invite) { return '<option value="same" selected>Same as you</option>' + K.PROFILES.map(function (p) { return '<option value="' + p.r + '">' + p.n + ' ' + p.r.toFixed(2) + '×</option>'; }).join('')
+    + (invite ? '<option value="invite">Invite them to the free longevity report</option>' : ''); };
   var sexOpts = function () { return (MODEL2 ? '<option value="" selected>Not set</option>' : '') + '<option value="F">F</option><option value="M">M</option>'; };
   function editorHtml() {
     var canShare = typeof navigator !== 'undefined' && !!navigator.share;
+    // plan 53 (row 22): each person a block, white then grey in turn, the guessed then the linked counted as one list
+    var alt = function (i) { return i % 2 ? ' htv2-alt' : ''; };
     var rows = S.people.map(function (p, i) {
-      return '<div class="ht-row" data-i="' + i + '">' + M.lovedRowHtml(p)
-        + (LINKS ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
+      return '<div class="ht-row' + alt(i) + '" data-i="' + i + '">' + M.lovedRowHtml(p)
+        + (M.canInvite(LINKS) ? '<div class="htv2-invite">' + M.inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '') + '</div>' : '') + '</div>';
+    }).join('');
+    var linked = (S.links || []).map(function (l, j) {
+      return '<div class="htv2-person' + alt(S.people.length + j) + '">' + M.linkedRowHtml(l) + M.inviteBoxFor(S.inviteBox, l, canShare, S.you.name) + '</div>';
     }).join('');
     return (FAMILY ? '<p class="htv2-pack" id="htv2-pack">' + esc(M.packLine(S.pack)) + '</p>' : '')
       + '<div class="htv2-head" aria-hidden="true"><span>Name</span><span>Relationship</span><span>Born</span><span>Sex</span><span>Pace of ageing</span><span></span></div>'
       + '<div class="htv2-rows" id="htv2-people">' + rows + '</div>'
-      + '<div id="htv2-linked">' + (!LINKS ? '' : !S.links ? '<div class="ht-skel" aria-hidden="true"></div>' : M.linkedListHtml(S.links, S.inviteBox, canShare)) + '</div>'
+      + '<div id="htv2-linked">' + (!LINKS ? '' : !S.links ? '<div class="ht-skel" aria-hidden="true"></div>' : linked) + '</div>'
       + '<p class="htv2-note" id="htv2-links-msg" role="status" aria-live="polite">' + esc(S.linkMsg || '') + '</p>'
       + '<form class="ht-row htv2-add" id="htv2-add"><input id="htv2-a-name" placeholder="Name" aria-label="Name" maxlength="40" required><select id="htv2-a-rel" aria-label="Relationship">' + relOpts('friend') + '</select>'
-      + '<input id="htv2-a-born" type="number" placeholder="Year" aria-label="Year born" required><select id="htv2-a-sex" aria-label="Sex">' + sexOpts() + '</select><select id="htv2-a-rate" aria-label="Pace of ageing">' + paceOpts() + '</select><button class="ht-btn" type="submit">Add</button></form>'
+      + '<input id="htv2-a-born" type="number" placeholder="Birth year" aria-label="Birth year" required><select id="htv2-a-sex" aria-label="Sex">' + sexOpts() + '</select><select id="htv2-a-rate" aria-label="Pace of ageing">' + paceOpts(M.canInvite(LINKS) && !!S.links) + '</select><button class="ht-btn" type="submit">Add</button></form>'
       + '<p class="htv2-note">"Same as you" assumes your habits shape the household. Time together uses population averages for each relationship.</p>';
   }
   // One field of a loved one's row (its place in lovedRowHtml: name, relationship, born, sex, pace); today's rules (JS:591-593), checked by cleanPerson.
@@ -776,7 +783,7 @@
   var offline = function () { S.linkMsg = 'We could not reach the server. Please try again.'; renderEditor(); };
   function loadLinks() {
     linksApi('GET', '').then(function (res) {
-      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = res.body.links; S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
+      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = M.listedLinks(res.body.links); S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
       renderEditor(); renderLive();
     }, offline);
   }
@@ -795,16 +802,19 @@
   function onLinkAction(e) {
     var b = e.target.closest('#htv2-linked [data-act]'); if (!b) return;
     var act = b.dataset.act, l = (S.links || []).filter(function (x) { return String(x.id) === b.dataset.id; })[0];
-    if (act === 'copy') M.copyLink($('#ht-invite-url'), b, $('#htv2-linked .ht-copy-msg'));
+    if (act === 'copy') M.copyLink($('#ht-invite-msg'), b, $('#htv2-linked .ht-copy-msg'));
     else if (l && act === 'show') { S.inviteBox = { id: l.id, url: l.url }; renderEditor(); M.revealBox($('#htv2-linked .ht-invite')); }
-    else if (act === 'share') navigator.share({ title: 'See our healthspans side by side', url: $('#ht-invite-url').value }).catch(function () { /* closed the share sheet */ });
-    else if (l && (act === 'end' || act === 'end-no')) { l.confirming = act === 'end'; renderEditor(); var k = $('#htv2-linked [data-act="' + (act === 'end' ? 'end-no' : 'end') + '"][data-id="' + l.id + '"]'); if (k) k.focus(); }
-    else if (l && act === 'end-yes') {
+    else if (act === 'share') navigator.share({ title: 'See our healthspans side by side', text: $('#ht-invite-msg').value }).catch(function () { /* closed the share sheet */ });
+    else if (l && (act === 'remove' || act === 'remove-no')) { l.confirming = act === 'remove'; renderEditor(); var k = $('#htv2-linked [data-act="' + (act === 'remove' ? 'remove-no' : 'remove') + '"][data-id="' + l.id + '"]'); if (k) k.focus(); }
+    else if (l && act === 'remove-yes') {
       b.disabled = true;
       linksApi('DELETE', '/' + l.id).then(function (res) {
-        if (res.status === 200) { l.status = 'revoked'; l.shared = null; if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
+        var i = S.links.indexOf(l), gone = res.status === 200;
+        if (gone) { S.links = S.links.filter(function (x) { return x !== l; }); if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
         else { S.linkMsg = res.body.message || 'The link could not be ended. Please try again.'; }
         l.confirming = false; renderEditor(); renderLive();
+        var xs = rootEl.querySelectorAll('#htv2-linked .ht-x'); // focus as a guessed row's ×: the row now in its place, else the add row
+        (gone ? xs[Math.min(i, xs.length - 1)] || $('#htv2-a-name') : $('#htv2-linked .ht-x[data-id="' + l.id + '"]')).focus();
       }, offline);
     }
   }
@@ -869,9 +879,11 @@
       box.addEventListener('click', onEditorClick);
       box.addEventListener('submit', function (e) {
         e.preventDefault(); var name = $('#htv2-a-name').value.trim().slice(0, 40), born = parseInt($('#htv2-a-born').value, 10); if (!name || !(born > 1850 && born < 2200)) return;
-        var p = M.cleanPerson({ id: 'p' + Date.now(), name: name, rel: $('#htv2-a-rel').value, born: born, sex: $('#htv2-a-sex').value, rate: $('#htv2-a-rate').value });
-        if (p) { S.people.push(p); save(); renderEditor(); renderLive(); $('#htv2-a-name').focus(); }
+        var rate = $('#htv2-a-rate').value, asks = rate === 'invite' && M.canInvite(LINKS) && !!S.links; // plan 53 (row 23): added, then invited
+        var p = M.cleanPerson({ id: 'p' + Date.now(), name: name, rel: $('#htv2-a-rel').value, born: born, sex: $('#htv2-a-sex').value, rate: rate === 'invite' ? 'same' : rate });
+        if (p) { S.people.push(p); save(); renderEditor(); renderLive(); if (asks) invite(p, $('#htv2-add .ht-btn')); else $('#htv2-a-name').focus(); }
       });
+      box.addEventListener('input', function (e) { if (e.target.id === 'ht-invite-msg' && S.inviteBox) S.inviteBox.msg = e.target.value; }); // the client's own words survive a redraw
       if (LINKS) loadLinks();
     } else if (!fixedYou) {
       var Y = S.you;

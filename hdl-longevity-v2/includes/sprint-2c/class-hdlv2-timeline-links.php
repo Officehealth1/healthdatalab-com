@@ -48,7 +48,8 @@ class HDLV2_Timeline_Links {
     const FLAG        = 'hdlv2_ff_timeline_links';
     const MAX_TOTAL   = 25;
     const MAX_PER_DAY = 10;
-    const DAYS        = 90;
+    const DAYS        = 90; // a family seat's Full Report tickets
+    const LINK_DAYS   = 4;  // plan 53: a link says "the next three days" and stops after four (time zones)
     const REL         = array( 'spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other' );
     const GONE        = 'This link is no longer valid.';
     const ADULTS      = 'This link is for adults. Your report is yours; nothing is shared.';
@@ -159,7 +160,7 @@ class HDLV2_Timeline_Links {
             'created_at'        => $now,
             'updated_at'        => $now,
         ) ) ? (int) $wpdb->insert_id : 0;
-        $ticket = $id ? HDL_Stage1_Ticket::mint_timeline_link( (int) $owner->practitioner_user_id, $label, 'tl:' . $id, self::DAYS ) : null;
+        $ticket = $id ? HDL_Stage1_Ticket::mint_timeline_link( (int) $owner->practitioner_user_id, $label, 'tl:' . $id, self::LINK_DAYS ) : null;
         if ( ! is_array( $ticket ) || ! $wpdb->update( $table, array( 'invite_id' => (int) $ticket['id'] ), array( 'id' => $id ) ) ) {
             $wpdb->query( 'ROLLBACK' );
             error_log( '[HDLV2 timeline-links] link not saved for progress ' . (int) $owner->id );
@@ -479,13 +480,25 @@ class HDLV2_Timeline_Links {
     /**
      * The consent key: handed only to the browser that posted the answers (the lead POST reply
      * of a timeline_link ticket), checked at the yes. Server-keyed, so the ticket token alone
-     * (which the inviter holds) cannot produce it. It also covers the age and sex those answers
-     * carried: a lead is one row per address, so if another person's answers replace the row (a
-     * shared inbox, through another link or the open widget), the key no longer matches and their
-     * numbers cannot cross on this yes.
+     * (which the inviter holds) cannot produce it. Plan 53: it is made over the lead row as
+     * stored, never over the request: its id, age, sex and pace of ageing, and the digest of its
+     * nine answers, name and phone (HDLV2_Widget_Config::lead_digest, as the buy pass). A lead is
+     * one row per address, so when any later post replaces the row (the person again through
+     * another link or the open check, someone else from a shared inbox), the key stops matching:
+     * an inviter who answered their own link with someone's address cannot say yes for them.
      */
-    public static function consent_key( $invite_id, $lead_id, $age, $sex ) {
-        return hash_hmac( 'sha256', 'hdlv2-timeline-consent|' . (int) $invite_id . '|' . (int) $lead_id . '|' . (int) $age . '|' . strtolower( trim( (string) $sex ) ), wp_salt( 'auth' ) );
+    public static function consent_key( $invite_id, $lead ) {
+        $answers = json_decode( (string) ( $lead->stage1_data ?? '' ), true );
+        $rate    = null === ( $lead->rate_of_ageing ?? null ) ? '' : number_format( (float) $lead->rate_of_ageing, 2, '.', '' );
+        return hash_hmac( 'sha256', implode( '|', array(
+            'hdlv2-timeline-consent',
+            (int) $invite_id,
+            (int) $lead->id,
+            (int) ( $lead->visitor_age ?? 0 ),
+            strtolower( trim( (string) ( $answers['q1_sex'] ?? '' ) ) ),
+            $rate,
+            HDLV2_Widget_Config::lead_digest( $lead ),
+        ) ), wp_salt( 'auth' ) );
     }
 
     /**
@@ -517,15 +530,16 @@ class HDLV2_Timeline_Links {
     }
 
     /**
-     * The timeline page's HDLV2_HT.links: full mode only, for the client (or a visitor with no cookie), with a live token,
-     * and a report page to build a link on (without one the page offers no invite; rest_create's 409 stays for a cached page).
+     * The timeline page's HDLV2_HT.links: full mode only, for the client (or a visitor with no cookie), with a live token.
+     * `invite` says whether there is a report page to build a link on (plan 53): without one only the invite is hidden,
+     * so the people who already shared, and the way to remove them, stay. rest_create's 409 stays for a cached page.
      */
     public static function page_config( $row ) {
         $uid = get_current_user_id();
-        if ( ! self::enabled() || ! self::live( $row ) || ( $uid && $uid !== (int) $row->client_user_id ) || '' === self::link_page( (int) $row->practitioner_user_id ) ) {
+        if ( ! self::enabled() || ! self::live( $row ) || ( $uid && $uid !== (int) $row->client_user_id ) ) {
             return array();
         }
-        return array( 'url' => rest_url( 'hdl-v2/v1/timeline/links' ), 'nonce' => wp_create_nonce( 'wp_rest' ) )
+        return array( 'url' => rest_url( 'hdl-v2/v1/timeline/links' ), 'nonce' => wp_create_nonce( 'wp_rest' ), 'invite' => '' !== self::link_page( (int) $row->practitioner_user_id ) )
             + ( self::pack_enabled() ? array( 'family' => true ) : array() );
     }
 
@@ -638,19 +652,19 @@ class HDLV2_Timeline_Links {
         }
         $link = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}hdlv2_timeline_links WHERE invite_id = %d LIMIT 1", (int) $ticket->id ) );
         $lead = $link ? $wpdb->get_row( $wpdb->prepare(
-            "SELECT id, visitor_name, visitor_email, visitor_age, rate_of_ageing, stage1_data FROM {$p}hdlv2_widget_leads
+            "SELECT id, visitor_name, visitor_email, visitor_phone, visitor_age, rate_of_ageing, stage1_data FROM {$p}hdlv2_widget_leads
              WHERE invite_id = %d AND practitioner_user_id = %d ORDER BY id DESC LIMIT 1",
             (int) $ticket->id, (int) $ticket->practitioner_id
         ) ) : null;
-        // A seat's confirm moves the lead's invite_id on to the Full Report ticket: after the yes, the link knows its lead.
-        if ( ! $lead && $link && ! empty( $link->lead_id ) ) {
+        // A seat's confirm moves the lead's invite_id on to the Full Report ticket: after the yes, the link knows its
+        // lead. Only after the yes (plan 53): before it, the link's lead is whoever answered through it first.
+        if ( ! $lead && $link && 'accepted' === $link->status && ! empty( $link->lead_id ) ) {
             $lead = $wpdb->get_row( $wpdb->prepare(
-                "SELECT id, visitor_name, visitor_email, visitor_age, rate_of_ageing, stage1_data FROM {$p}hdlv2_widget_leads WHERE id = %d AND practitioner_user_id = %d LIMIT 1",
+                "SELECT id, visitor_name, visitor_email, visitor_phone, visitor_age, rate_of_ageing, stage1_data FROM {$p}hdlv2_widget_leads WHERE id = %d AND practitioner_user_id = %d LIMIT 1",
                 (int) $link->lead_id, (int) $ticket->practitioner_id
             ) );
         }
-        $answers = $lead ? json_decode( (string) $lead->stage1_data, true ) : null;
-        if ( ! $lead || ! hash_equals( self::consent_key( $ticket->id, $lead->id, $lead->visitor_age, $answers['q1_sex'] ?? '' ), $key ) ) {
+        if ( ! $lead || ! hash_equals( self::consent_key( $ticket->id, $lead ), $key ) ) {
             return null;
         }
         return array( $ticket, $link, $lead );
@@ -670,7 +684,7 @@ class HDLV2_Timeline_Links {
         ) );
         $out = array();
         foreach ( (array) $rows as $r ) {
-            // A link nobody answered ends with its ticket (90 days).
+            // A link nobody answered ends with its ticket (LINK_DAYS; links made before plan 53 keep the 90 days they were made with).
             if ( 'invited' === $r->status && ( empty( $r->expires_at ) || strtotime( $r->expires_at . ' UTC' ) < time() ) ) {
                 $wpdb->update( $p . 'hdlv2_timeline_links', array( 'status' => 'expired', 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => (int) $r->id, 'status' => 'invited' ) );
                 $r->status = 'expired';

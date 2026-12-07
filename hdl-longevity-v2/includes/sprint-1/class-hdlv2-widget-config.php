@@ -724,6 +724,20 @@ class HDLV2_Widget_Config {
             error_log( '[HDLV2 paid-stage1] lead not saved for ticket ' . $ticket_id . ' — ticket released.' );
             return new WP_Error( 'lead_not_saved', 'We could not save your answers. Please try again in a moment; your personal link still works.', array( 'status' => 500 ) );
         }
+        // Plan 53 — the row as this post wrote it, read once: the consent key and the buy pass below
+        // are both signed over it, so a later post that replaces the row (one row per address) ends
+        // both. With a ticket it is read before the COMMIT, inside the claim's transaction, so another
+        // post for the same address cannot land between the write and the read.
+        $link_ticket = $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' );
+        $pass_on     = HDLV2_Offer::browser_pass_on( $practitioner_id );
+        $stored      = null;
+        if ( $lead_id && ( $link_ticket || $pass_on ) ) {
+            global $wpdb;
+            $stored = $wpdb->get_row( $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
+                (int) $lead_id
+            ) );
+        }
         if ( $ticket_id ) {
             $wpdb->query( 'COMMIT' );
         }
@@ -804,23 +818,18 @@ class HDLV2_Widget_Config {
         set_transient( $dedupe_key, $public_response, 60 );
         // v0.48.34 — the key the consent card needs, only in this reply to the browser that
         // sent the answers: never cached, so a repeat post with the same email gets none.
-        if ( $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' ) ) {
-            $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $lead_id, $visitor_age, $stage1_data['q1_sex'] ?? '' );
+        if ( $link_ticket ) {
+            if ( $stored ) {
+                $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $stored );
+            }
             HDLV2_Timeline_Links::ticket_used( $ticket_id, $lead_id, $visitor_age );
         }
         // v0.48.85 (plan 2k) — the pass for the result page's Buy button, the same way: only in this
         // reply, signed over the row as stored now (HDLV2_Offer::browser_pass). For every row, so every
         // successful reply has one shape (review F4): a pass for a row already confirmed or rejected opens
         // nothing, as the open route needs the lead confirmed by the purchase's own ticket.
-        if ( HDLV2_Offer::browser_pass_on( $practitioner_id ) ) {
-            global $wpdb;
-            $stored = $wpdb->get_row( $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
-                (int) $lead_id
-            ) );
-            if ( $stored ) {
-                $public_response['buy_pass'] = HDLV2_Offer::browser_pass( $visitor_email, $practitioner_id, (int) $lead_id, self::lead_digest( $stored ) );
-            }
+        if ( $pass_on && $stored ) {
+            $public_response['buy_pass'] = HDLV2_Offer::browser_pass( $visitor_email, $practitioner_id, (int) $lead_id, self::lead_digest( $stored ) );
         }
         return rest_ensure_response( $public_response );
     }

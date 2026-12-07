@@ -49,21 +49,28 @@ let h = M.linkedRowHtml(shared);
 ok(!/<input|<select/.test(h), 'a linked row has no input and no select (read-only)');
 ok(h.indexOf('Shared') !== -1 && h.indexOf('from their report') !== -1 && h.indexOf('1.08') !== -1 && h.indexOf('40') !== -1,
   'a shared row: the chip, the mark and the three values');
-ok(/End link/.test(h), 'an accepted row offers "End link"');
+ok(!/End link/.test(h) && /<button class="ht-x" type="button" aria-label="Remove Spouse" data-act="remove" data-id="4">×<\/button>/.test(h), 'plan 53: an accepted row has no "End link"; it ends in the row\'s own × ("Remove Spouse")');
 h = M.linkedRowHtml(invited);
 ok(h.indexOf('Invited') !== -1 && h.indexOf('from their report') === -1 && h.indexOf('&lt;b&gt;') !== -1 && h.indexOf('<b>') === -1,
   'an invited row: the chip, no mark, the label escaped');
 h = M.linkedRowHtml(Object.assign({}, invited, { status: 'revoked' }));
-ok(h.indexOf('Ended') !== -1 && !/End link/.test(h), 'an ended row: the chip, no button');
+ok(h.indexOf('Ended') !== -1 && !/End link/.test(h) && /data-act="remove" data-id="5"/.test(h), 'plan 53: an ended row: the chip and the × (a link that ran out can be cleared)');
 h = M.linkedRowHtml(Object.assign({}, shared, { confirming: true }));
-ok(/Confirm/.test(h) && /Keep/.test(h), 'the inline two-step: "End link" turns into Confirm and Keep, no native dialog');
+ok(/Remove Spouse\? Their link stops working and their numbers leave your timeline\./.test(h) && /data-act="remove-yes" data-id="4">Confirm</.test(h) && /data-act="remove-no" data-id="4">Keep</.test(h),
+  'plan 53: the inline two-step: the × asks "Remove Spouse? Their link stops working and their numbers leave your timeline." with Confirm and Keep, no native dialog');
+h = M.linkedRowHtml(Object.assign({}, invited, { confirming: true }));
+ok(h.indexOf('Remove Mum &lt;b&gt;? Their link stops working.</span>') !== -1, 'plan 53: an invited person: "Remove <name>? Their link stops working." (escaped), no word about numbers');
+ok(typeof M.listedLinks === 'function' && M.listedLinks([shared, invited, Object.assign({}, invited, { id: 6, status: 'revoked' }), Object.assign({}, invited, { id: 7, status: 'expired' })]).map(l => l.id).join() === '4,5,7',
+  'plan 53: links the server returns as revoked are not listed (listedLinks)');
 
 // the invite box
 const url = 'https://stby-widget--healthdatalab.netlify.app/?invite=' + 'a'.repeat(64);
-h = M.inviteBoxHtml(url, false);
-ok(h.indexOf(url) !== -1 && />Copy</.test(h) && !/>Share</.test(h), 'the invite box: the link and Copy; no Share without navigator.share');
-ok(/readonly/.test(h) && /<label|aria-label/.test(h), 'the link field is read-only and labelled');
-h = M.inviteBoxHtml(url, true);
+const msg = typeof M.inviteMessage === 'function' ? M.inviteMessage('Mum', url, 'Quim') : url;
+h = M.inviteBoxHtml(msg, false);
+ok(h.indexOf(url) !== -1 && />Copy message</.test(h) && !/>Share</.test(h), 'plan 53: the invite box: the message with the link, "Copy message"; no Share without navigator.share');
+ok(!/readonly/.test(h) && /<label class="ht-eyebrow" for="ht-invite-msg">Copy this message and send it yourself\. You can change the words\.<\/label><textarea id="ht-invite-msg"/.test(h), 'plan 53: the message is a labelled text area the client can change');
+ok(/<p class="ht-note">The link works for the next three days\.<\/p>/.test(h), 'plan 53: the box says the link works for the next three days');
+h = M.inviteBoxHtml(msg, true);
 ok(/>Share</.test(h), 'with navigator.share: the Share button appears');
 ok(/Nothing is sent by us/.test(h), 'the box says we send nothing');
 
@@ -108,17 +115,19 @@ if (v62) {
       resolve();
     }, 0);
   }, 0));
-  ok(/class="ht-note ht-copy-msg" role="status"/.test(M.inviteBoxHtml(url, false)), 'the box holds an empty status line for the copy note');
+  ok(/class="ht-note ht-copy-msg" role="status"/.test(M.inviteBoxHtml(msg, false)), 'the box holds an empty status line for the copy note');
 
   const open = Object.assign({}, invited, { url: url });
   h = M.linkedRowHtml(open);
-  ok(/data-act="show" data-id="5"[^>]*>Copy link</.test(h) && /End link/.test(h), 'an invited row with a url: "Copy link" beside "End link"');
+  ok(/data-act="show" data-id="5"[^>]*>Copy link</.test(h) && /data-act="remove" data-id="5"/.test(h) && !/End link/.test(h), 'an invited row with a url: "Copy link", and the row\'s ×');
   ok(!/Copy link/.test(M.linkedRowHtml(invited)), 'an invited row without a url (used ticket, older server): no "Copy link"');
   ok(!/Copy link/.test(M.linkedRowHtml(Object.assign({}, shared, { url: url }))), 'a shared row never offers "Copy link"');
   const list = [Object.assign({}, open, { id: 7 }), open];
-  const once = M.linkedListHtml(list, { id: 5, url: url }, false), twice = M.linkedListHtml(list, { id: 5, url: url }, false);
-  ok(once === twice && (once.match(/id="ht-invite-url"/g) || []).length === 1 && once.indexOf('id="ht-invite-url"') > once.indexOf('data-id="5"'),
+  const once = M.linkedListHtml(list, { id: 5, url: url }, false, 'Quim'), twice = M.linkedListHtml(list, { id: 5, url: url }, false, 'Quim');
+  ok(once === twice && (once.match(/id="ht-invite-msg"/g) || []).length === 1 && once.indexOf('id="ht-invite-msg"') > once.indexOf('data-id="5"'),
     'one box, under its own row, the same after a re-render');
+  ok(once.indexOf('Hi Mum &lt;b&gt;,') !== -1 && /Quim<\/textarea>/.test(once), 'plan 53: the box\'s message names the link\'s person and the client');
+  ok(M.linkedListHtml(list, { id: 5, url: url, msg: 'My own words ' + url }, false, 'Quim').indexOf('>My own words ' + url + '</textarea>') !== -1, 'plan 53: words the client changed are drawn again as changed');
   ok(M.linkedListHtml(list, null, false).indexOf('ht-invite') === -1, 'no box open: none drawn');
 }
 
