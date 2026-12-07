@@ -608,8 +608,10 @@ class HDLV2_Widget_Config {
         // disables the submit button on click.
         // v0.48.34 — a Healthspan Timeline link has its own slot: the same email through a second
         // link within the minute must claim that link, not get the first one's reply.
+        // plan 58 (W-b) — and this post's answers and age: only the same post again gets the first reply,
+        // never another person's (or a corrected) result for the same address.
         $dedupe_scope = $invite_id ?: ( $ticket_id && 'timeline_link' === $invite->source ? 'tl' . $ticket_id : 'public' );
-        $dedupe_key   = 'hdlv2_lead_dedup_' . md5( $practitioner_id . '|' . $visitor_email . '|' . $dedupe_scope );
+        $dedupe_key   = 'hdlv2_lead_dedup_' . md5( $practitioner_id . '|' . $visitor_email . '|' . $dedupe_scope . '|' . wp_json_encode( self::stage1_answers( $stage1_data ) ) );
         $cached     = get_transient( $dedupe_key );
         if ( is_array( $cached ) ) {
             return rest_ensure_response( $cached );
@@ -3216,6 +3218,11 @@ class HDLV2_Widget_Config {
      *
      * Rate limited to prevent token enumeration. Failed attempts are logged.
      */
+    /** Plan 58 — a dead Healthspan Timeline link says so, so the widget tells the relative to ask the sender, never to buy. */
+    private static function link_flag( $invite ) {
+        return 'timeline_link' === ( $invite->source ?? '' ) ? array( 'link' => true ) : array();
+    }
+
     public function rest_verify_invite( $request ) {
         $token = sanitize_text_field( $request->get_param( 'token' ) ?? '' );
 
@@ -3254,7 +3261,7 @@ class HDLV2_Widget_Config {
         }
 
         if ( $invite->status === 'revoked' ) {
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) + self::link_flag( $invite ) );
         }
 
         if ( $invite->status === 'completed' ) {
@@ -3263,7 +3270,7 @@ class HDLV2_Widget_Config {
             $from = 'timeline_link' === ( $invite->source ?? '' ) && strtotime( $invite->expires_at . ' UTC' ) >= time() && class_exists( 'HDLV2_Timeline_Links' )
                 ? array( 'link_from' => HDLV2_Timeline_Links::link_from( (int) $invite->id ) )
                 : array();
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from + self::link_flag( $invite ) );
         }
 
         if ( strtotime( $invite->expires_at . ' UTC' ) < time() ) {
@@ -3277,7 +3284,7 @@ class HDLV2_Widget_Config {
                     array( '%d' )
                 );
             }
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) + self::link_flag( $invite ) );
         }
 
         // Mark as opened on first verification

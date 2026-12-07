@@ -824,7 +824,7 @@
   function copyLink(inp, btn, note) {
     inp.select();
     var copied = function () { btn.textContent = 'Copied'; note.textContent = ''; };
-    var refused = function () { note.textContent = 'Copy did not work here. Press and hold the link to copy it.'; }; // the text stays selected
+    var refused = function () { note.textContent = 'Copy did not work here. Press and hold the message to copy it.'; }; // the text stays selected
     if (typeof navigator !== 'undefined' && navigator.clipboard) { navigator.clipboard.writeText(inp.value).then(copied, refused); return; }
     var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; }
     if (done) copied(); else refused();

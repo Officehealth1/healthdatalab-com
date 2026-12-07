@@ -709,22 +709,29 @@
 
   // paid (v0.47.85): the page sells the report, so say plainly what happened
   // to the link and offer the way to get a new one.
-  function showInviteError(el, reason, paid, publicCfg) {
+  // isLink (plan 58): a Healthspan Timeline link came from a person, not a sale:
+  // ask them for a new one, whatever the page sells.
+  function showInviteError(el, reason, paid, publicCfg, isLink) {
     loadFonts();
     injectEditorialStyles();
     var title = reason === 'expired' ? 'This link has expired' : reason === 'completed' ? 'Assessment already completed' : 'Invalid link';
     var msg   = reason === 'expired' ? 'Please contact your practitioner for a new assessment link.' : reason === 'completed' ? 'This assessment link has already been used.' : 'This assessment link is not valid.';
-    if (paid) {
+    if (isLink) {
+      title = reason === 'expired' ? 'This link has run out' : reason === 'completed' ? 'This link has already been used' : 'This link is no longer in use';
+      msg   = reason === 'expired' ? 'A link like this works for a few days, and this one is past its date. Ask the person who sent it to you for a new one.'
+            : reason === 'completed' ? 'A link like this opens the check once. If you want to do it again, ask the person who sent it to you for a new one.'
+            : 'Ask the person who sent it to you for a new one.';
+    } else if (paid) {
       title = reason === 'expired' ? 'This link has run out' : reason === 'completed' ? 'This link has already been used' : 'This link is not valid';
       msg   = reason === 'expired' ? 'A personal link works for a limited time and this one is past its date. To take the report, buy a new one.'
             : reason === 'completed' ? 'A personal link opens the report once, and this one has been used. To take it again, buy a new one.'
             : 'Check that you opened the whole link from your email. If it still does not work, you can buy the report here.';
     }
     el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card">'
-      + '<p class="hdlw-error-eyebrow">Assessment link</p>'
+      + '<p class="hdlw-error-eyebrow">' + (isLink ? 'Personal link' : 'Assessment link') + '</p>'
       + '<h3 class="hdlw-error-title">' + title + '</h3>'
       + '<p class="hdlw-error-msg">' + msg + '</p>'
-      + (paid ? buyLink(el, publicCfg) : '')
+      + (paid && !isLink ? buyLink(el, publicCfg) : '')
       + '</div></div>';
   }
 
@@ -901,8 +908,10 @@
   }
 
   // An invite link that did not verify. Old embeds carry no data-access, so
-  // ask public-config whether this page sells the report.
-  function inviteFailed(el, reason) {
+  // ask public-config whether this page sells the report. A Timeline link's
+  // page does not depend on it (plan 58).
+  function inviteFailed(el, reason, isLink) {
+    if (isLink) { showInviteError(el, reason, false, null, true); return; }
     if (el.getAttribute('data-access') === 'paid') { showInviteError(el, reason, true, null); return; }
     pullPublicConfig(el, function (publicCfg) {
       showInviteError(el, reason, !!publicCfg && publicCfg.access_mode === 'paid', publicCfg);
@@ -2765,7 +2774,7 @@
               else if (screen === 'retry') { showLinkRetry(el); }
               else if (data.reason === 'completed' && typeof data.link_from === 'string') { linkResume(el, token, data.link_from); }
               // v0.48.62 — any final "not valid" (out of date, used past its date, ended by its maker): a kept key can never be used again.
-              else { linkKeyStore(token).drop(); inviteFailed(el, data.reason || 'invalid'); }
+              else { linkKeyStore(token).drop(); inviteFailed(el, data.reason || 'invalid', data.link === true); }
             })
             .catch(function () { showLinkRetry(el); });
         })(widgets[i], inviteToken);
