@@ -93,7 +93,7 @@ $w = world();
 $a = body_of( create_link() );
 $b2 = body_of( create_link( array( 'label' => 'Mum', 'relationship' => 'parent' ) ) );
 list( $tok ) = invitee_did_check( $a['id'], 40, 'female', 0.96 );
-consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, 900 + $a['id'], 40, 'female' ), 'yes' );
+consent( $tok, HDLV2_Timeline_Links::consent_key( $w->links[ $a['id'] ]->invite_id, $w->leads[ 900 + $a['id'] ] ), 'yes' );
 $r = HDLV2_Timeline_Links::rest_list( owner_req() );
 $list = body_of( $r )['links'] ?? array();
 check( 'L4.1 two links, in order, each with label, relationship, status', 2 === count( $list ) && 'Spouse' === $list[0]['label'] && 'parent' === $list[1]['relationship'] );
@@ -155,14 +155,21 @@ check( 'L7.4 preview mode → no links key', ! isset( HDLV2_Healthspan_Timeline:
 // Plan 51 C: no report page to build a link on → the page gets no invite control (the POST's own 409 stays, L2).
 $w = world();
 $w->config[122] = '';
-check( 'L7.4b the practitioner has no report page → page_config() is empty, no links key', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) && ! isset( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links'] ) );
+// Plan 53 (W1): without a report page only the invite goes; the people already shared, and the way to remove them, stay.
+$no_invite = array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest', 'invite' => false );
+check( 'L7.4b the practitioner has no report page → the address and the nonce, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] )
+    && false === ( HDLV2_Healthspan_Timeline::page_data( OWNER_T )['links']['invite'] ?? null ) );
 unset( $w->config[122] );
-check( 'L7.4c no widget settings at all → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+check( 'L7.4c no widget settings at all → the same, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
 $w->config[122] = 'http://example.test/page';
-check( 'L7.4d an http:// page → empty', array() === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
+check( 'L7.4d an http:// page → the same, invite false', $no_invite === HDLV2_Timeline_Links::page_config( $w->progress[21] ) );
 $w->config[122] = PAGE;
 $pc = HDLV2_Timeline_Links::page_config( $w->progress[21] );
-check( 'L7.4e an https page → the address and the nonce, as before', array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest' ) === $pc );
+check( 'L7.4e an https page → the address and the nonce, invite true', array( 'url' => 'https://stby.test/wp-json/hdl-v2/v1/timeline/links', 'nonce' => 'nonce-wp_rest', 'invite' => true ) === $pc );
+$w->config[122] = '';
+$r = create_link();
+check( 'L7.4f no report page: making a link is still refused (409), listing still works', 409 === status_of( $r ) && 200 === status_of( HDLV2_Timeline_Links::rest_list( owner_req() ) ) );
+$w->config[122] = PAGE;
 $w = world();
 $a = body_of( create_link() );
 check( 'L7.5 dashboard count: nobody yet → 0', 0 === HDLV2_Timeline_Links::joined_count( 701 ) );

@@ -732,7 +732,7 @@
       n.onchange = function () { delete p.sample; p.name = n.value.trim().slice(0, 40) || p.name; save(); renderAll(); }; r.onchange = function () { delete p.sample; p.rel = REL.indexOf(r.value) !== -1 ? r.value : p.rel; save(); renderAll(); };
       b.onchange = function () { var v = parseInt(b.value, 10); if (v > 1850 && v < 2200) { delete p.sample; p.born = v; save(); renderAll(); } }; sx.onchange = function () { delete p.sample; p.sex = cleanSex(sx.value); save(); renderAll(); };
       rt.onchange = function () { delete p.sample; p.rate = rt.value; save(); renderAll(); }; x.onclick = function () { S.people = S.people.filter(function (q) { return q !== p; }); save(); renderAll(); }; pe.appendChild(d);
-      if (S.links) {
+      if (S.links && canInvite(LINKS)) {
         var inv = document.createElement('div'); inv.className = 'ht-link-line';
         inv.innerHTML = inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '');
         inv.firstChild.onclick = function () { invite(p, inv.firstChild); }; d.appendChild(inv);
@@ -759,6 +759,8 @@
       guessed: ['withdrawn', 'revoked', 'expired', 'declined'].indexOf(l.status) !== -1
     };
   }
+  // Plan 53 (W1): the page's links config says invite false when the practitioner has no report page; a page cached before has no key.
+  var canInvite = function (links) { return !!links && links.invite !== false; };
   var seatsLeft = function (pack) { return pack && pack.status === 'active' ? pack.seats_total - pack.seats_used : 0; };
   function packLine(pack) { return !pack ? '' : pack.status === 'active' ? 'Family pack · ' + pack.seats_total + ' seats · ' + seatsLeft(pack) + ' left' : 'Family pack ended'; }
   function inviteLabel(name, pack) { return 'Invite ' + name + ' by link' + (seatsLeft(pack) > 0 ? ' (uses a seat)' : ''); }
@@ -961,7 +963,7 @@
     lifestyleFromScores: lifestyleFromScores, bornFromAge: bornFromAge, readFragment: readFragment, paceLabel: paceLabel,
     visibleZoomBands: visibleZoomBands, ageLabel: ageLabel, shellHtml: shellHtml, iconHtml: iconHtml, depBarHtml: depBarHtml, presetHtml: presetHtml,
     HT_ICONS: HT_ICONS, momentHtml: momentHtml, paintRange: paintRange,
-    linkedPerson: linkedPerson, chipLabel: chipLabel, linkedRowHtml: linkedRowHtml, inviteBoxHtml: inviteBoxHtml,
+    linkedPerson: linkedPerson, chipLabel: chipLabel, canInvite: canInvite, linkedRowHtml: linkedRowHtml, inviteBoxHtml: inviteBoxHtml,
     revealBox: revealBox, copyLink: copyLink, inviteLineHtml: inviteLineHtml, linkedListHtml: linkedListHtml,
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,
