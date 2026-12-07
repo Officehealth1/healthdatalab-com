@@ -3216,6 +3216,11 @@ class HDLV2_Widget_Config {
      *
      * Rate limited to prevent token enumeration. Failed attempts are logged.
      */
+    /** Plan 58 — a dead Healthspan Timeline link says so, so the widget tells the relative to ask the sender, never to buy. */
+    private static function link_flag( $invite ) {
+        return 'timeline_link' === ( $invite->source ?? '' ) ? array( 'link' => true ) : array();
+    }
+
     public function rest_verify_invite( $request ) {
         $token = sanitize_text_field( $request->get_param( 'token' ) ?? '' );
 
@@ -3254,7 +3259,7 @@ class HDLV2_Widget_Config {
         }
 
         if ( $invite->status === 'revoked' ) {
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) + self::link_flag( $invite ) );
         }
 
         if ( $invite->status === 'completed' ) {
@@ -3263,7 +3268,7 @@ class HDLV2_Widget_Config {
             $from = 'timeline_link' === ( $invite->source ?? '' ) && strtotime( $invite->expires_at . ' UTC' ) >= time() && class_exists( 'HDLV2_Timeline_Links' )
                 ? array( 'link_from' => HDLV2_Timeline_Links::link_from( (int) $invite->id ) )
                 : array();
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from + self::link_flag( $invite ) );
         }
 
         if ( strtotime( $invite->expires_at . ' UTC' ) < time() ) {
@@ -3277,7 +3282,7 @@ class HDLV2_Widget_Config {
                     array( '%d' )
                 );
             }
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) + self::link_flag( $invite ) );
         }
 
         // Mark as opened on first verification

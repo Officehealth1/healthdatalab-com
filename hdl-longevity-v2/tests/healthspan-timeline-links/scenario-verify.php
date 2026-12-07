@@ -88,12 +88,12 @@ check( 'T2.5 a challenge ticket answers as before', ! array_key_exists( 'link_fr
 $w = setup();
 $w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse', 'status' => 'completed' ) );
 $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => TOKEN ) ) );
-check( 'T2.6 a used timeline link, in date → not valid, completed, with link_from and nothing else added', is_array( $r )
-    && array( 'valid' => false, 'reason' => 'completed', 'link_from' => 'Quim' ) === $r );
+check( 'T2.6 a used timeline link, in date → not valid, completed, with link_from, link (plan 58) and nothing else added', is_array( $r )
+    && array( 'valid' => false, 'reason' => 'completed', 'link_from' => 'Quim', 'link' => true ) === $r );
 $w = setup();
 $w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse', 'status' => 'completed', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ) );
 $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => TOKEN ) ) );
-check( 'T2.7 a used timeline link past its date → completed, no link_from', array( 'valid' => false, 'reason' => 'completed' ) === $r );
+check( 'T2.7 a used timeline link past its date → completed, no link_from, link (plan 58)', array( 'valid' => false, 'reason' => 'completed', 'link' => true ) === $r );
 foreach ( array( 'paid_stage1', 'challenge', 'practitioner', 'full_report' ) as $src ) {
     $w = setup();
     $w->invite = invite_row( array( 'source' => $src, 'status' => 'completed' ) );
@@ -163,5 +163,42 @@ $t = $tied( $w );
 check( 'T3.9 age 16 through a link: the answers are kept as before, and the link ends (expired), with no lead written', is_array( $r ) && ! empty( $r['success'] )
     && 1 === count( $t ) && array( 'status' => 'expired' ) === array_diff_key( $t[0]['data'], array( 'updated_at' => 1 ) )
     && array( 'invite_id' => 91, 'status' => 'invited', 'lead_id' => null ) === $t[0]['where'] );
+
+// Plan 58 (R2) — the widget's page for a dead link must know it is a Timeline link, so a relative is not sold to.
+// The answer says so with link: true, only for a value that is a real timeline_link ticket; nothing else changes.
+echo "── T4. a dead link says it is a Timeline link (plan 58) ──\n";
+$tk = TOKEN; // the fixture's ticket value
+$past = gmdate( 'Y-m-d H:i:s', time() - 60 );
+$states = array(
+    'revoked'               => array( array( 'status' => 'revoked' ), 'invalid' ),
+    'completed, past date'  => array( array( 'status' => 'completed', 'expires_at' => $past ), 'completed' ),
+    'completed, in date'    => array( array( 'status' => 'completed' ), 'completed' ),
+    'past its date'         => array( array( 'status' => 'pending', 'expires_at' => $past ), 'expired' ),
+);
+foreach ( $states as $name => $st ) {
+    $w = setup();
+    $w->invite = invite_row( array_merge( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ), $st[0] ) );
+    $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+    check( "T4.1 a timeline_link ticket, $name → not valid, reason {$st[1]}, link: true", is_array( $r ) && false === $r['valid'] && $st[1] === $r['reason'] && true === ( $r['link'] ?? null ) );
+    check( "T4.2 …and the answer names nothing of the inviter but link_from (no label, no email)", false === strpos( json_encode( $r ), 'Spouse' ) && false === strpos( json_encode( $r ), '@' ) );
+}
+foreach ( array( 'paid_stage1', 'practitioner' ) as $src ) {
+    foreach ( $states as $name => $st ) {
+        $w = setup();
+        $w->invite = invite_row( array_merge( array( 'source' => $src ), $st[0] ) );
+        $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+        check( "T4.3 a $src ticket, $name → reason {$st[1]}, no link key", is_array( $r ) && $st[1] === $r['reason'] && ! array_key_exists( 'link', $r ) );
+    }
+}
+$w = setup();
+$w->invite = null; // no row for this value
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+check( 'T4.4 an unknown value → invalid, no link key (no ticket, nothing to tell)', array( 'valid' => false, 'reason' => 'invalid' ) === $r );
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => 'not-hex' ) ) );
+check( 'T4.5 a malformed value → invalid, no link key', array( 'valid' => false, 'reason' => 'invalid' ) === $r );
+$w = setup();
+$w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+check( 'T4.6 a live timeline_link ticket answers as before (valid, no link key)', true === $r['valid'] && ! array_key_exists( 'link', $r ) );
 
 done();
