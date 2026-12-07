@@ -222,9 +222,10 @@ class HDLV2_Rate_Limit_Policy {
             array( 'POST', '#^/hdl-v2/v1/challenge/tick$#',                     self::TIER_WRITE ),
             // v0.48.34 — Healthspan Timeline links: make / end one (the inviter's token), the
             // invitee's yes or no and their withdraw. Cheap writes; the yes sends two emails once.
+            // Plan 59 — the confirm from the invitee's inbox: open like its two siblings, 60 an hour per address.
             array( 'POST',   '#^/hdl-v2/v1/timeline/links$#',                   self::TIER_WRITE ),
             array( 'DELETE', '#^/hdl-v2/v1/timeline/links/[0-9]+$#',            self::TIER_WRITE ),
-            array( 'POST',   '#^/hdl-v2/v1/timeline/(consent|withdraw)$#',      self::TIER_WRITE ),
+            array( 'POST',   '#^/hdl-v2/v1/timeline/(consent|withdraw|confirm)$#', self::TIER_WRITE ),
             // v0.48.35 — a practitioner grants or ends a family pack.
             array( 'POST',   '#^/hdl-v2/v1/timeline/packs(/[0-9]+/end)?$#',     self::TIER_WRITE ),
             array( 'POST', '#^/hdl-v2/v1/audio/client-error$#',                 self::TIER_WRITE ),

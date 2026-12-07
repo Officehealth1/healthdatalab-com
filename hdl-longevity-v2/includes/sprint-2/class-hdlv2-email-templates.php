@@ -1170,6 +1170,24 @@ class HDLV2_Email_Templates {
         return self::base_layout( $content, null, 'Your healthspan timeline' );
     }
 
+    /**
+     * Plan 59 — to the address typed with the answers, at the yes on the screen. Whoever holds a link could have typed
+     * it, so the mail claims nothing and shares nothing: someone used this address; press to confirm, ignore it
+     * otherwise. Built like privacy_confirm(). After the share the same button opens the withdraw.
+     *
+     * @param array $data { owner_first, confirm_url (the practitioner's page with ?confirm=<token>) }
+     */
+    public static function timeline_confirm_invitee( $data ) {
+        $p       = "style='color:#2c3e50;line-height:1.7;margin:0 0 12px;font-size:15px;'";
+        $content = "
+            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>Confirm it is you</h2>
+            <p $p>" . esc_html( sprintf( "Someone answered %s's invitation with this email address and chose to share three numbers with them: pace of ageing, age and sex. If it was you, press the button to confirm.", $data['owner_first'] ) ) . '</p>'
+            . self::cta_button( $data['confirm_url'], 'Yes, it was me' ) . "
+            <p $p>If it was not you, ignore this email. Nothing is shared and we will not write again.</p>
+            <p $p>Changed your mind later? The same button lets you withdraw your numbers.</p>";
+        return self::base_layout( $content, null, 'Your healthspan timeline' );
+    }
+
     // ── v0.48.63 — a request to delete one's data (WordPress's own request flow) ──
 
     /** The "confirm it is you" email. $confirm_url is WordPress's own link, valid one day. */

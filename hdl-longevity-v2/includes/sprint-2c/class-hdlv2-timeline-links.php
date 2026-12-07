@@ -27,6 +27,11 @@
  *   POST   /timeline/consent     the invitee: {invite_token, link_key, decision yes|no}
  *   POST   /timeline/withdraw    the invitee: {withdraw_token} from their confirmation email
  *
+ * Plan 59 (hdlv2_ff_timeline_inbox_proof, absent = off): whoever holds a link can type any address with the answers,
+ * so with the switch on a yes on the screen shares nothing. It keeps the snapshot and asks that inbox, by one e-mail,
+ * to confirm; the press in it shares, tells the client and gives the seat, and its token withdraws from then on.
+ *   POST   /timeline/confirm     the invitee: {confirm_token, decision absent (look) | yes}
+ *
  * The family pack (v0.48.35, DB 3.33, also needs hdlv2_ff_timeline_pack): one payer's seats. A
  * seat unlocks one invitee's own Full Report at their yes; their lane stays on the payer's
  * timeline. The email is the one they typed, never verified, and the link signs its owner in:
@@ -55,6 +60,7 @@ class HDLV2_Timeline_Links {
     const ADULTS      = 'This link is for adults. Your report is yours; nothing is shared.';
     const PACK_FLAG   = 'hdlv2_ff_timeline_pack';
     const PACK_SEATS  = 5;
+    const PROOF_FLAG  = 'hdlv2_ff_timeline_inbox_proof';
 
     public static function init() {
         add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
@@ -62,6 +68,11 @@ class HDLV2_Timeline_Links {
 
     public static function enabled() {
         return HDLV2_Healthspan_Timeline::enabled() && (bool) get_option( self::FLAG, false );
+    }
+
+    /** Plan 59: on, a yes on the screen counts only once the typed inbox has confirmed it. */
+    public static function inbox_proof() {
+        return self::enabled() && (bool) get_option( self::PROOF_FLAG, false );
     }
 
     public static function pack_enabled() {
@@ -88,6 +99,11 @@ class HDLV2_Timeline_Links {
         register_rest_route( 'hdl-v2/v1', '/timeline/withdraw', array(
             'methods' => 'POST', 'callback' => array( __CLASS__, 'rest_withdraw' ), 'permission_callback' => $open,
         ) );
+        if ( self::inbox_proof() ) {
+            register_rest_route( 'hdl-v2/v1', '/timeline/confirm', array(
+                'methods' => 'POST', 'callback' => array( __CLASS__, 'rest_confirm' ), 'permission_callback' => $open,
+            ) );
+        }
         if ( self::pack_enabled() ) {
             $staff = function () {
                 return HDLV2_Compatibility::is_practitioner( get_current_user_id() ) || current_user_can( 'manage_options' );
@@ -222,8 +238,8 @@ class HDLV2_Timeline_Links {
 
         if ( 'no' === $decision ) {
             if ( 'invited' === $link->status ) {
-                // A no keeps no tie to their lead (ticket_used() wrote it at their answers).
-                $wpdb->update( $table, array( 'status' => 'declined', 'lead_id' => null, 'updated_at' => $now ), array( 'id' => (int) $link->id, 'status' => 'invited' ) );
+                // A no keeps no tie to their lead (ticket_used() wrote it at their answers), nor a snapshot waiting for the inbox.
+                $wpdb->update( $table, self::cleared( array( 'status' => 'declined', 'lead_id' => null, 'updated_at' => $now ) ), array( 'id' => (int) $link->id, 'status' => 'invited' ) );
                 $link->status = 'declined';
             }
             return 'declined' === $link->status ? rest_ensure_response( array( 'status' => 'declined' ) ) : self::gone();
@@ -243,17 +259,12 @@ class HDLV2_Timeline_Links {
         if ( 'invited' !== $link->status ) {
             return self::gone();
         }
+        if ( self::inbox_proof() ) {
+            return self::ask_inbox( $ticket, $link, $lead, $owner, $answer );
+        }
 
-        // DB5 — the snapshot at the yes. Sex from the answers stored with the lead, never from the request.
-        $answers  = json_decode( (string) $lead->stage1_data, true );
-        $sex      = strtolower( (string) ( $answers['q1_sex'] ?? '' ) );
         $withdraw = bin2hex( random_bytes( 32 ) );
-        $done     = $wpdb->update( $table, array(
-            'status'              => 'accepted',
-            'lead_id'             => (int) $lead->id,
-            'shared_rate'         => null === $lead->rate_of_ageing ? null : round( (float) $lead->rate_of_ageing, 2 ),
-            'shared_age'          => (int) $lead->visitor_age,
-            'shared_sex'          => 'male' === $sex ? 'M' : ( 'female' === $sex ? 'F' : null ),
+        $done     = $wpdb->update( $table, array( 'status' => 'accepted' ) + self::snapshot( $lead ) + array(
             'withdraw_token_hash' => hash( 'sha256', $withdraw ),
             'consent_at'          => $now,
             'updated_at'          => $now,
@@ -270,6 +281,132 @@ class HDLV2_Timeline_Links {
         $sent = self::send_consent_emails( $owner, $link, $lead, add_query_arg( 'withdraw', $withdraw, '' !== $page ? $page : site_url( '/rate-of-ageing-widget/' ) ), $seat );
         if ( 'sent' === $seat['state'] && ! $sent ) {
             // The ticket and the client record exist and the seat is used: the practitioner's Sent Invites can resend it.
+            error_log( '[HDLV2 timeline-links] link ' . (int) $link->id . ', lead ' . (int) $lead->id . ': the Full Report email did not go' );
+            $seat['state'] = 'unsent';
+        }
+        return rest_ensure_response( $answer + ( self::pack_enabled() ? array( 'full_report' => array( 'state' => $seat['state'] ) ) : array() ) );
+    }
+
+    /** DB5 — the snapshot at the yes. Sex from the answers stored with the lead, never from the request. */
+    private static function snapshot( $lead ) {
+        $answers = json_decode( (string) $lead->stage1_data, true );
+        $sex     = strtolower( (string) ( $answers['q1_sex'] ?? '' ) );
+        return array(
+            'lead_id'     => (int) $lead->id,
+            'shared_rate' => null === $lead->rate_of_ageing ? null : round( (float) $lead->rate_of_ageing, 2 ),
+            'shared_age'  => (int) $lead->visitor_age,
+            'shared_sex'  => 'male' === $sex ? 'M' : ( 'female' === $sex ? 'F' : null ),
+        );
+    }
+
+    /**
+     * Plan 59 — the yes on the screen with the switch on. The link stays invited and takes the snapshot (the numbers
+     * on file now, which the press will share) and a token's hash; the typed address gets one e-mail that claims
+     * nothing and shares nothing, and its button is rest_confirm(). A second yes while it waits: the same answer and
+     * no second e-mail. An e-mail that cannot go leaves nothing held, so the next yes tries again.
+     */
+    private static function ask_inbox( $ticket, $link, $lead, $owner, $accepted ) {
+        global $wpdb;
+        $table  = $wpdb->prefix . 'hdlv2_timeline_links';
+        $wait   = array( 'status' => 'confirm_email', 'message' => 'Check your email. We sent a message to ' . $lead->visitor_email . ': press the button in it to finish. Until then nothing is shared.' );
+        $failed = new WP_Error( 'mail_not_sent', 'We could not send the email just now. Please try again.', array( 'status' => 503 ) );
+        if ( ! empty( $link->withdraw_token_hash ) ) {
+            return rest_ensure_response( $wait );
+        }
+        if ( ! is_email( $lead->visitor_email ) ) {
+            return $failed;
+        }
+        $token = bin2hex( random_bytes( 32 ) );
+        $hash  = hash( 'sha256', $token );
+        // One conditional update: of two yeses at once, the one that finds the hash already set sends nothing.
+        if ( ! $wpdb->update( $table, self::snapshot( $lead ) + array( 'withdraw_token_hash' => $hash, 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ),
+            array( 'id' => (int) $link->id, 'status' => 'invited', 'withdraw_token_hash' => null ) ) ) {
+            $now = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id = %d LIMIT 1", (int) $link->id ) );
+            if ( $now && 'accepted' === $now->status ) {
+                return rest_ensure_response( $accepted + self::seat_answer( $now ) );
+            }
+            return $now && 'invited' === $now->status && ! empty( $now->withdraw_token_hash ) ? rest_ensure_response( $wait ) : self::gone();
+        }
+        $page  = self::link_page( (int) $ticket->practitioner_id );
+        $first = self::first_name( $owner->client_name, $owner->client_email );
+        $sent  = wp_mail(
+            $lead->visitor_email,
+            'Confirm it is you: share your pace of ageing with ' . $first . '?',
+            HDLV2_Email_Templates::timeline_confirm_invitee( array(
+                'owner_first' => $first,
+                'confirm_url' => add_query_arg( 'confirm', $token, '' !== $page ? $page : site_url( '/rate-of-ageing-widget/' ) ),
+            ) ),
+            array( 'Content-Type: text/html; charset=UTF-8' )
+        );
+        if ( ! $sent ) {
+            $wpdb->update( $table, self::cleared( array( 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ) ), array( 'id' => (int) $link->id, 'status' => 'invited', 'withdraw_token_hash' => $hash ) );
+            error_log( '[HDLV2 timeline-links] link ' . (int) $link->id . ': the confirm email did not go' );
+            return $failed;
+        }
+        error_log( '[HDLV2 timeline-links] link ' . (int) $link->id . ' waits for the inbox' );
+        return rest_ensure_response( $wait );
+    }
+
+    /**
+     * Plan 59 — POST /timeline/confirm: the button in ask_inbox()'s e-mail. With no decision it only looks, because
+     * the page asks before it shares and a mail scanner that opens the link must change nothing: waiting, or accepted
+     * (so the page offers the withdraw). With 'yes' it shares the snapshot of the yes on the screen, gives the seat and
+     * sends today's e-mails: the client's, and the person's only when a seat was given. From then on the token is the
+     * withdraw token. A wrong, used, ended or out-of-date token, or the switch off: one 404 body.
+     */
+    public static function rest_confirm( $request ) {
+        $decision = $request->get_param( 'decision' );
+        if ( null !== $decision && '' !== $decision && 'yes' !== $decision ) {
+            return new WP_Error( 'invalid_body', 'Answer yes.', array( 'status' => 400 ) );
+        }
+        $token = $request->get_param( 'confirm_token' );
+        if ( ! self::inbox_proof() || ! is_string( $token ) || ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
+            return self::gone();
+        }
+        global $wpdb;
+        $p      = $wpdb->prefix;
+        $table  = $p . 'hdlv2_timeline_links';
+        $hash   = hash( 'sha256', $token );
+        $link   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE withdraw_token_hash = %s AND status IN ('invited','accepted') LIMIT 1", $hash ) );
+        $ticket = $link ? $wpdb->get_row( $wpdb->prepare( "SELECT id, practitioner_id, status, expires_at FROM {$p}hdlv2_widget_invites WHERE id = %d LIMIT 1", (int) $link->invite_id ) ) : null;
+        $owner  = $ticket ? $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, client_name, client_email, token FROM {$p}hdlv2_form_progress WHERE id = %d AND deleted_at IS NULL LIMIT 1",
+            (int) $link->owner_progress_id
+        ) ) : null;
+        if ( ! $owner ) {
+            return self::gone();
+        }
+        $answer = array( 'status' => 'accepted', 'link_from' => self::first_name( $owner->client_name, $owner->client_email ) );
+        if ( 'accepted' === $link->status ) {
+            return rest_ensure_response( 'yes' === $decision ? $answer + array( 'label' => (string) $link->label ) + self::seat_answer( $link ) : $answer );
+        }
+        // Waiting: the link's own four days still run (its ticket's).
+        if ( strtotime( $ticket->expires_at . ' UTC' ) < time() ) {
+            return self::gone();
+        }
+        if ( 'yes' !== $decision ) {
+            return rest_ensure_response( array( 'status' => 'waiting', 'link_from' => $answer['link_from'] ) );
+        }
+        $lead = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, visitor_name, visitor_email, visitor_phone, visitor_age, rate_of_ageing, stage1_data FROM {$p}hdlv2_widget_leads WHERE id = %d AND practitioner_user_id = %d LIMIT 1",
+            (int) $link->lead_id, (int) $ticket->practitioner_id
+        ) );
+        if ( ! $lead ) {
+            return self::gone();
+        }
+        $answer += array( 'label' => (string) $link->label );
+        $now     = gmdate( 'Y-m-d H:i:s' );
+        if ( ! $wpdb->update( $table, array( 'status' => 'accepted', 'consent_at' => $now, 'updated_at' => $now ), array( 'id' => (int) $link->id, 'status' => 'invited', 'withdraw_token_hash' => $hash ) ) ) {
+            // A twin of this press landed first: its answer stands and it sent the e-mails.
+            $status = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id = %d LIMIT 1", (int) $link->id ) );
+            return $status && 'accepted' === $status->status ? rest_ensure_response( $answer + self::seat_answer( $status ) ) : self::gone();
+        }
+        error_log( '[HDLV2 timeline-links] link ' . (int) $link->id . ' accepted from the inbox' );
+
+        $seat = self::take_seat( $link, $lead, (int) $ticket->practitioner_id );
+        $page = self::link_page( (int) $ticket->practitioner_id );
+        $sent = self::send_consent_emails( $owner, $link, $lead, add_query_arg( 'withdraw', $token, '' !== $page ? $page : site_url( '/rate-of-ageing-widget/' ) ), $seat, 'sent' === $seat['state'] );
+        if ( 'sent' === $seat['state'] && ! $sent ) {
             error_log( '[HDLV2 timeline-links] link ' . (int) $link->id . ', lead ' . (int) $lead->id . ': the Full Report email did not go' );
             $seat['state'] = 'unsent';
         }
@@ -686,7 +823,8 @@ class HDLV2_Timeline_Links {
         foreach ( (array) $rows as $r ) {
             // A link nobody answered ends with its ticket (LINK_DAYS; links made before plan 53 keep the 90 days they were made with).
             if ( 'invited' === $r->status && ( empty( $r->expires_at ) || strtotime( $r->expires_at . ' UTC' ) < time() ) ) {
-                $wpdb->update( $p . 'hdlv2_timeline_links', array( 'status' => 'expired', 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => (int) $r->id, 'status' => 'invited' ) );
+                // Plan 59: a snapshot still waiting for the inbox goes with it.
+                $wpdb->update( $p . 'hdlv2_timeline_links', self::cleared( array( 'status' => 'expired', 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ) ), array( 'id' => (int) $r->id, 'status' => 'invited' ) );
                 $r->status = 'expired';
             }
             $out[] = self::shape( $r, $page );
@@ -721,7 +859,7 @@ class HDLV2_Timeline_Links {
             && ! empty( $r->expires_at ) && strtotime( $r->expires_at . ' UTC' ) >= time();
     }
 
-    /** A withdraw or an end: the shared values and the withdraw token go with it. */
+    /** A withdraw or an end (and plan 59's no, four-day end or unsent e-mail): the shared values and the token go with it. */
     private static function cleared( $set ) {
         return $set + array( 'shared_rate' => null, 'shared_age' => null, 'shared_sex' => null, 'withdraw_token_hash' => null );
     }
@@ -746,8 +884,11 @@ class HDLV2_Timeline_Links {
         return new WP_Error( 'link_gone', self::GONE, array( 'status' => 404 ) );
     }
 
-    /** @return bool the invitee's email went. */
-    private static function send_consent_emails( $owner, $link, $lead, $withdraw_url, $seat ) {
+    /**
+     * @param bool $invitee send the person's e-mail too (plan 59: after the inbox confirmed, only with a seat to give).
+     * @return bool the invitee's email went, or none was due.
+     */
+    private static function send_consent_emails( $owner, $link, $lead, $withdraw_url, $seat, $invitee = true ) {
         $headers = array( 'Content-Type: text/html; charset=UTF-8' );
         $data    = array(
             'owner_first' => self::first_name( $owner->client_name, $owner->client_email ),
@@ -760,6 +901,9 @@ class HDLV2_Timeline_Links {
         );
         if ( is_email( $owner->client_email ) ) {
             wp_mail( $owner->client_email, $data['label'] . ' shared their pace of ageing with you', HDLV2_Email_Templates::timeline_consent_owner( $data ), $headers );
+        }
+        if ( ! $invitee ) {
+            return true;
         }
         if ( ! is_email( $lead->visitor_email ) ) {
             return false;
