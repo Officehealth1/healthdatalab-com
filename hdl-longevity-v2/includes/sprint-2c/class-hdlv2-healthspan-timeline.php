@@ -34,6 +34,12 @@
  *                           100 (110 with future science at "wild"), science adds green years only (plan 47, new
  *                           design and model 3 only); anything else = today's numbers. Test site until Matthew
  *                           says yes in writing
+ *   hdlv2_ff_ht_paths_v2    1 = yellow and orange follow the pace, the years-needing-help bar shrinks, the better-pace line
+ *                           has the report chart's small rise (plan 54, new design, model 3 and bars_v2 only); absent =
+ *                           today's. Test site until Matthew says yes in writing
+ *   hdlv2_ff_ht_science_v2  1 = future science as Matthew's Claude page works it out, with its words (plan 54, new design,
+ *                           model 3 and the science slider only); absent = today's. Test site until Matthew says yes in
+ *                           writing
  *
  * v0.48.60 — the user flow: a buyer in the window between paying and the report (a Full Report
  * ticket for their email, or Stage 3 submitted) keeps the lock (DA2) but reads a waiting line
@@ -78,6 +84,9 @@ class HDLV2_Healthspan_Timeline {
     const FLAG_TRAJ_TWO_LINES = 'hdlv2_ff_ht_traj_two_lines';
     /** Plan 47: the guard on the numbers (G1, G2 in the model file), new design and model 3 only, at '1' only. */
     const FLAG_CAPS = 'hdlv2_ff_ht_caps';
+    /** Plan 54: the line, the bars and the dependent-years bar (paths_v2); future science as Matthew's page (science_v2). */
+    const FLAG_PATHS_V2   = 'hdlv2_ff_ht_paths_v2';
+    const FLAG_SCIENCE_V2 = 'hdlv2_ff_ht_science_v2';
     const CLOSE_PRICE = '/^\$\d{1,5}(\.\d{2})?$/'; // Altituding's own label shape (stage1-ticket.js LABEL)
     const CLOSE_NOTE  = '/^.{1,40}$/u'; // characters, not bytes; text that is not UTF-8 never matches
     /** The top picture the stylesheet draws: a wide file and a 3:2 cut for phones (-phone.jpg). */
@@ -479,6 +488,12 @@ class HDLV2_Healthspan_Timeline {
             }
             if ( 3 === $data['model'] && '1' === (string) get_option( self::FLAG_CAPS, '' ) ) {
                 $data['caps'] = true;
+            }
+            if ( 3 === $data['model'] && ! empty( $data['bars_v2'] ) && get_option( self::FLAG_PATHS_V2, false ) ) {
+                $data['paths_v2'] = true;
+            }
+            if ( 3 === $data['model'] && $data['show_science'] && get_option( self::FLAG_SCIENCE_V2, false ) ) {
+                $data['science_v2'] = true;
             }
             $close = get_option( self::FLAG_CLOSE, false ) ? self::close_offer( $row, $practitioner_id ) : null;
             if ( $close ) {

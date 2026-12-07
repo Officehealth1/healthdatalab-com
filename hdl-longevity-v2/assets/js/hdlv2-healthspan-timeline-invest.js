@@ -8,7 +8,8 @@
  * DATA is the one list every number on the section comes from. Each entry that carries a number names its
  * source, the year, the page it was checked on and the date it was read (vault evidence/2026-12-04_plan_37/
  * invest-sources.md: 27 figures kept, 5 dropped). UK prices are shown in dollars at one dated rate; the rate
- * sentence is the only place a pound sign appears. The notes open in the page on a press, never on hover.
+ * sentence is the only place a pound sign appears. Plan 54 (D2, Matthew's call): a note is a small pop-up above its
+ * button, opened by hover, keyboard focus or a press, out of the page's flow, so nothing under it moves.
  */
 (function (root) {
   'use strict';
@@ -109,29 +110,53 @@
       + '<p class="htv2-inv-close">' + DATA.close.text + '</p></section>';
   }
 
-  // One note open at a time; a second press closes it; Escape closes it and returns focus to its button.
+  // Plan 54: above its button, centred on it and kept inside the section's edges, never over the section's top.
+  function place(sec, b, n) {
+    var s = sec.getBoundingClientRect(), r = b.getBoundingClientRect(), w = n.offsetWidth;
+    n.style.left = Math.round(Math.max(8, Math.min(s.width - w - 8, r.left - s.left + r.width / 2 - w / 2))) + 'px';
+    n.style.top = Math.round(Math.max(8, r.top - s.top - n.offsetHeight - 6)) + 'px';
+  }
+  // after a press or keyboard focus (never a hover: the button would slide from under the pointer), a note whose top is
+  // off the screen is scrolled into view (a phone with its button near the top)
+  function reveal(n) { if (n && n.getBoundingClientRect().top < 0 && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
+
+  // One note open at a time. Hover (a mouse) and keyboard focus open it; a press opens and pins it. It closes on Escape
+  // (focus back to its button if the focus was in the section), a second press, a press elsewhere, and once the pointer
+  // or the keyboard focus has left both its button and the note (WCAG 1.4.13); the pointer can cross onto the note.
   function bind(sec) {
     if (!sec) return;
-    var open = null;
-    function set(btn, on) {
-      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-      var n = sec.querySelector('#' + btn.getAttribute('aria-controls'));
-      if (n) n.hidden = !on;
+    var doc = sec.ownerDocument || root.document, open = null, pinned = false, timer = 0;
+    var noteOf = function (b) { return sec.querySelector('#' + b.getAttribute('aria-controls')); };
+    var btnOf = function (el) { return el && el.closest ? el.closest('button[aria-controls]') : null; };
+    var inside = function (el) { return !!(open && el && (open.contains(el) || noteOf(open).contains(el))); };
+    function close() {
+      root.clearTimeout(timer);
+      if (!open) return;
+      open.setAttribute('aria-expanded', 'false');
+      noteOf(open).hidden = true;
+      open = null; pinned = false;
     }
-    sec.addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('button[aria-controls]') : null;
-      if (!b) return;
-      var same = b === open;
-      if (open) set(open, false);
-      open = same ? null : b;
-      if (open) set(open, true);
-    });
-    sec.addEventListener('keydown', function (e) {
+    function show(b, pin) {
+      root.clearTimeout(timer);
+      if (open !== b) {
+        close();
+        var n = noteOf(b); if (!n) return;
+        open = b; b.setAttribute('aria-expanded', 'true'); n.hidden = false; place(sec, b, n);
+      }
+      pinned = pinned || pin;
+    }
+    sec.addEventListener('click', function (e) { var b = btnOf(e.target); if (!b) return; if (b === open && pinned) close(); else { show(b, true); reveal(noteOf(b)); } });
+    sec.addEventListener('pointerover', function (e) { var b = btnOf(e.target); if (b && e.pointerType === 'mouse') show(b, false); else if (inside(e.target)) root.clearTimeout(timer); });
+    // a keyboard-opened note stays while its button has the focus
+    sec.addEventListener('pointerout', function (e) { if (e.pointerType === 'mouse' && !pinned && inside(e.target) && !inside(e.relatedTarget) && !open.matches(':focus-visible')) { root.clearTimeout(timer); timer = root.setTimeout(close, 200); } });
+    sec.addEventListener('focusin', function (e) { var b = btnOf(e.target); if (b && b.matches(':focus-visible')) { show(b, false); reveal(noteOf(b)); } });
+    sec.addEventListener('focusout', function (e) { if (open && !pinned && !inside(e.relatedTarget)) close(); });
+    doc.addEventListener('pointerdown', function (e) { if (open && !inside(e.target)) close(); });
+    doc.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || !open) return;
-      var b = open;
-      set(b, false);
-      open = null;
-      b.focus();
+      var b = open, back = sec.contains(doc.activeElement);
+      close();
+      if (back) b.focus();
     });
   }
 

@@ -501,7 +501,7 @@ console.log('--- Q7, Q8 reduced motion, science and the wait');
 /* ---------- Q9: the free view ---------- */
 console.log('--- Q9 the free view');
 {
-  const f = tryBoot(cfgOf(51, 'F', 1.00, { mode: 'preview' })), Fv = f.P;
+  const f = tryBoot(Object.assign(cfgOf(51, 'F', 1.00, { mode: 'preview' }), { you: undefined })), Fv = f.P; // the open page, no person (plan 54, E1)
   ok(!!Fv && !!Fv.box, 'the free view boots with the switch on' + (f.err ? ': ' + f.err.message : ''));
   if (Fv && Fv.box && hasArc) {
     const F = Fv.V.figures();

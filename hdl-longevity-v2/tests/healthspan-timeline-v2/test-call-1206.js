@@ -7,7 +7,7 @@
  * side of V2. People as the test page has them: a biological age, model 3, bars_v2 on, the test buyer's household
  * (52, F, 1.05x; a spouse of 47 and a child of 27, both "Same as you").
  *
- *   V1  no film is a <details>; each is a button named "Play the video: <section>"; the page holds one <dialog>; before
+ *   V1  no film is a <details>; each is a button named "Watch me: the video for <section>" (plan 54); the page holds one <dialog>; before
  *       a press nothing on the page has an address on the video host; a press opens the dialog with a frame on
  *       youtube-nocookie.com/embed/<id> titled "Video: <section>"; Close, Escape (cancel) and a press on the backdrop
  *       each close it, leave the frame with no address, and put the focus back on the pressed button; no native popup;
@@ -257,7 +257,7 @@ if (FB) {
   const btns = FB.root.querySelectorAll('.htv2-film'), dlgs = FB.root.querySelectorAll('dialog'), dlg = dlgs[0];
   ok(!FB.root.querySelector('details.htv2-film') && !FB.root.querySelector('summary .htv2-film-pic'), 'V1 no film is a <details>');
   ok(btns.length === 6 && btns.every(b => b.tagName === 'button' && b.getAttribute('type') === 'button'), 'V1 six films, each a <button type="button"> (' + btns.map(b => b.tagName).join(', ') + ')');
-  ok(btns.length === 6 && btns.every(b => NAMES[b.dataset.film] && txt(b) === 'Play the video: ' + NAMES[b.dataset.film]), 'V1 each is named "Play the video: <section>" (' + btns.map(txt).join(' | ') + ')');
+  ok(btns.length === 6 && btns.every(b => NAMES[b.dataset.film] && txt(b.querySelector('.htv2-sr')) === 'Watch me: the video for ' + NAMES[b.dataset.film] && b.querySelectorAll('[aria-hidden="true"]').some(e => txt(e) === 'Watch me')), 'V1 each is named "Watch me: the video for <section>" (plan 54; the visible "Watch me" is hidden from screen readers, the name says it) (' + btns.map(b => txt(b.querySelector('.htv2-sr'))).join(' | ') + ')');
   ok(new Set(btns.map(b => b.dataset.film)).size === 6, 'V1 one button per section');
   ok(dlgs.length === 1, 'V1 the page holds one <dialog> (' + dlgs.length + ')');
   ok(hostAddr(FB).length === 0, 'V1 before a press nothing on the page has an address on the video host (' + hostAddr(FB).join(', ') + ')');
@@ -450,6 +450,7 @@ console.log('--- V8 lanes');
 /* ---------- V9: a small box per loved one ---------- */
 console.log('--- V9 the boxes');
 const PIECE = /grid-area:(\d+)\/(\d+)\/span (\d+)\/span (\d+)/;
+const ROW = 28; // plan 54 (D1): dots to a row, so four narrower boxes keep the dot's size
 /** The dots a box draws, as stage counts in order, plus how many shapes drew them and whether they fill 0..W-1 in stage order. */
 function dotsOf(box, STAGES) {
   const pieces = box.querySelectorAll('.htv2-dots i'), byStage = STAGES.map(() => []);
@@ -458,7 +459,7 @@ function dotsOf(box, STAGES) {
     const st = p.getAttribute('style') || '', m = PIECE.exec(st), i = STAGES.findIndex(s => st.includes('--c:' + s.hex));
     if (!m || i < 0) { bad++; return; }
     const [r, c, h, w] = m.slice(1).map(Number);
-    for (let y = r - 1; y < r - 1 + h; y++) for (let x = c - 1; x < c - 1 + w; x++) { if (x >= 40) bad++; byStage[i].push(y * 40 + x); }
+    for (let y = r - 1; y < r - 1 + h; y++) for (let x = c - 1; x < c - 1 + w; x++) { if (x >= ROW) bad++; byStage[i].push(y * ROW + x); }
   });
   const flat = [].concat(...byStage), counts = byStage.map(a => a.length);
   const inOrder = flat.every((v, k) => v === k); // stage by stage, row by row, no gap and no overlap
@@ -521,7 +522,8 @@ function boxCheck(P, label) {
   const good = (/--v2-good:(#[0-9a-f]{6})/i.exec(css) || [])[1];
   ok(good === '#1f6a28' && /\.htv2-wk\{[^}]*color:var\(--v2-good\)/.test(css) && ratio(good, '#ffffff') >= 4.5, 'V9 W is in #1f6a28, the page\'s own dark green (' + (good ? ratio(good, '#ffffff').toFixed(2) : '-') + ':1 on the white box)');
   ok(/background:var\(--v2-white\)/.test(rule('.hdlv2-ht--v2 .htv2-box')), 'V9 the box is white');
-  ok(/grid-template-columns:repeat\(auto-fill,minmax\(220px,1fr\)\)/.test(rule('.hdlv2-ht--v2 .htv2-boxes')), 'V9 boxes of at least 220 px: three to a row in the main column at 1440, one at 390');
+  ok(/grid-template-columns:repeat\(auto-fill,minmax\(190px,1fr\)\)/.test(rule('.hdlv2-ht--v2 .htv2-boxes')), 'V9 boxes of at least 190 px: four to a row in the main column at 1440 (plan 54, D1)');
+  ok(/grid-template-columns:repeat\(28,1fr\)/.test(rule('.hdlv2-ht--v2 .htv2-dots')) && /grid-auto-rows:3\.5714cqw/.test(rule('.hdlv2-ht--v2 .htv2-dots')) && /3\.5714cqw 3\.5714cqw/.test(rule('.hdlv2-ht--v2 .htv2-dots i')), 'V9 28 dots to a row, one cell 3.5714cqw: a dot keeps its size in the narrower box (plan 54, D1)');
   const bn = rule('.hdlv2-ht--v2 .htv2-box-name');
   ok(/white-space:nowrap/.test(bn) && /text-overflow:ellipsis/.test(bn) && /overflow:hidden/.test(bn), 'V9 a long name stays on one line');
   ok(/Each dot is one full week\./.test(txt(A.$('#htv2-loved'))), 'V9 the lead says "Each dot is one full week."');
@@ -566,9 +568,9 @@ console.log('--- V11 no small line under the block');
 /* ---------- V12: nothing else moved ---------- */
 console.log('--- V12 nothing else moved');
 {
-  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', 'ae2ccb329dddfe0f79c6442887b4fd26', 'the number model', 'build 47\'s (plan 47 changed it on purpose: the guard, off unless HDLV2_HT.caps; test-guard.js Y3 pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
+  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '6c009c7839c91e8157cd7cc10e6b3912', 'the number model', 'build 54\'s (plan 54 changed it on purpose: hdlv2_ff_ht_paths_v2 and hdlv2_ff_ht_science_v2, off unless set; test-call-1206b-guard.js pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'a4ec38e13bc6b21bd3f84ee48b635327', 'the traj file', 'build 54\'s (plan 54 added bump() and lift(); arc() unchanged, test-call-1206b-guard.js)'],
     ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'],
-    ['assets/js/hdlv2-healthspan-timeline-invest.js', '72d06f7fca99ef2354bf64e4fb8e8860', 'the invest file']];
+    ['assets/js/hdlv2-healthspan-timeline-invest.js', 'd43357cf894aded6c1b2a60dd58922e3', 'the invest file', 'build 54\'s (plan 54 changed it on purpose: the notes as pop-ups; test-call-1205-invest.js d)']];
   PIN.forEach(([f, h, words, at]) => ok(md5(f) === h, 'V12 ' + words + ' is byte for byte ' + (at || 'build 44\'s') + ' (' + f + ' ' + md5(f) + ')'));
   ['tests/healthspan-timeline/test-model.js', 'tests/healthspan-timeline/scenario-bars-v2.js'].forEach(t => {
     const r = spawnSync(process.execPath, [path.join(plugin, t)], { encoding: 'utf8' }), tail = (r.stdout || '').trim().split('\n').pop();

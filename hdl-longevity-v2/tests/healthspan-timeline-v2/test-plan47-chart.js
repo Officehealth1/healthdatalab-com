@@ -215,7 +215,7 @@ const hasClass = P => (P.box.getAttribute('class') || '').split(/\s+/).includes(
   }
   const o = tryBoot(cfgOf(52, 'F', 1.05, { two: false })), O = o.P;
   ok(!!O && !!O.box && !hasClass(O), 'Y1 switch off: no class, so the rule does not apply' + (o.err ? ': ' + o.err.message : ''));
-  const f = tryBoot(cfgOf(51, 'F', 1.00, { mode: 'preview' })), Fv = f.P;
+  const f = tryBoot(Object.assign(cfgOf(51, 'F', 1.00, { mode: 'preview' }), { you: undefined })), Fv = f.P; // the open page, no person (plan 54, E1)
   ok(!!Fv && !!Fv.box && hasClass(Fv), 'Y1 the free view, switch on: the class too' + (f.err ? ': ' + f.err.message : ''));
   if (Fv && Fv.box) {
     const born = Fv.$('#htv2-y-born'); born.value = String(M.NOW_Y - 60); born.onchange({ target: born });
@@ -360,8 +360,8 @@ const stops = n => / This page stops at age (\d+)\.$/.exec(n);
 
 /* ---------- Y7: nothing else moved ---------- */
 console.log('--- Y7 nothing else moved');
-[['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'], [ENGINE, ENGINE_MD5, 'the chart engine'],
-  ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'], ['assets/js/hdlv2-healthspan-timeline-invest.js', '72d06f7fca99ef2354bf64e4fb8e8860', 'the invest file']]
+[['assets/js/hdlv2-healthspan-timeline-traj.js', 'a4ec38e13bc6b21bd3f84ee48b635327', 'the traj file', 'build 54\'s (plan 54 added bump() and lift(); arc() unchanged, test-call-1206b-guard.js)'], [ENGINE, ENGINE_MD5, 'the chart engine'],
+  ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'], ['assets/js/hdlv2-healthspan-timeline-invest.js', 'd43357cf894aded6c1b2a60dd58922e3', 'the invest file', 'build 54\'s (plan 54 changed it on purpose: the notes as pop-ups; test-call-1205-invest.js d)']]
   .forEach(([f, h, words]) => ok(md5(f) === h, 'Y7 ' + words + ' is byte for byte build 46\'s (' + f + ' ' + md5(f) + ')'));
 
 finish();

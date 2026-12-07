@@ -374,12 +374,31 @@ console.log('--- X3 a refresh');
   ok(R1.S().you.rate === S0, 'X3 restoreInto leaves the pace alone (' + R1.S().you.rate + ')');
 }
 
+/* ---------- plan 54, D3: a red play mark and "Watch me" on every video picture ---------- */
+console.log('--- D3 "Watch me"');
+{
+  const NAMES = { intro: 'how to use your timeline', probable: 'Probable path', potential: 'Potential', loved: 'Time with loved ones', invest: 'Invest a little now, or a lot later', panel: 'Change your numbers' };
+  const films = {}; Object.keys(NAMES).forEach((k, i) => { films[k] = { id: 'abcdefghij' + i, image: i % 2 ? 'https://example.test/p' + i + '.jpg' : '' }; });
+  const W = tryBoot(buyerCfg({ cfg: { films } }), { store: keepWith(HOUSE) }).P, btns = W ? W.root.querySelectorAll('.htv2-film') : [];
+  ok(btns.length === 6, 'D3 six video pictures on the page (' + btns.length + ')');
+  btns.forEach(b => {
+    const k = b.dataset.film, band = b.querySelectorAll('.htv2-film-watch'), sr = b.querySelector('.htv2-sr'), pic = b.querySelector('.htv2-film-pic');
+    ok(band.length === 1 && txt(band[0]) === 'Watch me' && band[0].parentNode === pic && band[0].getAttribute('aria-hidden') === 'true', 'D3 ' + k + ': "Watch me" once, on the picture, in .htv2-film-watch (hidden from screen readers: the name says it)');
+    ok(!!sr && txt(sr) === 'Watch me: the video for ' + NAMES[k], 'D3 ' + k + ': the button\'s name is "Watch me: the video for ' + NAMES[k] + '"');
+  });
+  const band = rule('.hdlv2-ht--v2 .htv2-film-watch'), NAVY = (css.match(/--v2-navy:(#[0-9a-f]{6})/i) || [])[1];
+  ok(/position:absolute/.test(band) && /bottom:0/.test(band) && /background:var\(--v2-navy\)/.test(band) && /color:var\(--v2-white\)/.test(band) && ratio('#ffffff', NAVY) >= 4.5,
+    'D3 the band sits along the picture\'s bottom edge, white on the page\'s navy (' + ratio('#ffffff', NAVY).toFixed(1) + ':1)');
+  ok(/fill:var\(--ht-red\)/.test(rule('.hdlv2-ht--v2 .htv2-film-pic circle')) && !/fill-opacity/.test(rule('.hdlv2-ht--v2 .htv2-film-pic circle')) && /width:120px/.test(rule('.hdlv2-ht--v2 .htv2-film-pic')) && /width:160px/.test(rule('.hdlv2-ht--v2 .htv2-film-intro .htv2-film-pic')),
+    'D3 the disc is the page\'s red, solid; the pictures keep their size (120 and 160 px)');
+}
+
 /* ---------- X4: nothing else moved ---------- */
 console.log('--- X4 nothing else moved');
 {
-  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', 'ae2ccb329dddfe0f79c6442887b4fd26', 'the number model', 'build 47\'s (plan 47 changed it on purpose: the guard, off unless HDLV2_HT.caps; test-guard.js Y3 pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'd8bd02dab991d4f4d9322cf6377bec97', 'the traj file'],
-    ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['includes/sprint-2c/class-hdlv2-healthspan-timeline.php', '5220dae1ba779a45b78af0e9534de88a', 'the PHP', 'build 47\'s (plan 47 changed it on purpose: the caps switch; test-guard-flag.php)'],
-    ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'], ['assets/js/hdlv2-healthspan-timeline-invest.js', '72d06f7fca99ef2354bf64e4fb8e8860', 'the invest file']];
+  const PIN = [['assets/js/hdlv2-healthspan-timeline.js', '6c009c7839c91e8157cd7cc10e6b3912', 'the number model', 'build 54\'s (plan 54 changed it on purpose: hdlv2_ff_ht_paths_v2 and hdlv2_ff_ht_science_v2, off unless set; test-call-1206b-guard.js pins the numbers off)'], ['assets/js/hdlv2-healthspan-timeline-traj.js', 'a4ec38e13bc6b21bd3f84ee48b635327', 'the traj file', 'build 54\'s (plan 54 added bump() and lift(); arc() unchanged, test-call-1206b-guard.js)'],
+    ['assets/js/hdl-trajectory-chart-hero.js', '68c935e2b50f4277353d8e4d2a03a584', 'the chart engine'], ['includes/sprint-2c/class-hdlv2-healthspan-timeline.php', '70e34904884112a8befb875d3a1bc4cc', 'the PHP', 'build 54\'s (plan 54 changed it on purpose: the two switches; test-paths-science-flags.php)'],
+    ['assets/css/hdlv2-healthspan-timeline.css', 'd67760ed3332ee9e43c26ea2b5d6a46f', 'the old look\'s stylesheet'], ['assets/js/hdlv2-healthspan-timeline-invest.js', 'd43357cf894aded6c1b2a60dd58922e3', 'the invest file', 'build 54\'s (plan 54 changed it on purpose: the notes as pop-ups; test-call-1205-invest.js d)']];
   PIN.forEach(([f, h, words, at]) => ok(md5(f) === h, 'X4 ' + words + ' is byte for byte ' + (at || 'build 45\'s') + ' (' + f + ' ' + md5(f) + ')'));
   ['tests/healthspan-timeline/test-model.js', 'tests/healthspan-timeline/scenario-bars-v2.js'].forEach(t => {
     const r = spawnSync(process.execPath, [path.join(plugin, t)], { encoding: 'utf8' }), tail = (r.stdout || '').trim().split('\n').pop();

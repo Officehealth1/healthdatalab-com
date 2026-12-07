@@ -572,7 +572,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
   }
 
   // the free view (and P7's open page): today's curve only; the visitor's own fields redraw it
-  const c = tryBoot(cfgOf(51, 'F', 1.00, { mode: 'preview' })), C = c.P;
+  const c = tryBoot(Object.assign(cfgOf(51, 'F', 1.00, { mode: 'preview' }), { you: undefined })), C = c.P; // the open page, no person (plan 54, E1)
   ok(!!C && !!C.box, 'T the free view boots and draws the chart' + (c.err ? ': ' + c.err.message : ''));
   if (C && C.box) {
     const today = () => !!C.box.querySelector('svg') && !!C.box.querySelector('[data-hdl="user-line"]') && !C.box.querySelector('[data-ht="new-path"]') && !C.box.querySelector('[data-ht="new-path-key"]') && !/New path/.test(C.box.textContent);
@@ -630,7 +630,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
   const vpage = (films, mode) => { const c = vcfg(films, mode); VV.use(VM.reset(c), c); return VV.pageHtml(c); };
   // plan 45: each film is a button; the player is the page's one dialog
   const filmsOf = h => [...h.matchAll(/<button type="button" class="htv2-film(?: htv2-film-intro)?" data-film="[a-z]+" aria-haspopup="dialog">[\s\S]*?<\/button>/g)].map(m => ({ html: m[0], at: m.index }));
-  const nameOf = f => (f.html.match(/<span class="htv2-sr">Play the video: ([^<]*)<\/span>/) || [])[1];
+  const nameOf = f => (f.html.match(/<span class="htv2-sr">Watch me: the video for ([^<]*)<\/span>/) || [])[1];
   const attr = (tag, n) => (tag.match(new RegExp('\\s' + n + '="([^"]*)"')) || [])[1];
   ok(!!(VM && VV && VI) && VI.html.length === 0, 'V the model, the invest section and the view load; the section\'s html() still takes no input');
   ok(!!VI && VI.FILM_SLOT === '<!--htv2-film-->' && /<div class="htv2-head-row"><h2 id="htv2-invest-h">[\s\S]*?<\/h2><!--htv2-film--><\/div>/.test(VI.html()), 'V the invest section\'s heading sits in a heading row with one film slot');
@@ -651,7 +651,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     ok(h.startsWith('<button type="button" class="htv2-film' + (k === 'intro' ? ' htv2-film-intro' : '') + '" data-film="' + k + '" aria-haspopup="dialog">'), `V1 ${k}: a button that opens the page's video dialog (plan 45)`);
     const sum = (h.match(/^<button[^>]*>([\s\S]*?)<\/button>$/) || [])[1] || '';
     ok(!/<(a|button|input|select|textarea|iframe)[\s>]|tabindex/.test(sum), `V1 ${k}: the button is the only control: Tab reaches it, Enter or Space presses it, nothing focusable inside`);
-    ok(sum.includes('<span class="htv2-sr">Play the video: ' + NAMES[k] + '</span>'), `V1 ${k}: screen readers hear "Play the video: ${NAMES[k]}" (the Close button is the dialog's own)`);
+    ok(sum.includes('<span class="htv2-sr">Watch me: the video for ' + NAMES[k] + '</span>'), `V1 ${k}: screen readers hear "Watch me: the video for ${NAMES[k]}" (the Close button is the dialog's own)`);
     ok(/<svg aria-hidden="true" focusable="false"/.test(sum), `V1 ${k}: the play mark is hidden from screen readers`);
     ok(k === 'intro' ? sum.startsWith('<span class="htv2-film-pic"><img src="' + PIC + '" alt=""') : sum.startsWith('<span class="htv2-film-pic htv2-film-plain"><svg ') && !/<img/.test(sum),
       `V1 ${k}: ${k === 'intro' ? 'the stored picture, alt=""' : 'no stored picture: the plain play card, nothing fetched'}`);
@@ -689,7 +689,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     if (dlg) { dlg.showModal = function () { this.setAttribute('open', ''); }; dlg.close = function () { this.removeAttribute('open'); this.onclose(); }; }
     ok(!!dlg && b0.length === 6 && b0.every(b => typeof b.onclick === 'function'), 'V1 every film answers its own press, which a click, Enter and Space all fire');
     ok(players().length === 1 && !players()[0].hasAttribute('src'), 'V1 one player on the page; before any press it has no address');
-    const pot = b0.find(b => b.querySelector('.htv2-sr').textContent === 'Play the video: Potential'), fr = dlg && dlg.querySelector('iframe');
+    const pot = b0.find(b => b.querySelector('.htv2-sr').textContent === 'Watch me: the video for Potential'), fr = dlg && dlg.querySelector('iframe');
     if (pot && dlg) {
       pot.onclick();
       ok(fr.getAttribute('src') === PLAYER(ID) && dlg.open && fr.getAttribute('title') === 'Video: Potential', 'V1 pressing "Potential" opens the dialog and gives its player the film\'s address: the film starts');
@@ -718,7 +718,7 @@ let FAKE = null; // T's small DOM and boot, lent to V
     const veiled = e => { for (let a = e; a && a !== FB.root; a = a.parentNode) if (a.getAttribute('inert') !== null || a.getAttribute('aria-hidden') === 'true' || / htv2-blur /.test(' ' + (a.getAttribute('class') || '') + ' ')) return true; return false; };
     ok(dets.length === 6 && !dets.some(veiled) && !!fdlg && !veiled(fdlg), 'V3 all six films and the dialog, none inside a blurred, inert or hidden part');
     if (fdlg) fdlg.showModal = function () { this.setAttribute('open', ''); };
-    const pr = dets.find(d => d.querySelector('.htv2-sr').textContent === 'Play the video: Probable path');
+    const pr = dets.find(d => d.querySelector('.htv2-sr').textContent === 'Watch me: the video for Probable path');
     if (pr && fdlg) pr.onclick();
     ok(!!pr && !!fdlg && fdlg.querySelector('iframe').getAttribute('src') === PLAYER(ID), 'V3 a free visitor can play a film');
   }
@@ -737,10 +737,9 @@ let FAKE = null; // T's small DOM and boot, lent to V
   const NAVY = tok('v2-navy'), WHITE = tok('v2-white');
   ok(/(^|;)\s*background:\s*var\(--v2-navy\)/.test(vr('.htv2-film-plain')) && /(^|;)\s*fill:\s*var\(--v2-white\)/.test(vr('.htv2-film-pic path')) && isHex(NAVY) && isHex(WHITE) && ratio(WHITE, NAVY) >= 3,
     'V1 the plain play card: the page\'s navy, a white play mark (' + shown(WHITE, NAVY) + ')');
-  ok(/(^|;)\s*fill:\s*var\(--v2-navy\)/.test(vr('.htv2-film-pic circle')) && /fill-opacity:\s*\.7/.test(vr('.htv2-film-pic circle')), 'V1 on a picture the play mark sits on the guide\'s navy disc at 70%');
-  const dA = +((vr('.htv2-film-plain circle').match(/fill-opacity:\s*([\d.]+)/) || [])[1] || 0);
-  const disc = isHex(NAVY) ? '#' + [1, 3, 5].map(i => Math.round(dA * 255 + (1 - dA) * parseInt(NAVY.slice(i, i + 2), 16)).toString(16).padStart(2, '0')).join('') : '';
-  ok(/(^|;)\s*fill:\s*var\(--v2-white\)/.test(vr('.htv2-film-plain circle')) && dA > 0 && dA <= 0.3 && isHex(disc) && ratio(WHITE, disc) >= 3, 'V1 on the plain card the disc is a light veil and the triangle stays >= 3:1 on it (' + shown(WHITE, disc) + ')');
+  ok(/(^|;)\s*fill:\s*var\(--ht-red\)/.test(vr('.htv2-film-pic circle')) && !/fill-opacity/.test(vr('.htv2-film-pic circle')), 'V1 the play mark sits on a solid red disc, the page\'s own --ht-red (plan 54, D3)');
+  const RED = tok('v2-r');
+  ok(vr('.htv2-film-plain circle') === '' && isHex(RED) && ratio(WHITE, RED) >= 3, 'V1 the plain card keeps the same red disc, and the white triangle is >= 3:1 on it (' + shown(WHITE, RED) + '; plan 54, D3)');
   const band = ((read('assets/css/hdlv2-healthspan-timeline-invest.css').match(/--inv-band:\s*(#[0-9a-f]{6})/i) || [])[1] || '').toLowerCase(), BTN = tok('v2-btn');
   const grounds = ['v2-white', 'v2-band-shift', 'v2-band-loved', 'v2-off'].map(tok).concat(band);
   ok(/class="ht-btn htv2-dlg-x">Close the video</.test(viewSrc) && isHex(BTN) && ratio(WHITE, BTN) >= 4.5 && grounds.every(g => isHex(g)), 'V1 "Close the video" is the page\'s own button in the dialog, white on the buttons\' colour (' + shown(WHITE, BTN) + '; plan 45)');
@@ -831,15 +830,15 @@ let FAKE = null; // T's small DOM and boot, lent to V
       && leads.length === 2 && leads.every(l => clear(P, l)) && leads[0].textContent === MATTHEW && !!P.$('#htv2-disc .htv2-notes'),
       name + ': clear: Probable path, the chart, each heading row, Matthew\'s paragraph and the caption, the invest section, the card, the notes and the disclaimer');
     ok(clear(P, pop) && pop.getAttribute('role') === null && !pop.querySelector('[role]'), name + ': the pop-up is part of the page: not veiled, not hidden, not a dialog');
-    const order = tabOrder(P), link = pop ? pop.querySelector('a') : null, film = k => P.root.querySelectorAll('.htv2-film').find(s => s.querySelector('.htv2-sr').textContent === 'Play the video: ' + k);
+    const order = tabOrder(P), link = pop ? pop.querySelector('a') : null, film = k => P.root.querySelectorAll('.htv2-film').find(s => s.querySelector('.htv2-sr').textContent === 'Watch me: the video for ' + k);
     const veiledCtl = P.root.querySelectorAll('.htv2-veil a, .htv2-veil button, .htv2-veil input, .htv2-veil select, .htv2-veil textarea, .htv2-veil summary');
-    ok(veiledCtl.length > 5 && !veiledCtl.some(e => order.includes(e)) && order.includes(P.$('#htv2-y-born')) && (!link || order.indexOf(link) === order.indexOf(film('Potential')) + 1),
-      name + ': Tab skips every veiled control (' + veiledCtl.length + ')' + (link ? ' and reaches the pop-up\'s button straight after Potential\'s film' : ''));
+    ok(veiledCtl.length > 5 && !veiledCtl.some(e => order.includes(e)) && (P.$('#htv2-y-born') ? order.includes(P.$('#htv2-y-born')) : !!P.$('#htv2-current .htv2-who')) && (!link || order.indexOf(link) === order.indexOf(film('Potential')) + 1),
+      name + ': Tab skips every veiled control (' + veiledCtl.length + '), reaches the reader\'s own boxes or, with a person given (plan 54, E1), shows them as text' + (link ? ' and reaches the pop-up\'s button straight after Potential\'s film' : ''));
     ok(!!P.box && !!P.box.querySelector('[data-hdl="user-line"]') && !P.box.querySelector('[data-ht="new-path"]') && clear(P, P.$('#htv2-traj')), name + ': T3 the chart is clear and draws today\'s curve only');
     const films = P.root.querySelectorAll('.htv2-film');
     ok(films.length === 6 && films.every(f => clear(P, f)), name + ': V3 all six films clear (' + films.length + ')');
-    const born = P.$('#htv2-y-born');
-    born.value = String(M.NOW_Y - 60); born.onchange({ target: born });
+    const rate = P.$('#htv2-rate'); // a redraw (plan 54: with a person given there are no boxes to type in)
+    rate.value = '0.8'; rate.oninput();
     ok(P.root.querySelectorAll('.htv2-veil').length === 4 && P.root.querySelectorAll('[inert]').length === 4 && P.$('.htv2-pop') === pop && P.$('#htv2-shift .htv2-veil #htv2-shift-body') && clear(P, P.$('[data-lane="you"]')),
       name + ': a redraw keeps the veil, the same pop-up and the sharp "You" lane');
   });
