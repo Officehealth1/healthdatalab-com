@@ -113,20 +113,9 @@ class HDLV2_Widget_Config {
 
     public function add_lead_cors_headers( $served, $result, $request, $server ) {
         $route = $request->get_route();
-        // Cross-origin endpoints called from practitioner-hosted widgets.
-        $cors_routes = array(
-            '/hdl-v2/v1/widget/lead',
-            '/hdl-v2/v1/widget/verify-invite',
-            '/hdl-v2/v1/widget/resend',
-            // v0.35.0 (Phase O) — public widget pulls fresh display config
-            // from this endpoint on every mount. Without CORS the cross-
-            // origin fetch from the practitioner's host site is blocked,
-            // the 1.5s safety timer kicks in, and the widget falls back to
-            // the embed's data-* attributes — defeating the set-and-forget
-            // promise. Read-only safe-subset response; CORS '*' is fine.
-            '/hdl-v2/v1/widget/public-config',
-        );
-        if ( in_array( $route, $cors_routes, true ) ) {
+        // Cross-origin endpoints called from practitioner-hosted widgets: one list, shared with
+        // HDLV2_Cors (plan 76), which strips the cross-site answer everywhere else.
+        if ( in_array( $route, HDLV2_Cors::WIDGET_ROUTES, true ) ) {
             header( 'Access-Control-Allow-Origin: *' );
             header( 'Access-Control-Allow-Methods: GET, POST, OPTIONS' );
             header( 'Access-Control-Allow-Headers: Content-Type' );
