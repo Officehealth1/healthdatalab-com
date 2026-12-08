@@ -66,10 +66,12 @@ check( 'H1.2 a wrong key → 401', 401 === status_of( holder( array( 'email' => 
 $w = ho_fresh( null );
 seed( $w );
 $q = count( $w->queries );
-check( 'H1.3 switch absent → holds false, nothing read', NO === data_of( by_pass() ) && count( $w->queries ) === $q );
+$r = by_pass();
+// Review finding 2: off is "not here", not "no", so the shop answers unsure and a paying browser keeps its mark.
+check( 'H1.3 switch absent → 503 (the keyed caller hears "not enabled"), nothing read', 503 === status_of( $r ) && 'not_enabled' === code_of( $r ) && count( $w->queries ) === $q );
 $w = ho_fresh( '0' );
 seed( $w );
-check( 'H1.4 switch "0" → holds false', NO === data_of( by_pass() ) );
+check( 'H1.4 switch "0" → 503', 503 === status_of( by_pass() ) );
 
 echo "── H2. proof by the inbox pass ──\n";
 $w = ho_fresh();
@@ -132,6 +134,13 @@ check( 'H4.9 its ticket ended, the same person holds a newer live one → holds 
 $s = data_of( by_ref( 'cs_test_holder0001', array( 'send' => true ) ) );
 check( 'H4.10 … and send hands over the live ticket\'s link, never the ended one\'s', ( $s['token'] ?? '' ) === $newer->token );
 
+$w = ho_fresh();
+seed( $w );
+check( 'H4.11 a checkout id with its own address (any capitals) → holds true', YES === data_of( by_ref( 'cs_test_holder0001', array( 'email' => 'Holder@Example.test' ) ) ) );
+check( 'H4.12 a checkout id with another address (a shared browser) → holds false', NO === data_of( by_ref( 'cs_test_holder0001', array( 'email' => 'someone@example.test' ) ) ) );
+check( 'H4.13 a checkout id with a look-alike address → holds false', NO === data_of( by_ref( 'cs_test_holder0001', array( 'email' => 'holder@examplé.test' ) ) ) );
+check( 'H4.14 a checkout id with an address of the wrong type → holds false', NO === data_of( by_ref( 'cs_test_holder0001', array( 'email' => array( EMAIL ) ) ) ) );
+
 echo "── H5. send: the held link, once in 15 minutes per ticket ──\n";
 $w = ho_fresh();
 $t = seed( $w );
@@ -161,6 +170,7 @@ $t = seed( $w );
 $GLOBALS['options']['hdlv2_full_report_auto_confirm'] = 0;
 $s = data_of( by_pass( array( 'send' => true ) ) );
 check( 'H5.12 auto-confirm off (the practitioner sends the link): open_url null, as the purchase answer', array_key_exists( 'open_url', $s ) && null === $s['open_url'] );
+check( 'H5.12b … and no window is spent: nothing was sendable (review finding 1)', ! array_filter( array_keys( $GLOBALS['transients'] ), function ( $k ) { return 0 === strpos( $k, 'hdlv2_holder_sent_' ); } ) );
 $w = ho_fresh();
 check( 'H5.13 send with no ticket held → holds false, nothing set', NO === data_of( by_pass( array( 'send' => true ) ) ) && ! array_filter( array_keys( $GLOBALS['transients'] ), function ( $k ) { return 0 === strpos( $k, 'hdlv2_holder_sent_' ); } ) );
 

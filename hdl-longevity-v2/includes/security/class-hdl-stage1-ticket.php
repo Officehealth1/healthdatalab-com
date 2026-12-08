@@ -109,11 +109,12 @@ class HDL_Stage1_Ticket {
      * page shows "you already have it" instead of the pay link. Only with proof: the inbox pass of their own results
      * e-mail for that address (HDLV2_Offer::inbox_pass_ok, 24 hours), or the checkout id their own paid browser kept.
      *
-     * Body: practitioner_id and { email, own } or { external_ref }; optional send: true. Answer { holds: false } for
-     * every refusal and every no, so a caller without proof learns nothing. { holds: true } without send. With send,
-     * the first ask in HOLDER_RESEND_WINDOW for that ticket answers its token, end date, address, name and link (the
-     * selling site mails that link to that address and never shows it); later asks answer sent_recently. 401/503 as
-     * the ticket route; 429 over its own limit.
+     * Body: practitioner_id and { email, own } or { external_ref } (with the tab's email, when it has one, which must
+     * be the checkout's own); optional send: true. Answer { holds: false } for every refusal and every no, so a caller
+     * without proof learns nothing. { holds: true } without send. With send, the first ask in HOLDER_RESEND_WINDOW for
+     * that ticket answers its token, end date, address, name and link (the selling site mails that link to that
+     * address and never shows it); later asks answer sent_recently. 401 as the ticket route; 503 when the key or this
+     * switch is off; 429 over its own limit.
      */
     public static function handle_holder( $request ) {
         $expected = defined( 'HDL_STAGE1_TICKET_KEY' ) ? (string) HDL_STAGE1_TICKET_KEY : '';
@@ -124,8 +125,9 @@ class HDL_Stage1_Ticket {
         if ( '' === $provided || ! hash_equals( $expected, $provided ) ) {
             return self::refuse( 401, 'unauthorized', 'Unauthorized.' );
         }
+        // Off is "not here" (503), not "no": the selling site then keeps a paying browser's mark (review finding 2).
         if ( ! get_option( 'hdlv2_ff_full_report_holder', false ) ) {
-            return self::holder_no( 'flag_off' );
+            return self::refuse( 503, 'not_enabled', 'This check is not enabled on this server.' );
         }
         $rl = HDLV2_Rate_Limiter::consume( HDLV2_Rate_Limiter::bucket_key( array( 'full-report-holder', HDLV2_Rate_Limit_Middleware::get_ip() ) ), self::HOLDER_RATE_LIMIT, HOUR_IN_SECONDS );
         if ( ! $rl['allowed'] ) {
@@ -155,6 +157,12 @@ class HDL_Stage1_Ticket {
                 return self::holder_no( 'no_ticket' );
             }
             $email = strtolower( trim( (string) $paid->client_email ) );
+            // A tab that carries an address (the visitor's own e-mail link) is recognised only as that person: on a
+            // shared browser the mark is another buyer's (review finding 4).
+            $sent = $request->get_param( 'email' );
+            if ( null !== $sent && ( ! is_string( $sent ) || ! is_email( sanitize_email( $sent ) ) || ! self::cleaned_whole( $sent, sanitize_email( $sent ) ) || strtolower( trim( $sent ) ) !== $email ) ) {
+                return self::holder_no( 'other' );
+            }
         } else {
             $sent = $request->get_param( 'email' );
             $own  = $request->get_param( 'own' );
@@ -189,16 +197,20 @@ class HDL_Stage1_Ticket {
             error_log( '[HDL full-report-holder] recent invite=' . (int) $held->id );
             return rest_ensure_response( array( 'holds' => true, 'sent_recently' => true ) );
         }
-        set_transient( $sent_key, 1, self::HOLDER_RESEND_WINDOW );
-        error_log( '[HDL full-report-holder] sent invite=' . (int) $held->id );
+        // As the purchase answer: with automatic opening off the practitioner sends the link, so none here, and no
+        // window is spent on a send that cannot happen (review finding 1).
+        $link = get_option( 'hdlv2_full_report_auto_confirm', 1 ) ? self::open_url( $held->token ) : null;
+        if ( $link ) {
+            set_transient( $sent_key, 1, self::HOLDER_RESEND_WINDOW );
+        }
+        error_log( '[HDL full-report-holder] ' . ( $link ? 'sent' : 'no link' ) . ' invite=' . (int) $held->id );
         return rest_ensure_response( array(
             'holds'      => true,
             'token'      => (string) $held->token,
             'expires_at' => self::iso( $held->expires_at ),
             'email'      => (string) $held->client_email,
             'name'       => (string) $held->client_name,
-            // As the purchase answer: with automatic opening off the practitioner sends the link, so none here.
-            'open_url'   => get_option( 'hdlv2_full_report_auto_confirm', 1 ) ? self::open_url( $held->token ) : null,
+            'open_url'   => $link,
         ) );
     }
 
