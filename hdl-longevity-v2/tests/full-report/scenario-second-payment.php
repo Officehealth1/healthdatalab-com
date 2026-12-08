@@ -92,8 +92,9 @@ function at( $w, ...$needles ) {
     }
     return -1;
 }
-const TODAY_KEYS = array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted' );
-const OWNED_KEYS = array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted', 'already_owned', 'timeline_added' );
+// Addendum 1: every Full Report answer also names the ticket's address, so the shop mails its link only there.
+const TODAY_KEYS = array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted', 'email' );
+const OWNED_KEYS = array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted', 'email', 'already_owned', 'timeline_added' );
 $LOG = tempnam( sys_get_temp_dir(), 'sp' );
 ini_set( 'error_log', $LOG );
 $log = function () use ( $LOG ) { return (string) file_get_contents( $LOG ); };
@@ -103,7 +104,7 @@ $w = sp_fresh( null );
 $a = pay();
 $b = second();
 check( 'P1.1 a second payment makes a second ticket, as today', 2 === made( $w ) && $a['token'] !== $b['token'] );
-check( 'P1.2 both answers carry exactly today\'s keys', array_keys( $a ) === TODAY_KEYS && array_keys( $b ) === TODAY_KEYS );
+check( 'P1.2 both answers carry exactly today\'s keys (and, addendum 1, the address)', array_keys( $a ) === TODAY_KEYS && array_keys( $b ) === TODAY_KEYS );
 check( 'P1.3 no transaction, no lock, no read by e-mail', -1 === at( $w, 'START TRANSACTION' ) && -1 === at( $w, 'FOR UPDATE' ) && -1 === at( $w, 'LOWER(client_email)' ) );
 $off_queries = $w->queries;
 $w = sp_fresh( '0' );
@@ -201,6 +202,7 @@ $w = sp_fresh();
 pay();
 $r = second( array( 'email' => 'FR1@Example.TEST' ) );
 check( 'P9.1 capitals in the e-mail → already owned', 1 === made( $w ) && true === ( $r['already_owned'] ?? null ) );
+check( 'P9.1b the answer names the held ticket\'s address as stored, not the one sent (addendum 1)', 'fr1@example.test' === ( $r['email'] ?? null ) );
 $w = sp_fresh();
 $t = $w->seed_ticket( array( 'client_email' => 'fr1@example.test', 'status' => 'completed', 'expires_at' => '2030-01-01 00:00:00', 'external_ref' => 'cs_test_first0001' ) );
 $r = second();

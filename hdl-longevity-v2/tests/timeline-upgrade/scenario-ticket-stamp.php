@@ -34,7 +34,7 @@ $w = tl_fresh();
 $r = sale();
 check( 'S2.1 cs_… without the upgrade → empty stamp', null === stamp( $w ) || '' === stamp( $w ) );
 check( 'S2.2 timeline_granted false', is_array( $r ) && false === ( $r['timeline_granted'] ?? null ) );
-check( 'S2.3 every key of the old answer is still there, timeline_granted added last', is_array( $r ) && array_keys( $r ) === array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted' ) );
+check( 'S2.3 every key of the old answer is still there, timeline_granted added, then email (plan 67 addendum 1)', is_array( $r ) && array_keys( $r ) === array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted', 'email' ) );
 $w = tl_fresh();
 $r = sale( array( 'timeline' => true ) );
 check( 'S2.4 cs_… with the upgrade → the reference itself', 'cs_test_fr1' === stamp( $w ) );

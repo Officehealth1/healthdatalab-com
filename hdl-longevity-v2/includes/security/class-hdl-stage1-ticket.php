@@ -406,10 +406,11 @@ class HDL_Stage1_Ticket {
         if ( ! is_string( $email ) || ! is_scalar( $prac ) || ! absint( $prac ) ) {
             return $no;
         }
-        $email = sanitize_email( $email );
-        if ( ! is_email( $email ) ) {
+        $clean = sanitize_email( $email );
+        if ( ! is_email( $clean ) || ! self::cleaned_whole( $email, $clean ) ) {
             return $no;
         }
+        $email = $clean;
         // created_at is written with current_time( 'mysql' ) (the site clock): the cut-off is on the same clock.
         $since = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - self::FINISHED_WINDOW );
         global $wpdb;
@@ -482,7 +483,8 @@ class HDL_Stage1_Ticket {
         }
 
         $practitioner_id = absint( $request->get_param( 'practitioner_id' ) );
-        $email           = sanitize_email( (string) $request->get_param( 'email' ) );
+        $email_sent      = (string) $request->get_param( 'email' );
+        $email           = sanitize_email( $email_sent );
         $name            = substr( sanitize_text_field( (string) $request->get_param( 'name' ) ), 0, 200 );
         $external_ref    = (string) $request->get_param( 'external_ref' );
         $days_raw        = $request->get_param( 'expires_days' );
@@ -492,7 +494,7 @@ class HDL_Stage1_Ticket {
         if ( ! $practitioner_id ) {
             $invalid[] = 'practitioner_id';
         }
-        if ( ! is_email( $email ) ) {
+        if ( ! is_email( $email ) || ! self::cleaned_whole( $email_sent, $email ) ) {
             $invalid[] = 'email';
         }
         if ( '' === $name ) {
@@ -572,6 +574,9 @@ class HDL_Stage1_Ticket {
             // v0.48.82 — whether this ticket carries the Timeline (a stamp, see mint()). Plan 67: on a
             // second payment, whether the person has it on any of their tickets.
             'timeline_granted' => $ticket['timeline_owned'] ?? ( self::stamp_ready() && '' !== (string) self::stamp_of( $ticket['id'] ) ),
+            // Plan 67 addendum 1: the address the link signs in as (on a second payment, the held ticket's). The
+            // selling site mails the link only when it is the address typed at the payment.
+            'email'          => (string) $ticket['email'],
         );
         // Plan 67 — only a second payment adds these, so every other answer keeps today's keys.
         if ( ! empty( $ticket['already_owned'] ) ) {
@@ -921,6 +926,16 @@ class HDL_Stage1_Ticket {
     /** Stored UTC datetime → ISO 8601. */
     private static function iso( $mysql_utc ) {
         return gmdate( 'c', strtotime( $mysql_utc . ' UTC' ) );
+    }
+
+    /**
+     * Plan 67 addendum 1 — whether WordPress's cleaner left the address whole. sanitize_email() does not refuse a
+     * character it does not allow, it deletes it ("bob@gmailé.com" becomes "bob@gmail.com"), so a ticket, a held
+     * ticket or a Timeline found by the cleaned address would be another person's while the caller mails the link to
+     * the address as typed. Capitals and spaces around it are the only differences let through.
+     */
+    private static function cleaned_whole( $sent, $clean ) {
+        return strtolower( trim( $sent ) ) === strtolower( $clean );
     }
 
     /** Refusal + one log line: status, code and field NAMES, never values. */

@@ -51,7 +51,9 @@ function sanitize_text_field( $x ) {
     $x = preg_replace( '/[\r\n\t ]+/', ' ', $x );
     return trim( $x );
 }
-function sanitize_email( $x ) { return is_string( $x ) ? trim( $x ) : ''; }
+if ( ! function_exists( 'sanitize_email' ) ) { // plan 67 addendum 1: a scenario may load WordPress's own first
+    function sanitize_email( $x ) { return is_string( $x ) ? trim( $x ) : ''; }
+}
 function is_email( $x ) { return is_string( $x ) && filter_var( $x, FILTER_VALIDATE_EMAIL ) !== false; }
 function sanitize_user( $x, $strict = false ) { return preg_replace( '/[^a-z0-9_]/', '', strtolower( (string) $x ) ); }
 function absint( $x ) { return abs( (int) $x ); }
