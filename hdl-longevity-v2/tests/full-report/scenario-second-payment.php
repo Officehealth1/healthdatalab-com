@@ -39,24 +39,6 @@ class SpWpdb extends TlWpdb {
         }
         return parent::insert( $table, $data, $format );
     }
-    /** Every clause the read must carry; a missing one finds nothing, so the cases below fail. */
-    private function held( $sql ) {
-        $need = array( '/practitioner_id = (\d+)/', "/LOWER\(client_email\) = '([^']*)'/", "/source = 'full_report'/", "/expires_at > '([^']*)'/", "/external_ref <> '([^']*)'/", '/ORDER BY id DESC/' );
-        $m = array();
-        foreach ( $need as $i => $re ) {
-            if ( ! preg_match( $re, $sql, $hit ) ) return null;
-            $m[ $i ] = $hit[1] ?? true;
-        }
-        $best = null;
-        foreach ( $this->tickets as $t ) {
-            if ( (int) $t->practitioner_id === (int) $m[0] && strtolower( $t->client_email ) === $m[1] && 'full_report' === $t->source
-                && in_array( $t->status, array( 'pending', 'opened', 'completed' ), true ) && $t->expires_at > $m[3]
-                && $t->external_ref !== $m[4] && ( ! $best || (int) $t->id > (int) $best->id ) ) {
-                $best = $t;
-            }
-        }
-        return $best;
-    }
 }
 
 function sp_fresh( $switch = '1' ) {

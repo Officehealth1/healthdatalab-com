@@ -52,6 +52,27 @@ class TlWpdb extends FakeWpdb {
         }
         return $r;
     }
+    /**
+     * Plan 67's "held ticket" read (plan 71: shared by the holder route's suite). Every clause the read must carry;
+     * a missing one finds nothing. Not wired into get_row() here, so the Timeline suites answer as before.
+     */
+    public function held( $sql ) {
+        $need = array( '/practitioner_id = (\d+)/', "/LOWER\(client_email\) = '([^']*)'/", "/source = 'full_report'/", "/expires_at > '([^']*)'/", "/external_ref <> '([^']*)'/", '/ORDER BY id DESC/' );
+        $m = array();
+        foreach ( $need as $i => $re ) {
+            if ( ! preg_match( $re, $sql, $hit ) ) return null;
+            $m[ $i ] = $hit[1] ?? true;
+        }
+        $best = null;
+        foreach ( $this->tickets as $t ) {
+            if ( (int) $t->practitioner_id === (int) $m[0] && strtolower( $t->client_email ) === $m[1] && 'full_report' === $t->source
+                && in_array( $t->status, array( 'pending', 'opened', 'completed' ), true ) && $t->expires_at > $m[3]
+                && $t->external_ref !== $m[4] && ( ! $best || (int) $t->id > (int) $best->id ) ) {
+                $best = $t;
+            }
+        }
+        return $best;
+    }
     private function ticket_by_id( $id ) {
         foreach ( $this->tickets as $t ) {
             if ( (int) ( $t->id ?? 0 ) === (int) $id ) return $t;
