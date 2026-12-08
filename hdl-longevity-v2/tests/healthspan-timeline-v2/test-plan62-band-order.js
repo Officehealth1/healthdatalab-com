@@ -106,8 +106,11 @@ console.log('--- S1 the logo above the line');
   const H = 'body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header';
   const rule = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
   ok(!/htv2-band-logo|\.et-l--header \.et_pb_(row|column|image_wrap)/.test(css), 'S2 no rule seats a logo in the site\'s header (plan 62\'s row, column and band rules are gone)');
-  ok((css.match(/\.et-l--header/g) || []).length === 1 && /height:var\(--v2-logo-site\)!important/.test(rule(H + ' .et_pb_image img')) && /width:auto!important/.test(rule(H + ' .et_pb_image img')),
-    'S3 one rule left in the site\'s header, this page only: the HealthDataLab logo\'s height (var --v2-logo-site), its width following');
+  const img = rule(H + ' .et_pb_image img');
+  ok(/height:var\(--v2-logo-site\)!important/.test(img) && /width:auto!important/.test(img) && /max-width:none!important/.test(img),
+    'S3 the HealthDataLab logo, this page only: its height (var --v2-logo-site), its width following, never squeezed by Divi\'s column cap (960 px: 108 x 40 found)');
+  ok(rule(H + ' .et_pb_image') === H + ' .et_pb_image{text-align:left!important}' && (css.match(/\.et-l--header/g) || []).length === 2,
+    'S3 two rules left in the site\'s header: the logo above, and its box aligned left (Divi centres it at desktop: 236 px found, 163 before plan 62)');
   const media = (css.split('@media (max-width:940px){')[1] || '');
   ok(/body\.hdlv2-wide-page:has\(\.hdlv2-ht--v2\)\{--v2-logo-site:40px\}\n\.hdlv2-ht--v2\{--v2-logo-prac:44px\}/.test(css.split('@media (max-width:940px){')[0])
     && /\n  body\.hdlv2-wide-page:has\(\.hdlv2-ht--v2\)\{--v2-logo-site:30px\}\n  \.hdlv2-ht--v2\{--v2-logo-prac:34px\}/.test(media) && (css.match(/@media \(max-width:940px\)/g) || []).length === 1,
