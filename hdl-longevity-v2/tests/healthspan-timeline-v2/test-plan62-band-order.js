@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
  * Plan 62 (BUILD 62), Matthew's call of 12-07 20:10: the Timeline's top band, the practitioner line and the order of
- * people. Runs the REAL model and the REAL v2 view in one vm (grid.js's clock, 4 Dec 2026 12:00) with a stub document.
+ * people; S1 rewritten by plan 74 (BUILD 74, 12-08). Runs the REAL model and the REAL v2 view in one vm (grid.js's clock, 4 Dec 2026 12:00) with a stub document.
  *
- *   S1  the practitioner's logo goes to the end of the site's header band (Divi's Theme Builder row), with alt "", and
- *       out of the line; no such row: it stays in the line as before; no logo or a non-https one: nothing in the band;
- *       a logo that fails to load takes itself away; the open page's late answer goes the same way. The stylesheet:
- *       on this page only, the band's row on the Timeline's content edges, the HealthDataLab logo 27 px (20 px at
- *       940 and below), the practitioner's 1.25 times that (34 px, 25 px), both centred on one row
+ *   S1  (plan 74, which replaces plan 62's band) the practitioner's logo sits in the line, above "Practitioner · <name>",
+ *       left edges equal, 44 px high (34 px at 940 and below), alt "", no box round it; nothing goes into the site's
+ *       header; a logo that fails to load takes itself away; no logo or a non-https one: the line alone; the open
+ *       page's late answer goes the same way. The HealthDataLab logo 40 px (30 px), this page only, by one rule
  *   S3  the line reads "Practitioner · <name>", without "Your"
  *   S4  (what a unit test reaches) the line is plain text: no link, button, label, tab stop or handler in it
  *   S5  lanes and cards: the people of "Edit people" in their own order (a person added last is last), then the linked
@@ -65,55 +64,59 @@ console.log('--- S3 S4 the line');
   ok(!/<(a|button|label)\b|tabindex|onclick|href=/i.test(html + withLogo), 'S4 the line holds no link, button, label, tab stop or handler');
 }
 
-/* ---------- S1: the logo in the band ---------- */
-console.log('--- S1 the band');
+/* ---------- S1: the logo above the line (plan 74, Matthew via Quim 12-08: replaces plan 62's band) ---------- */
+console.log('--- S1 the logo above the line');
 {
-  const { M, V, row } = boot(true);
-  ok(typeof V.showBrand === 'function', 'S1 the view has one place that draws the practitioner (showBrand)');
-  if (typeof V.showBrand === 'function') {
-    const el = { innerHTML: '' };
-    V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
-    const img = row.kids[0];
-    ok(row.kids.length === 1 && img.tag === 'img' && img.src === LOGO && img.className === 'htv2-band-logo' && img.alt === '', 'S1 a logo: one img at the end of the band row, class htv2-band-logo, alt ""');
-    ok(!/<img/.test(el.innerHTML) && /Practitioner · <b>Sam Lee<\/b>/.test(el.innerHTML), 'S1 the line keeps the name and drops the logo (' + el.innerHTML + ')');
-    ok(typeof img.onerror === 'function' && (img.onerror(), img.removed && row.kids.length === 0), 'S1 a logo that fails to load takes itself away');
-    const el2 = { innerHTML: '' }; V.showBrand(el2, { name: 'Sam Lee', logo: '' });
-    ok(row.kids.length === 0 && /Practitioner · <b>Sam Lee<\/b>/.test(el2.innerHTML), 'S1 no logo: the band stays empty, the line still names the practitioner');
-    const el3 = { innerHTML: '' }; V.showBrand(el3, { name: 'Sam Lee', logo: 'http://example.org/x.png' });
-    ok(row.kids.length === 0, 'S1 a logo that is not https: nothing in the band');
+  /** A stub line element: keeps its html; querySelector('img') hands back the one img the html holds, whose remove()
+   *  takes it out of the html. */
+  function lineEl() {
+    const el = { html: '', img: null, querySelector: sel => (sel === 'img' ? el.img : null) };
+    Object.defineProperty(el, 'innerHTML', { get: () => el.html, set: v => { el.html = v;
+      el.img = /<img/.test(v) ? { removed: false, remove() { this.removed = true; el.html = el.html.replace(/<img[^>]*>/, ''); el.img = null; } } : null; } });
+    return el;
   }
-  { // final review W2: a browser without :has() would get the logo unsized in the band; it keeps the line
-    const old = boot(true, false);
-    if (typeof old.V.showBrand === 'function') { const el = { innerHTML: '' }; old.V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
-      ok(old.row.kids.length === 0 && /<img src="https:\/\/example.org\/logo.png"/.test(el.innerHTML), 'S1 no :has() support: nothing in the band, the logo stays in the line'); }
-    // final review m3: a practitioner with a logo and no name: the band's logo is the only sign of them, so it is named
-    const solo = boot(true); if (typeof solo.V.showBrand === 'function') { solo.V.showBrand({ innerHTML: '' }, { name: '', logo: LOGO });
-      ok(solo.row.kids.length === 1 && solo.row.kids[0].alt === 'Practitioner logo', 'S1 a logo with no name: alt "Practitioner logo"'); }
+  for (const [where, withRow, has] of [['header row, :has()', true, true], ['no header row', false, true], ['no :has()', true, false]]) {
+    const { V, row } = boot(withRow, has);
+    ok(typeof V.showBrand === 'function', 'S1 (' + where + ') the view has one place that draws the practitioner (showBrand)');
+    if (typeof V.showBrand !== 'function') continue;
+    const el = lineEl(); V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
+    ok(/^<p class="ht-brand"><img src="https:\/\/example\.org\/logo\.png" alt=""[^>]*><span>Practitioner · <b>Sam Lee<\/b><\/span><\/p>$/.test(el.innerHTML),
+      'S1 (' + where + ') the logo is in the line, before its words (the stylesheet stacks it above them), alt "" (' + el.innerHTML + ')');
+    ok(row.kids.length === 0, 'S2 (' + where + ') nothing is put into the site\'s header');
+    const img = el.img;
+    ok(!!img && typeof img.onerror === 'function' && (img.onerror(), img.removed && !/<img/.test(el.innerHTML) && /Practitioner · <b>Sam Lee<\/b>/.test(el.innerHTML)),
+      'S4 (' + where + ') a logo that fails to load takes itself away; the line stands alone');
+    const el2 = lineEl(); V.showBrand(el2, { name: 'Sam Lee', logo: '' });
+    ok(!/<img/.test(el2.innerHTML) && /Practitioner · <b>Sam Lee<\/b>/.test(el2.innerHTML), 'S4 (' + where + ') no logo: the line alone');
+    const el3 = lineEl(); V.showBrand(el3, { name: 'Sam Lee', logo: 'http://example.org/x.png' });
+    ok(!/<img/.test(el3.innerHTML), 'S1 (' + where + ') a logo that is not https is not shown');
+    const el4 = lineEl(); V.showBrand(el4, { name: '', logo: LOGO });
+    ok(el4.innerHTML === '' && row.kids.length === 0, 'S1 (' + where + ') a logo with no name: nothing, as before plan 62');
   }
-  const other = boot(false);
-  if (typeof other.V.showBrand === 'function') {
-    const el = { innerHTML: '' }; other.V.showBrand(el, { name: 'Sam Lee', logo: LOGO });
-    ok(/<img src="https:\/\/example.org\/logo.png" alt=""/.test(el.innerHTML), 'S1 no header row (another theme or layout): the logo stays in the line, as before');
-  } else ok(false, 'S1 no header row: the logo stays in the line (no showBrand)');
+  ok(!/et-l--header|et_pb_row|htv2-band-logo|CSS\.supports/.test(viewSrc), 'S2 the view no longer reaches into the site\'s header (no Divi row, no band logo, no :has() test)');
   // the open page: loadBrand hands its late answer to the caller's drawer when one is given
   let drawn = null; const answer = { ok: true, json: () => ({ config: { practitioner_name: 'Ana', logo_url: LOGO } }) };
   const ctx = load(modelSrc, null, { setTimeout: () => 0, clearTimeout() {}, fetch: () => ({ then: f => { const j = f(answer); return { then: g => g(j) }; } }) });
   ctx.HDLV2HealthspanTimeline.loadBrand('https://x/wp-json/', '7', { innerHTML: '' }, p => { drawn = p; });
   ok(!!drawn && drawn.name === 'Ana' && drawn.logo === LOGO, 'S1 the open page: loadBrand gives the practitioner to the drawer it is handed');
-  const el4 = { innerHTML: '' }; ctx.HDLV2HealthspanTimeline.loadBrand('https://x/wp-json/', '7', el4);
-  ok(/Practitioner · <b>Ana<\/b>/.test(el4.innerHTML), 'S1 the open page with no drawer (the old look): the line as before');
+  const el5 = { innerHTML: '' }; ctx.HDLV2HealthspanTimeline.loadBrand('https://x/wp-json/', '7', el5);
+  ok(/Practitioner · <b>Ana<\/b>/.test(el5.innerHTML), 'S1 the open page with no drawer (the old look): the line as before');
 }
 {
-  const P = 'body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header';
+  const H = 'body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header';
   const rule = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
-  const media = (css.split('@media (max-width:940px){')[1] || '');
-  ok(/max-width:1200px!important/.test(rule(P + ' .et_pb_row')) && /padding:26px 24px 0!important/.test(rule(P + ' .et_pb_row')) && /align-items:center!important/.test(rule(P + ' .et_pb_row')), 'S1 the band row, this page only: on the Timeline\'s content box (1200 px, 24 px sides), items centred');
-  ok(/height:27px!important/.test(rule(P + ' .et_pb_image img')), 'S1 the HealthDataLab logo 27 px high (40 % of 68), this page only');
-  ok(/height:34px/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')) && /margin-left:auto/.test(rule('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo')), 'S1 the practitioner logo 34 px (1.25 x 27), at the row\'s end');
-  ok(media.indexOf(P + ' .et_pb_image img{height:20px!important}') !== -1 && media.indexOf('body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{height:25px}') !== -1 && media.indexOf(P + ' .et_pb_row{padding:26px 16px 0!important}') !== -1, 'S1 at 940 px and below: 20 px and 25 px, 16 px sides as the Timeline');
-  ok(/order:0!important/.test(rule(P + ' .et_pb_row>.et_pb_column')), 'S1 Divi\'s desktop column order (1) is reset: the HealthDataLab logo first, the practitioner\'s last');
-  ok(/display:none!important/.test(rule(P + ' .et_pb_row::after')), 'S1 Divi\'s clearfix ::after is not a flex item: the logo reaches the content edge');
-  ok(/min-height:60px!important/.test(rule(P + ' .et_pb_row')), 'S1 the row holds the practitioner logo\'s height (26 + 34) before it lands: no shift');
+  ok(!/htv2-band-logo|et_pb_row|et_pb_column|et_pb_image_wrap/.test(css), 'S2 no rule seats a logo in the site\'s header (plan 62\'s row, column and band rules are gone)');
+  ok((css.match(/\.et-l--header/g) || []).length === 1 && /height:var\(--v2-logo-site\)!important/.test(rule(H + ' .et_pb_image img')) && /width:auto!important/.test(rule(H + ' .et_pb_image img')),
+    'S3 one rule left in the site\'s header, this page only: the HealthDataLab logo\'s height (var --v2-logo-site), its width following');
+  ok(/body\.hdlv2-wide-page,\.hdlv2-ht--v2\{--v2-logo-site:40px;--v2-logo-prac:44px\}\n@media \(max-width:940px\)\{body\.hdlv2-wide-page,\.hdlv2-ht--v2\{--v2-logo-site:30px;--v2-logo-prac:34px\}\}/.test(css),
+    'S1 S3 the four numbers together: HealthDataLab 40 px, the practitioner 44 px; 30 px and 34 px at 940 px and below');
+  const line = rule('.hdlv2-ht--v2 .ht-brand'), logo = rule('.hdlv2-ht--v2 .ht-brand img');
+  ok(/flex-direction:column/.test(line) && /align-items:flex-start/.test(line), 'S1 the line stacks: the logo above the words, left edges equal (' + line + ')');
+  ok(/height:var\(--v2-logo-prac\)/.test(logo) && /width:auto/.test(logo) && /max-width:240px/.test(logo) && /object-fit:contain/.test(logo) && /object-position:left/.test(logo),
+    'S1 the practitioner\'s logo: 44 px high (34 on a phone), its width following its shape up to 240 px, drawn from its left edge');
+  ok(!/border|background|box-shadow|padding|outline/.test(logo), 'S1 no box, border or background round the logo');
+  ok(/\.hdlv2-ht--v2 \.ht-brand-wait\{display:flow-root\}/.test(css) && /\.hdlv2-ht--v2 \.ht-brand-wait:empty\{min-height:calc\(var\(--v2-logo-prac\) \+ \d+px\)\}/.test(css),
+    'S4 the line\'s place is held only while it is empty (the open page\'s late answer): no space left over once it lands');
   ok(!/^\s*\.et-l--header|[},]\s*\.et-l--header/m.test(css), 'S2 no rule reaches the header band without the page\'s own prefix');
 }
 
