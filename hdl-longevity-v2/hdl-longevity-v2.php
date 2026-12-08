@@ -944,6 +944,8 @@ final class HDL_Longevity_V2 {
         // v0.49.00 (plan 14 A) — one door check for the paid sections (hdlv2_ff_access_gate; absent = off).
         require_once HDLV2_PLUGIN_DIR . 'includes/security/class-hdlv2-access.php';
         require_once HDLV2_PLUGIN_DIR . 'includes/security/class-hdlv2-webhook-monitor.php';
+        // Plan 76 — the data address answers only its own site (hdlv2_ff_cors_strict; absent = off).
+        require_once HDLV2_PLUGIN_DIR . 'includes/security/class-hdlv2-cors.php';
         // B.5 — class-hdlv2-webhook-retry.php removed (dead code; see init() note).
         // v0.41.26 (W4) — Altituding Stripe → HDL automation tier endpoint.
         // V1-style class name (HDL_*) because it registers under V1's
@@ -1068,6 +1070,7 @@ final class HDL_Longevity_V2 {
         HDLV2_Rate_Limit_Middleware::init();
         ( new HDLV2_Rate_Limit_Status() )->register_hooks();
         HDLV2_Webhook_Monitor::register_hooks();
+        HDLV2_Cors::register_hooks();
 
         // B.5 (§5b / §9.3) — the webhook-retry subsystem was DEAD CODE and is
         // removed: HDLV2_Webhook_Retry::maybe_retry() had zero callers and the
