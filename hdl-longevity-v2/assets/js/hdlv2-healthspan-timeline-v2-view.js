@@ -492,19 +492,12 @@
         : S.people.length && S.people.every(function (p) { return p.sample === true; }) ? 'Sample people. Press Edit people to change them or add your own.' : '') + '</p>';
   }
 
-  // plan 62 (Matthew's call, 12-07): the practitioner's logo at the end of the site's header band, this page only (the
-  // stylesheet lays the band on the page's content edges). Divi's Theme Builder row has no hook; no such row (another
-  // theme or layout) = the logo stays in the line, as before; so does a browser without :has(), where the band's rules
-  // would not apply. A logo that does not load takes itself away. Named only when no line names the practitioner.
+  // plan 74 (Matthew via Quim, 12-08): the practitioner's logo above "Practitioner · name" (the stylesheet stacks the
+  // line); a logo that does not load takes itself away.
   function showBrand(el, prac) {
-    var row = /^https:\/\//i.test(prac.logo || '') && root.CSS && CSS.supports('selector(:has(a))') && document.querySelector('.et-l--header .et_pb_row');
-    if (row) {
-      var img = document.createElement('img');
-      img.className = 'htv2-band-logo'; img.alt = prac.name ? '' : 'Practitioner logo'; img.decoding = 'async';
-      img.onerror = function () { img.remove(); };
-      img.src = prac.logo; row.appendChild(img);
-    }
-    el.innerHTML = M.brandRowHtml(row ? { name: prac.name } : prac);
+    el.innerHTML = M.brandRowHtml(prac);
+    var img = el.querySelector('img');
+    if (img) img.onerror = function () { img.remove(); };
   }
 
   /* ---------- the editor (full mode) ---------- */
