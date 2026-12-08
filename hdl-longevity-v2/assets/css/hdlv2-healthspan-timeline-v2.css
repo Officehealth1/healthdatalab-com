@@ -69,7 +69,7 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2){--v2-logo-site:40px}
 body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image{text-align:left!important}
 body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{height:var(--v2-logo-site)!important;width:auto!important;max-width:none!important}
 .hdlv2-ht--v2 .ht-brand-wait{display:flow-root}
-.hdlv2-ht--v2 .ht-brand-wait:empty{min-height:calc(var(--v2-logo-prac) + 44px)}
+.hdlv2-ht--v2 .ht-brand-wait:empty{min-height:calc(var(--v2-logo-prac) + 43.2px)}
 .hdlv2-ht--v2 .ht-brand{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 12px;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase}
 .hdlv2-ht--v2 .ht-brand img{display:block;height:var(--v2-logo-prac);width:auto;max-width:240px;object-fit:contain;object-position:left center}
 .hdlv2-ht--v2 .htv2-hero-img{aspect-ratio:1920/671;border-radius:18px;background:var(--v2-off) url(../images/healthspan-fork-2026-12.jpg) center/cover no-repeat}

@@ -120,8 +120,8 @@ console.log('--- S1 the logo above the line');
   ok(/height:var\(--v2-logo-prac\)/.test(logo) && /width:auto/.test(logo) && /max-width:240px/.test(logo) && /object-fit:contain/.test(logo) && /object-position:left/.test(logo),
     'S1 the practitioner\'s logo: 44 px high (34 on a phone), its width following its shape up to 240 px, drawn from its left edge');
   ok(!/border|background|box-shadow|padding|outline/.test(logo), 'S1 no box, border or background round the logo');
-  ok(/\.hdlv2-ht--v2 \.ht-brand-wait\{display:flow-root\}/.test(css) && /\.hdlv2-ht--v2 \.ht-brand-wait:empty\{min-height:calc\(var\(--v2-logo-prac\) \+ \d+px\)\}/.test(css),
-    'S4 the line\'s place is held only while it is empty (the open page\'s late answer): no space left over once it lands');
+  ok(/\.hdlv2-ht--v2 \.ht-brand-wait\{display:flow-root\}/.test(css) && /\.hdlv2-ht--v2 \.ht-brand-wait:empty\{min-height:calc\(var\(--v2-logo-prac\) \+ 43\.2px\)\}/.test(css),
+    'S4 the line\'s place is held only while it is empty (the open page\'s late answer), at the line\'s own height (logo + 12 gap + 19.2 words + 12 under): nothing moves when it lands');
   ok(!/^\s*\.et-l--header|[},]\s*\.et-l--header/m.test(css), 'S2 no rule reaches the header band without the page\'s own prefix');
 }
 
