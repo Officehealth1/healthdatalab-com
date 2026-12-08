@@ -105,11 +105,13 @@ console.log('--- S1 the logo above the line');
 {
   const H = 'body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header';
   const rule = sel => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
-  ok(!/htv2-band-logo|et_pb_row|et_pb_column|et_pb_image_wrap/.test(css), 'S2 no rule seats a logo in the site\'s header (plan 62\'s row, column and band rules are gone)');
+  ok(!/htv2-band-logo|\.et-l--header \.et_pb_(row|column|image_wrap)/.test(css), 'S2 no rule seats a logo in the site\'s header (plan 62\'s row, column and band rules are gone)');
   ok((css.match(/\.et-l--header/g) || []).length === 1 && /height:var\(--v2-logo-site\)!important/.test(rule(H + ' .et_pb_image img')) && /width:auto!important/.test(rule(H + ' .et_pb_image img')),
     'S3 one rule left in the site\'s header, this page only: the HealthDataLab logo\'s height (var --v2-logo-site), its width following');
-  ok(/body\.hdlv2-wide-page,\.hdlv2-ht--v2\{--v2-logo-site:40px;--v2-logo-prac:44px\}\n@media \(max-width:940px\)\{body\.hdlv2-wide-page,\.hdlv2-ht--v2\{--v2-logo-site:30px;--v2-logo-prac:34px\}\}/.test(css),
-    'S1 S3 the four numbers together: HealthDataLab 40 px, the practitioner 44 px; 30 px and 34 px at 940 px and below');
+  const media = (css.split('@media (max-width:940px){')[1] || '');
+  ok(/body\.hdlv2-wide-page:has\(\.hdlv2-ht--v2\)\{--v2-logo-site:40px\}\n\.hdlv2-ht--v2\{--v2-logo-prac:44px\}/.test(css.split('@media (max-width:940px){')[0])
+    && /\n  body\.hdlv2-wide-page:has\(\.hdlv2-ht--v2\)\{--v2-logo-site:30px\}\n  \.hdlv2-ht--v2\{--v2-logo-prac:34px\}/.test(media) && (css.match(/@media \(max-width:940px\)/g) || []).length === 1,
+    'S1 S3 the four numbers: HealthDataLab 40 px, the practitioner 44 px; 30 px and 34 px in the file\'s one 940 px block');
   const line = rule('.hdlv2-ht--v2 .ht-brand'), logo = rule('.hdlv2-ht--v2 .ht-brand img');
   ok(/flex-direction:column/.test(line) && /align-items:flex-start/.test(line), 'S1 the line stacks: the logo above the words, left edges equal (' + line + ')');
   ok(/height:var\(--v2-logo-prac\)/.test(logo) && /width:auto/.test(logo) && /max-width:240px/.test(logo) && /object-fit:contain/.test(logo) && /object-position:left/.test(logo),

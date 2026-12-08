@@ -63,20 +63,14 @@ body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
 
 /* header, the practitioner, the drawing */
 .hdlv2-ht--v2 .ht-top{padding-bottom:24px}
-.hdlv2-ht--v2 .ht-brand-wait{display:flow-root;min-height:51px}
-.hdlv2-ht--v2 .ht-brand{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase}
-.hdlv2-ht--v2 .ht-brand img{display:block;height:28px;width:auto;max-width:140px;object-fit:contain}
-/* plan 62 (Matthew's call, 12-07): the site's header band, this page only. Its one row on the page's content box, the
-   HealthDataLab logo at 40 % of today's height, the practitioner's logo (the view puts it in) at the row's end at 1.25
-   times that, both centred on the row. !important because Divi's Theme Builder rules carry it; its desktop column
-   order (1) and its clearfix ::after would otherwise put the logo first and 16 px short of the edge. */
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px;box-sizing:border-box;width:100%!important;max-width:1200px!important;min-height:60px!important;margin:0 auto!important;padding:26px 24px 0!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row::after{display:none!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row>.et_pb_column{flex:0 1 auto;order:0!important;width:auto!important;margin:0!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_column_empty{display:none!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image,body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image_wrap{width:auto!important;max-width:none!important;margin:0!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{display:block;height:27px!important;width:auto!important;max-width:none!important}
-body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{display:block;flex:0 1 auto;height:34px;width:auto;min-width:0;max-width:55%;object-fit:contain;object-position:right center;margin-left:auto}
+/* plan 74 (Matthew via Quim, 12-08): the logos' heights, the planner's default for Matthew to adjust (phones: the 940 block) */
+body.hdlv2-wide-page:has(.hdlv2-ht--v2){--v2-logo-site:40px}
+.hdlv2-ht--v2{--v2-logo-prac:44px}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{height:var(--v2-logo-site)!important;width:auto!important}
+.hdlv2-ht--v2 .ht-brand-wait{display:flow-root}
+.hdlv2-ht--v2 .ht-brand-wait:empty{min-height:calc(var(--v2-logo-prac) + 44px)}
+.hdlv2-ht--v2 .ht-brand{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 12px;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase}
+.hdlv2-ht--v2 .ht-brand img{display:block;height:var(--v2-logo-prac);width:auto;max-width:240px;object-fit:contain;object-position:left center}
 .hdlv2-ht--v2 .htv2-hero-img{aspect-ratio:1920/671;border-radius:18px;background:var(--v2-off) url(../images/healthspan-fork-2026-12.jpg) center/cover no-repeat}
 .hdlv2-ht--v2 .htv2-hero figcaption{margin-top:10px;font-size:15px}
 
@@ -321,9 +315,8 @@ html:has(.hdlv2-ht--v2 .htv2-dlg[open]){overflow:hidden;scrollbar-gutter:stable}
 
 @media (max-width:940px){
   .hdlv2-ht--v2{padding:20px 16px 0}
-  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row{padding:26px 16px 0!important}
-  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{height:20px!important}
-  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{height:25px}
+  body.hdlv2-wide-page:has(.hdlv2-ht--v2){--v2-logo-site:30px}
+  .hdlv2-ht--v2{--v2-logo-prac:34px}
   .hdlv2-ht--v2 .htv2-grid{grid-template-columns:minmax(0,1fr)}
   .hdlv2-ht--v2 .htv2-side,.hdlv2-ht--v2 .htv2-main{grid-column:1;grid-row:auto}
   .hdlv2-ht--v2 .htv2-side{position:static;max-height:none;overflow:visible;margin:0 0 32px;padding:0}
