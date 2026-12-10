@@ -2374,6 +2374,9 @@
     }
     var flags = (record && record.flags) || [];
     if (!flags.length) { return ''; }
+    // v0.49.21 (plan 81) — "Mark as handled" (hdlv2_ff_flag_handled, sent as record.flags_handled_on).
+    // Switch off: the panel is exactly as before, and marks already in the data are not shown.
+    var on = !!(record && record.flags_handled_on);
     var URG = { TODAY: 'Today', THIS_WEEK: 'This week', WITHIN_WEEKS: 'Within weeks', REPORT_ONLY: 'Report only' };
     var CATCLASS = { HARD: 'hard', AMBER: 'amber', PATTERN: 'pattern', CONTEXT: 'context' };
     var items = flags.map(function (f) {
@@ -2382,15 +2385,88 @@
       var catLabel = cat ? cat.charAt(0) + cat.slice(1).toLowerCase() : 'Note';
       var urg = URG[String(f.urgency || '').toUpperCase()] || '';
       var chipText = catLabel + (urg ? ' · ' + urg : '');
-      return '<div class="hdlv2-redflag-item">'
+      return '<div class="hdlv2-redflag-item' + (on && f.handled_at ? ' is-handled' : '') + '">'
         + '<span class="hdlv2-redflag-chip ' + cls + '">' + esc(chipText) + '</span>'
         + '<div class="hdlv2-redflag-note">' + esc(f.practitioner_note || f.concern || '') + '</div>'
         + '</div>';
     }).join('');
+    var head = '<div class="hdlv2-redflag-head">&#9888; Red flags from assessment</div>';
+    var open = on ? flags.filter(function (f) { return !f.handled_at; }) : [];
+    if (on && !open.length) {
+      var last = flags.slice().sort(function (a, b) { return String(b.handled_at).localeCompare(String(a.handled_at)); })[0];
+      return '<div class="hdlv2-redflag-banner" data-kind="handled">' + head + items
+        + '<p class="hdlv2-redflag-handled" tabindex="-1">'
+        + esc('Handled by ' + (last.handled_by_name || '') + ' on ' + handledDate(last.handled_at) + ': ' + (last.handled_note || '')) + '</p>'
+        + '</div>';
+    }
+    var sigs = open.map(function (f) { return f.signature || ''; }).filter(Boolean);
     return '<div class="hdlv2-redflag-banner">'
-      + '<div class="hdlv2-redflag-head">&#9888; Red flags from assessment</div>'
+      + head
       + items
+      + (sigs.length ? '<div class="hdlv2-redflag-mark" data-sigs="' + attrEsc(sigs.join(',')) + '">'
+        + '<button type="button" class="hdlv2-tl-grant-btn" data-flag-mark>Mark as handled</button>'
+        + '<p class="hdlv2-redflag-mark-line" role="status" aria-live="polite"></p>'
+        + '</div>' : '')
       + '</div>';
+  }
+
+  // v0.49.21 (plan 81) — the day a flag was marked handled; handled_at is UTC "Y-m-d H:i:s".
+  function handledDate(ts) {
+    var d = new Date(String(ts || '').replace(' ', 'T') + 'Z');
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // v0.49.21 (plan 81, S3) — "Mark as handled" asks in two steps inside the panel: the button opens a
+  // required note with Save and Cancel; Save sends the note and the signatures on screen. On success
+  // the panel is drawn again from the answer (the list follows on the next digest poll). On failure
+  // the note stays, so nothing typed is lost.
+  function bindFlagMark(banner, c, data) {
+    var box = banner && banner.querySelector('.hdlv2-redflag-mark');
+    if (!box) return;
+    var btn = box.querySelector('[data-flag-mark]');
+    var line = box.querySelector('.hdlv2-redflag-mark-line');
+    var id = 'hdlv2-flag-note-' + c.progress_id;
+    line.id = id + '-line';
+    btn.addEventListener('click', function () {
+      var ask = document.createElement('div');
+      ask.className = 'hdlv2-redflag-ask';
+      ask.innerHTML = '<label for="' + id + '">What did you do?</label>'
+        + '<textarea id="' + id + '" rows="3" maxlength="500" required aria-describedby="' + id + '-line"></textarea>'
+        + '<span class="hdlv2-tl-grant-ask"><button type="button" class="hdlv2-tl-grant-btn is-yes">Save</button>'
+        + '<button type="button" class="hdlv2-tl-grant-btn is-cancel">Cancel</button></span>';
+      btn.hidden = true;
+      line.textContent = '';
+      box.insertBefore(ask, line);
+      var note = ask.querySelector('textarea');
+      var yes = ask.querySelector('.is-yes');
+      note.focus();
+      ask.querySelector('.is-cancel').addEventListener('click', function () {
+        ask.remove(); line.textContent = ''; line.classList.remove('is-error'); btn.hidden = false; btn.focus();
+      });
+      yes.addEventListener('click', function () {
+        if (!note.value.trim()) { line.textContent = 'A note is needed.'; line.classList.add('is-error'); note.focus(); return; }
+        yes.disabled = true;
+        line.classList.remove('is-error');
+        line.textContent = 'Saving\u2026';
+        fetch(CFG.api_base + '/dashboard/client-record/' + encodeURIComponent(c.progress_id) + '/flags-handled', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+          body: JSON.stringify({ note: note.value, signatures: box.getAttribute('data-sigs').split(',') })
+        })
+          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+          .then(function (j) {
+            data.flags = j.flags;
+            var tmp = document.createElement('div');
+            tmp.innerHTML = redflagBannerHtml(data);
+            var fresh = tmp.firstElementChild;
+            banner.replaceWith(fresh);
+            bindFlagMark(fresh, c, data);
+            var done = fresh.querySelector('.hdlv2-redflag-handled');
+            if (done) done.focus();
+          })
+          .catch(function () { line.textContent = 'Could not save. Try again.'; line.classList.add('is-error'); yes.disabled = false; });
+      });
+    });
   }
 
   function renderSnapshotShell() {
@@ -2430,6 +2506,7 @@
       var bannerHtml = redflagBannerHtml(data);
       if (bannerHtml) {
         mount.insertAdjacentHTML('beforebegin', bannerHtml);
+        bindFlagMark(mount.previousElementSibling, c, data);
       }
     });
 
@@ -5087,6 +5164,20 @@
       '.hdlv2-redflag-chip.pattern { color:#3b82f6; background:#fff; border:1px solid #bfdbfe; }',
       '.hdlv2-redflag-chip.context { color:#6b7280; background:#fff; border:1px solid #e5e7eb; }',
       '.hdlv2-redflag-note { flex:1; font-family: Inter, -apple-system, sans-serif; font-size:12.5px; color:#3a3a3a; line-height:1.55; }',
+      // v0.49.21 (plan 81) — handled: grey panel, no rail; the mark's note and its two buttons.
+      '.hdlv2-redflag-banner[data-kind="handled"] { background:#f8f9fb; border-color:#e4e6ea; border-left:1px solid #e4e6ea; }',
+      '.hdlv2-redflag-banner[data-kind="handled"] .hdlv2-redflag-head { color:#2c3e50; }',
+      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-chip { color:#6b7280; border-color:#e4e6ea; }',
+      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-note { color:#6b7280; }',
+      '.hdlv2-redflag-handled { margin:8px 0 0; font-family: Inter, -apple-system, sans-serif; font-size:13px; color:#2c3e50; line-height:1.5; overflow-wrap:anywhere; }',
+      '.hdlv2-redflag-handled:focus { outline:none; }',
+      '.hdlv2-redflag-mark { margin-top:10px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-redflag-ask { display:flex; flex-direction:column; gap:6px; width:100%; }',
+      '.hdlv2-redflag-ask label { font-size:13px; font-weight:600; color:#2c3e50; }',
+      '.hdlv2-redflag-ask textarea { box-sizing:border-box; width:100%; min-height:72px; padding:8px 10px; border:1px solid #e4e6ea; border-radius:8px; background:#fff; color:#2c3e50; font: 13px/1.5 Inter, -apple-system, sans-serif; resize:vertical; }',
+      '.hdlv2-redflag-ask textarea:focus-visible { outline:2px solid #3d8da0; outline-offset:1px; border-color:#3d8da0; }',
+      '.hdlv2-redflag-mark-line { margin:0; font-size:12.5px; color:#2c3e50; }',
+      '.hdlv2-redflag-mark-line.is-error { color:#dc2626; }',
       // Status filter bar (Needs attention).
       '.hdlv2-filter-bar { display:flex; align-items:center; gap:8px; padding:10px 0 12px; margin:0 0 8px; flex-wrap:wrap; }',
       '.hdlv2-filter-label { font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:600; color:#888; text-transform:uppercase; letter-spacing:0.04em; }',
