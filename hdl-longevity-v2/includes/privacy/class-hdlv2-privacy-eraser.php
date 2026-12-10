@@ -40,6 +40,7 @@ class HDLV2_Privacy_Eraser {
         'regenerate_final_report'     => 'progress',
         'generate_flight_notes_pdf'   => 'progress',
         'redflag_scan'                => 'progress',
+        'flag_notify_retry'           => 'progress', // v0.49.21 (plan 81): a failed flag letter's retry (a lead's has no record; wiped when the job ends)
         'organise_consultation'       => 'consults',
         'render_final_report_pdf'     => 'reports',
         'render_flight_plan_pdf'      => 'plans',

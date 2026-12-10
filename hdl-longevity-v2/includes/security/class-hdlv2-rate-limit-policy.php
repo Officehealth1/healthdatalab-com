@@ -301,6 +301,8 @@ class HDLV2_Rate_Limit_Policy {
             // WRITE 60/hr caps it; tighten to a dedicated low cap later if
             // abuse ever appears.
             array( 'POST', '#^/hdl-v2/v1/dashboard/client/[0-9]+/resend-link$#', self::TIER_WRITE ),
+            // v0.49.21 (plan 81) — a practitioner marks a record's red flags handled, with a note.
+            array( 'POST', '#^/hdl-v2/v1/dashboard/client-record/[0-9]+/flags-handled$#', self::TIER_WRITE ),
 
             // High-frequency dashboard poll (~every 4s). EXPLICIT bypass so it
             // is intentional-in-code, not an accidental null tier — a READ cap
