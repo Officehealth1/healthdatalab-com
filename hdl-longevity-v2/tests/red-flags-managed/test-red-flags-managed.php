@@ -421,7 +421,7 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     tick();
     check( 'S2.14 a success on try two stamps the flag', null !== ( stored_flags()[0]['messaged_at'] ?? null ) );
     check( 'S2.15 and alerts nobody', 0 === count( mails_to( 'ops-a@example.test' ) ) );
-    check( 'S2.16 the job is completed and keeps no personal data', 'completed' === retry_jobs()[0]->status && '{}' === ( retry_jobs()[0]->payload ?? '' ) );
+    check( 'S2.16 the job is completed and keeps no personal data', 'completed' === ( retry_jobs()[0]->status ?? '' ) && '{}' === ( retry_jobs()[0]->payload ?? '' ) );
     check( 'S2.17 has_flags is untouched by the retry', 1 === (int) $GLOBALS['wpdb']->fp[ FP ]->has_flags );
 
     // C — the two letters are retried independently.

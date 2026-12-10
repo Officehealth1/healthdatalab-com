@@ -220,7 +220,8 @@ check( 'OVERRIDE quarterly: prac + client emails + milestone written', array( 'q
 
 reset_spies();
 $sent = $attn->process_practitioner( 122 );
-check( 'OVERRIDE attention digest: wp_mail sent + meta stamped', true === $sent && 1 === count( $GLOBALS['mail'] ) && isset( $GLOBALS['user_meta']['122:hdlv2_attention_last_sent'] ) );
+// Plan 81 (S1): the digest letter was never written; the stub above answered the missing method and hid a PHP error.
+check( 'OVERRIDE attention digest: reaches the send, sends nothing, no stamp (no digest letter exists)', false === $sent && 0 === count( $GLOBALS['mail'] ) && ! isset( $GLOBALS['user_meta']['122:hdlv2_attention_last_sent'] ) && false === in_array( 'attention_digest', array_column( HDLV2_Email_Templates::$calls, 'template' ), true ) );
 
 ini_set( 'error_log', $prev );
 @unlink( $log );

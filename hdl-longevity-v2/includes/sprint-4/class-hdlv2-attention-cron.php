@@ -1,7 +1,8 @@
 <?php
 /**
- * Daily digest cron — emails each practitioner once per 24h with the list
- * of their clients currently in `needs_attention` status.
+ * Daily digest cron — meant to email each practitioner once per 24h with the list
+ * of their clients currently in `needs_attention` status. Since plan 81 it sends
+ * nothing (see send_digest): the letter it called was never written.
  *
  * Without this, practitioners only see the red badge if they happen to
  * load /clients/. A client with critical flags or low adherence could
@@ -109,39 +110,17 @@ class HDLV2_Attention_Cron {
 	}
 
 	/**
-	 * Send the digest email for one practitioner.
+	 * The digest letter was never written: the call to an attention_digest template
+	 * that stood here ended every LIVE run in a PHP error (plan 81, S1). Until Matthew decides
+	 * between one list a day and a letter per flag, the job logs and sends nothing. Each
+	 * new flag still sends its own letter at once (HDLV2_Flags_Store::notify).
 	 *
 	 * @param int   $prac_id   Practitioner WP user ID.
 	 * @param array $attention Each row: client_id, name, email, reasons[].
-	 * @return bool wp_mail() result.
+	 * @return bool Always false: nothing sent, so the 24-hour stamp stays unwritten.
 	 */
 	private function send_digest( $prac_id, array $attention ) {
-		$prac = get_userdata( $prac_id );
-		if ( ! $prac || empty( $prac->user_email ) ) {
-			return false;
-		}
-		if ( ! class_exists( 'HDLV2_Email_Templates' ) ) {
-			return false;
-		}
-
-		$count   = count( $attention );
-		$subject = sprintf(
-			'[HealthDataLab] %d %s need your attention',
-			$count,
-			1 === $count ? 'client' : 'clients'
-		);
-
-		$body = HDLV2_Email_Templates::attention_digest( array(
-			'practitioner'  => $prac,
-			'clients'       => $attention,
-			'dashboard_url' => home_url( '/clients/' ),
-		) );
-
-		return (bool) wp_mail(
-			$prac->user_email,
-			$subject,
-			$body,
-			array( 'Content-Type: text/html; charset=UTF-8' )
-		);
+		error_log( sprintf( '[HDLV2 Attention Cron] digest not sent (no digest letter exists): prac:%d, %d client(s) need attention.', (int) $prac_id, count( $attention ) ) );
+		return false;
 	}
 }
