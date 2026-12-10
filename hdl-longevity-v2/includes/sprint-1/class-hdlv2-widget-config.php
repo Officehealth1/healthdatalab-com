@@ -434,6 +434,18 @@ class HDLV2_Widget_Config {
             return rest_ensure_response( array( 'success' => true, 'pending' => true ) );
         }
 
+        // Plan 83 addendum 1 — with hdlv2_ff_safety_acknowledge on, the "I understand"
+        // tick is checked before the busy gate: an unticked answer is refused here with
+        // a 400 the widget never holds, instead of a 503 that puts it on the holding
+        // list only to be dropped at play-back. Switch off: the order is as before.
+        $acknowledged = null;
+        if ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() ) {
+            $acknowledged = HDLV2_Safety_Content::acknowledge_record( $params['safety_ack'] ?? null );
+            if ( ! $acknowledged ) {
+                return new WP_Error( 'acknowledge_required', 'These answers could not be accepted.', array( 'status' => 400 ) );
+            }
+        }
+
         // v0.48.16 — busy gate. Under a spike the widget takes a 503 and
         // keeps the answers on the Brevo holding list instead (invite and
         // ticket holders see "not saved yet" and send again).
@@ -585,15 +597,11 @@ class HDLV2_Widget_Config {
         // flag is off or nothing valid was ticked.
         // Plan 83 (hdlv2_ff_safety_acknowledge) — Matthew's decision of 2026-12-11: the
         // free check collects no red-flag ticks. A lead comes only with the "I understand"
-        // tick from step 01 (refused before anything is written or claimed), and safety
-        // answers are never read, so no flag, flag letter or "needs attention" follows.
-        // The tick is kept under _safety_ack, which every outbound copy and AI prompt
-        // already leaves out.
-        if ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() ) {
-            $acknowledged = HDLV2_Safety_Content::acknowledge_record( $params['safety_ack'] ?? null );
-            if ( ! $acknowledged ) {
-                return new WP_Error( 'acknowledge_required', 'These answers could not be accepted.', array( 'status' => 400 ) );
-            }
+        // tick from step 01 (refused at the top, before anything is written or claimed),
+        // and safety answers are never read, so no flag, flag letter or "needs attention"
+        // follows. The tick is kept under _safety_ack, which every outbound copy and AI
+        // prompt already leaves out.
+        if ( $acknowledged ) {
             $stage1_data['_safety_ack'] = $acknowledged;
         } elseif ( get_option( 'hdlv2_ff_safety_screen', false )
              && isset( $params['safety'] )
