@@ -125,6 +125,21 @@ $n = 0;
 HDLV2_Stage1_Drain::$load_source = function () use ( &$n ) { return array( $n++ ? 9 : 0.1, 1, 1 ); };
 HDLV2_Stage1_Waiting::run_replay();
 check( 'R7.1 server_busy → left on the list', array() === removed() );
+HDLV2_Stage1_Drain::$load_source = function () { return array( 0.3, 0.3, 0.3 ); };
+
+echo "── R8. plan 83 addendum 1: held answers and the tick (hdlv2_ff_safety_acknowledge on) ──\n";
+require_once __DIR__ . '/../../includes/sprint-1/class-hdlv2-safety-screen.php';
+require_once __DIR__ . '/../../includes/sprint-1/class-hdlv2-safety-content.php';
+$GLOBALS['options']['hdlv2_ff_safety_acknowledge'] = 1;
+$w    = fresh();
+$tick = array( 'notice' => 'not_assessment', 'version' => HDLV2_Safety_Content::ACK_VERSION );
+brevo( array( contact( 'tick@example.test', payload( 'tick@example.test', array( 'safety_ack' => $tick ) ) ), contact( 'notick@example.test', payload( 'notick@example.test' ) ) ) );
+HDLV2_Stage1_Waiting::run_replay();
+$leads = $w->inserts_into( 'hdlv2_widget_leads' );
+$s1    = $leads ? json_decode( (string) $leads[0]['data']['stage1_data'], true ) : null;
+check( 'R8.1 held with the tick → taken: one lead, the tick kept with it', 1 === count( $leads ) && 'tick@example.test' === $leads[0]['data']['visitor_email'] && 'not_assessment' === ( $s1['_safety_ack']['notice'] ?? '' ) );
+check( 'R8.2 held without the tick → refused and dropped with one masked log line; both off the list', array( 'tick@example.test', 'notick@example.test' ) === removed() && 1 === logged( 'answers refused (HTTP 400)' ) && 1 === logged( 'n*****@example.test' ) && 0 === logged( 'notick@example.test' ) );
+unset( $GLOBALS['options']['hdlv2_ff_safety_acknowledge'] );
 
 @unlink( $GLOBALS['logfile'] );
 done();

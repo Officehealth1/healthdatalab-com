@@ -9,6 +9,9 @@
  *   C  S2 public way in: refused without the tick, nothing written; kept with it (time + version only)
  *   D  S3 public way in: ticks sent anyway are dropped; no flag, no letter, nothing outbound
  *   E  S2 + S3 invitation way in (fast path): the same
+ *   F  addendum 1 row 1: the tick is checked before the busy gate (switch on); switch off keeps today's order
+ *   G  addendum 1 row 2: a refusal never uses up a paid ticket or a Timeline link
+ *   H  addendum 1 row 3: the record keeps the server's own wording version beside the one sent
  *
  * Run:  php scenario-safety-acknowledge.php   (self-asserting, exit 0/1)
  */
@@ -144,8 +147,8 @@ $p['safety_ack'] = the_tick();
 $r = post_lead( $p );
 $s1 = lead_s1( $wpdb );
 check( 'C3 with the tick: accepted', is_array( $r ) && ! empty( $r['success'] ) );
-check( 'C4 kept with the Stage 1 data: what was acknowledged, the version, the server\'s time, nothing else', array( 'notice', 'version', 'at' ) === array_keys( (array) ( $s1['_safety_ack'] ?? array() ) )
-    && 'not_assessment' === $s1['_safety_ack']['notice'] && HDLV2_Safety_Content::ACK_VERSION === $s1['_safety_ack']['version'] && 1 === preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $s1['_safety_ack']['at'] ) );
+check( 'C4 kept with the Stage 1 data: what was acknowledged, the version sent, the server\'s version, the server\'s time, nothing else', array( 'notice', 'version', 'server_version', 'at' ) === array_keys( (array) ( $s1['_safety_ack'] ?? array() ) )
+    && 'not_assessment' === $s1['_safety_ack']['notice'] && HDLV2_Safety_Content::ACK_VERSION === $s1['_safety_ack']['version'] && HDLV2_Safety_Content::ACK_VERSION === $s1['_safety_ack']['server_version'] && 1 === preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $s1['_safety_ack']['at'] ) );
 $p['safety_ack'] = array( 'notice' => 'not_assessment', 'version' => '2026-12-11.1' );
 $wpdb = fresh_wpdb(); switches( true );
 $r = post_lead( $p );
@@ -154,7 +157,7 @@ $wpdb = fresh_wpdb(); switches( true );
 $p = lead_params( 'c2@example.test' );
 $p['safety_ack'] = the_tick() + array( 'country' => 'GB', 'note' => 'extra' );
 post_lead( $p );
-check( 'C6 extra keys in the tick are not stored', array( 'notice', 'version', 'at' ) === array_keys( (array) ( lead_s1( $wpdb )['_safety_ack'] ?? array() ) ) );
+check( 'C6 extra keys in the tick are not stored', array( 'notice', 'version', 'server_version', 'at' ) === array_keys( (array) ( lead_s1( $wpdb )['_safety_ack'] ?? array() ) ) );
 
 echo "── D. S3, public way in: nothing about symptoms ──\n";
 $wpdb = fresh_wpdb(); switches( true );
@@ -189,5 +192,52 @@ $fs = fp_s1( $wpdb );
 check( 'E2 with the tick: fast path (form_token)', is_array( $r ) && ! empty( $r['form_token'] ) );
 check( 'E3 the client record keeps the acknowledgement, and no ticks, so no flag write can run', is_array( $fs ) && 'not_assessment' === ( $fs['_safety_ack']['notice'] ?? '' ) && ! array_key_exists( '_safety', $fs ) );
 check( 'E4 no flag letter, no red-flag hook, no flag written', ! safety_mail() && ! redflag_posts() && ! has_flags_written( $wpdb ) );
+
+echo "── F. addendum 1 row 1: the tick before the busy gate ──\n";
+function busy( $on ) { HDLV2_Stage1_Drain::$load_source = function () use ( $on ) { return array( $on ? 99 : 0, 0, 0 ); }; }
+function busy_counted() { return (int) get_transient( 'hdlv2_stage1_busy_' . gmdate( 'YmdH' ) ) > 0; }
+$wpdb = fresh_wpdb(); switches( true ); busy( true );
+$r = post_lead( lead_params( 'f@example.test' ) );
+check( 'F1 switch on, busy, no tick → 400 acknowledge_required, not 503 (so the widget never holds it); nothing written, not counted as busy', 400 === status_of( $r ) && 'acknowledge_required' === code_of( $r ) && nothing_recorded( $wpdb ) && ! busy_counted() );
+$wpdb = fresh_wpdb(); switches( true ); busy( true );
+$p = lead_params( 'f@example.test' );
+$p['safety_ack'] = the_tick();
+$r = post_lead( $p );
+check( 'F2 switch on, busy, with the tick → 503 server_busy as today, nothing written', 503 === status_of( $r ) && 'server_busy' === ( $r instanceof WP_REST_Response ? ( $r->get_data()['code'] ?? '' ) : '' ) && nothing_recorded( $wpdb ) && busy_counted() );
+$wpdb = fresh_wpdb(); switches( false ); busy( true );
+$r = post_lead( lead_params( 'f@example.test' ) );
+check( 'F3 switch off, busy, no tick → 503 as today (the order of the checks is unchanged)', 503 === status_of( $r ) && nothing_recorded( $wpdb ) );
+$wpdb = fresh_wpdb(); switches( true ); busy( true );
+$p = lead_params( 'f@example.test' );
+$p['website'] = 'bot';
+$r = post_lead( $p );
+check( 'F4 switch on: the honeypot still answers first (a bot is quietly accepted, nothing written)', is_array( $r ) && ! empty( $r['success'] ) && nothing_recorded( $wpdb ) );
+busy( false );
+
+echo "── G. addendum 1 row 2: a refusal never uses up a ticket ──\n";
+if ( ! function_exists( 'wp_salt' ) ) { function wp_salt( $s = '' ) { return 'test-salt-' . $s; } }
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+$tickets = array(
+    'a paid Stage 1 ticket' => array( 'paid', array( 'source' => 'paid_stage1' ), 'buyer@example.test' ),
+    'a Timeline link'       => array( 'open', array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ), 'sam@example.test' ),
+);
+foreach ( $tickets as $name => $t ) {
+    $wpdb = fresh_wpdb( $t[0] ); switches( true );
+    $wpdb->invite = invite_row( $t[1] );
+    $r = post_lead( lead_params( $t[2], TOKEN ) );
+    check( "G1 $name without the tick → 400 acknowledge_required, the ticket still unused, nothing written", 400 === status_of( $r ) && 'acknowledge_required' === code_of( $r ) && 'pending' === $wpdb->invite->status && nothing_recorded( $wpdb ) );
+    $p = lead_params( $t[2], TOKEN );
+    $p['safety_ack'] = the_tick();
+    $r = post_lead( $p );
+    check( "G2 $name: the same ticket is then taken with the tick (claimed once, one lead)", is_array( $r ) && ! empty( $r['success'] ) && 'completed' === $wpdb->invite->status && 1 === count( $wpdb->inserts_into( 'hdlv2_widget_leads' ) ) );
+}
+
+echo "── H. addendum 1 row 3: the server's own wording version ──\n";
+$GLOBALS['options'] = array( 'hdlv2_ff_safety_acknowledge' => 1 );
+$rec = $C::acknowledge_record( array( 'notice' => 'not_assessment', 'version' => '2031-01-01.7' ) );
+check( 'H1 the record carries the version sent and the server\'s own version', is_array( $rec ) && '2031-01-01.7' === $rec['version'] && $C::ACK_VERSION === ( $rec['server_version'] ?? null ) );
+$rec = $C::acknowledge_record( array( 'notice' => 'not_assessment', 'version' => '2026-12-11.d1', 'server_version' => '2099-01-01.1' ) );
+check( 'H2 a hand-made server_version in the post does not change the server\'s one', is_array( $rec ) && $C::ACK_VERSION === $rec['server_version'] );
+check( 'H3 a refused tick still gives no record (row 3 adds no way in)', null === $C::acknowledge_record( array( 'notice' => 'not_assessment', 'version' => '<b>' ) ) );
 
 done();
