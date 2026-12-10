@@ -2,7 +2,8 @@
 /**
  * Plan 83 (hdlv2_ff_safety_acknowledge) in widget/hdl-lead-magnet.js, run in vm against the REAL server
  * payload (dump-payload.php → HDLV2_Safety_Content::acknowledge_payload()).
- *   S1  step 01: the tick inside the card above "Section 01", red line, star, "More"; Continue waits for it
+ *   S1  step 01: the tick inside the card above "Section 01": one sentence, its key phrase in red, star, "More";
+ *       Continue looks off (aria-disabled) and waits for it (addendum 2: U1-U4)
  *   S3  no safety answers: the lead payload carries the tick and no safety key; the step before the result
  *       has no box and no field
  *   S4  the information box: today's labels in today's two urgency groups, today's support lines, letter for letter
@@ -87,21 +88,31 @@ let h = p.ctx.contentEl.innerHTML;
 const at = { box: h.indexOf('<div class="hdlw-ack"'), opener: h.indexOf('class="hdlw-q-opener"'), section: h.indexOf('Section 01 · Calibration') };
 ok(at.box === 0 && at.box < at.opener && at.opener < at.section, 'S1.1 the tick block opens the card, above "Section 01 · Calibration"');
 ok(/<input type="checkbox" id="hdlw-122-ack"[^>]*>/.test(h) && /<label for="hdlw-122-ack"/.test(h), 'S1.2 a real checkbox with its own label');
-ok(h.indexOf('<p class="hdlw-ack-line" id="hdlw-122-ack-line">' + esc(W.line) + '</p>') !== -1 && W.line.indexOf('Important') === 0, 'S1.3 the visible line begins "Important", from the server\'s words');
-ok(/aria-describedby="hdlw-122-ack-line"/.test(h), 'S1.4 the checkbox is described by that line');
-ok(h.indexOf(esc(W.label)) !== -1 && /<span class="hdlw-ack-star" aria-hidden="true">\*<\/span>/.test(h) && h.indexOf('<span class="hdlw-ack-sr"> ' + esc(W.required) + '</span>') !== -1,
-  'S1.5 the label: his sentence, a red star hidden from screen readers, "(required)" for screen readers');
+// Addendum 2: the box says it once. One sentence beside the tick (its key phrase in red), the star, "More" on the same row.
+const sentence = esc(W.label_start) + ' <strong class="hdlw-ack-key">' + esc(W.label_key) + '</strong> ' + esc(W.label_end);
+const ackLabel = '<label for="hdlw-122-ack">' + sentence + '<span class="hdlw-ack-star" aria-hidden="true">*</span><span class="hdlw-ack-sr"> ' + esc(W.required) + '</span></label>';
+const moreBtn = '<button type="button" class="hdlw-ack-more" id="hdlw-122-ack-more" aria-expanded="false" aria-controls="hdlw-122-ack-more-text">' + esc(W.more_button) + '<span class="hdlw-ack-chev" aria-hidden="true"></span></button>';
+ok(h.indexOf('hdlw-ack-line') === -1 && !('line' in W) && !('label' in W), 'U1.1 no separate red line: the box says it once');
+ok(!/id="hdlw-122-ack"[^>]*aria-describedby/.test(h), 'U1.2 the checkbox names no missing line (its label is the sentence)');
+ok(W.label_key === 'not a replacement for a health assessment' && h.indexOf(ackLabel) !== -1,
+  'U1.3 one sentence beside the tick, its key phrase in red (strong), a red star hidden from screen readers, "(required)" for them');
+ok(h.indexOf('<div class="hdlw-ack" lang="en"><div class="hdlw-ack-row" id="hdlw-122-ack-row"><input type="checkbox" id="hdlw-122-ack"><div class="hdlw-ack-text">'
+  + ackLabel + moreBtn + '<p class="hdlw-ack-more-text" id="hdlw-122-ack-more-text" hidden>' + esc(W.more) + '</p></div></div></div>') === 0,
+  'U1.4 the whole box, letter for letter: "More" right after the sentence on its row, the opened text under the sentence');
 ok(/<button type="button" class="hdlw-ack-more" id="hdlw-122-ack-more" aria-expanded="false" aria-controls="hdlw-122-ack-more-text">More/.test(h)
   && /<p class="hdlw-ack-more-text" id="hdlw-122-ack-more-text" hidden>/.test(h) && h.indexOf(esc(W.more)) !== -1, 'S1.6 "More" is a button that says it is closed; the longer text is hidden');
 ok(p.ctx.styled === 1, 'S1.7 the styles are put on the page with the block');
 ok(!lists.SFX_SYMPTOMS.concat(lists.SFX_MH).some((r) => h.indexOf(r.t) !== -1), 'S1.8 no warning sign on step 01 (not the first thing they see)');
 
+let next = p.ctx.document.getElementById('hdlw-122-q1next');
+ok(next.getAttribute('aria-disabled') === 'true' && !/id="hdlw-122-q1next"[^>]* disabled/.test(h), 'U2.1 unticked: Continue says it is off (aria-disabled) and stays focusable (no disabled attribute)');
 press(p);
 ok(p.ctx.went.length === 0, 'S1.9 Continue without the tick: nothing moves');
+ok(next.getAttribute('aria-disabled') === 'true', 'U2.2 pressed while off: still off');
 const err = p.inserted.join('');
 ok(/<p id="hdlw-122-ack-err" role="alert" class="hdlw-ack-err">Please tick the box to continue\.<\/p>/.test(err), 'S1.10 beside the box: "Please tick the box to continue." (role alert)');
 let box = p.ctx.document.getElementById('hdlw-122-ack');
-ok(box.getAttribute('aria-invalid') === 'true' && box.getAttribute('aria-describedby') === 'hdlw-122-ack-line hdlw-122-ack-err' && box.focused, 'S1.11 the box is marked invalid, tied to the message, and focused');
+ok(box.getAttribute('aria-invalid') === 'true' && box.getAttribute('aria-describedby') === 'hdlw-122-ack-err' && box.focused, 'S1.11 the box is marked invalid, tied to the message, and focused');
 const more = p.ctx.document.getElementById('hdlw-122-ack-more'), moreText = p.ctx.document.getElementById('hdlw-122-ack-more-text');
 more.click();
 ok(more.getAttribute('aria-expanded') === 'true' && moreText.hidden === false, 'S1.12 "More" opens the longer text and says so');
@@ -110,15 +121,19 @@ ok(more.getAttribute('aria-expanded') === 'false' && moreText.hidden === true, '
 box.click();
 ok(JSON.stringify(p.ctx.answers._safetyAck) === JSON.stringify({ notice: 'not_assessment', version: A.version }) && !p.ctx.document.getElementById('hdlw-122-ack-err'),
   'S1.14 ticked: the tick is kept as {notice: not_assessment, version}; the message goes');
-ok(box.getAttribute('aria-describedby') === 'hdlw-122-ack-line' && box.getAttribute('aria-invalid') === null, 'S1.15 ticked: no longer invalid, described by the line only');
+ok(box.getAttribute('aria-describedby') === null && box.getAttribute('aria-invalid') === null, 'S1.15 ticked: no longer invalid, no longer tied to a message');
+ok(next.getAttribute('aria-disabled') === null, 'U2.3 ticked: Continue looks and works as today');
 press(p);
 ok(JSON.stringify(p.ctx.went) === '[1]', 'S1.16 ticked (and "More" never needed): Continue moves on');
 box.click();
 ok(!('_safetyAck' in p.ctx.answers), 'S1.17 unticked again: the tick is gone');
+ok(next.getAttribute('aria-disabled') === 'true', 'U2.4 unticked again: Continue is off again');
 p = step01(ON, { _safetyAck: { notice: 'not_assessment', version: A.version } });
 ok(/<input type="checkbox" id="hdlw-122-ack"[^>]* checked>/.test(p.ctx.contentEl.innerHTML), 'S1.18 back on step 01 after ticking: the box shows ticked');
+ok(p.ctx.document.getElementById('hdlw-122-q1next').getAttribute('aria-disabled') === null, 'U2.5 back on step 01 after ticking: Continue is on');
 p = step01({}, {});
 ok(p.ctx.contentEl.innerHTML.indexOf('hdlw-ack') === -1 && p.ctx.styled === 0, 'S1.19 switch off: no tick block, no styles (step 01 as today; tests/input-checks pins it to the character)');
+ok(p.ctx.document.getElementById('hdlw-122-q1next').getAttribute('aria-disabled') === null, 'U4.1 switch off: Continue is always on, as today');
 press(p);
 ok(JSON.stringify(p.ctx.went) === '[1]', 'S1.20 switch off: Continue as today');
 
@@ -197,7 +212,14 @@ ok(!('safety' in P) && JSON.stringify(P.safety_ack) === JSON.stringify({ notice:
 
 console.log('── Style ──');
 const css = helpers[2];
-ok(/\.hdlw-ack-line\{[^}]*color:#dc2626/.test(css) && /\.hdlw-ack-star\{[^}]*color:#dc2626/.test(css) && /\.hdlw-ack-err\{[^}]*color:#dc2626/.test(css), 'the line, the star and the message are the status palette\'s red');
+ok(/\.hdlw-ack-key\{[^}]*color:#dc2626[^}]*font-weight:600/.test(css) && /\.hdlw-ack-star\{[^}]*color:#dc2626/.test(css) && /\.hdlw-ack-err\{[^}]*color:#dc2626/.test(css), 'the key phrase (weight 600), the star and the message are the status palette\'s red');
+const offRule = (js.match(/\.hdlw-cta:disabled\{([^}]*)\}/) || [])[1];
+ok(offRule === 'opacity:0.6;cursor:default;' && css.indexOf('.hdlw-cta[aria-disabled="true"]{' + offRule + '}') !== -1, 'U2.6 an off Continue has the form\'s own off look (.hdlw-cta:disabled)');
+ok(/\.hdlw-cta\[aria-disabled="true"\]:hover\{background:var\(--hdl-accent-deep,#004F59\);border-color:var\(--hdl-accent-deep,#004F59\);\}/.test(css), 'U2.7 hovering an off Continue does not light it up');
+const boxRules = css.match(/\.hdlw-ack(?:-row|-text|-key|-more|-more-text|-err)?(?:[ \w]*)\{[^}]*\}/g) || [];
+const sizes = boxRules.join('').match(/font-size:[\d.]+px/g) || [];
+ok(/\.hdlw-ack-row label\{font-size:13px;line-height:1\.55;color:' \+ B\.text/.test(css) && /\.hdlw-ack-more-text\{[^}]*font-size:13px;line-height:1\.55/.test(css)
+  && sizes.length >= 3 && sizes.every((s) => parseFloat(s.slice(10)) >= 13), 'U3.1 the box\'s text is the form\'s 13 px with the prompt\'s line height, nothing smaller');
 ok(!/border-left:\s*[2-9]px|border-left:[^;]*(#3d8da0|#dc2626|accent)/.test(css), 'no coloured rail (no accent border-left)');
 ok(/\.hdlw-ack-info \.hdlw-callout\{border-left:1px solid ' \+ B\.border/.test(css), 'the information step\'s boxes drop the callout\'s teal rail for the neutral border');
 ok(/:focus-visible/.test(css), 'keyboard focus is visible on the box and "More"');

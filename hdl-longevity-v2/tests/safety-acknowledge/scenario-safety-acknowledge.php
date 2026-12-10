@@ -104,10 +104,11 @@ foreach ( HDLV2_Safety_Screen::SYMPTOM_FLAGS as $k => $def ) {
 check( 'B3 groups are today\'s two urgency groups, from the rules themselves (4 today, 10 this week)', $today === ( $ack['groups']['today'] ?? null ) && $week === ( $ack['groups']['week'] ?? null ) && 4 === count( $today ) && 10 === count( $week ) );
 check( 'B4 the version marks unsigned draft words ("d")', is_string( $ack['version'] ?? null ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}\.d\d{1,3}$/', $ack['version'] ) );
 $W = (array) ( $ack['words'] ?? array() );
-$want = array(
-    'line'   => 'Important: this report is not a health assessment and does not replace one.',
-    'label'  => 'I understand that this longevity report is not a replacement for a health assessment with a health professional. If I have any health concerns, I am dealing with them with a professional.',
-    'more'   => 'Your answers give an estimate of how you are ageing. Nobody checks them for signs of illness, and we do not ask about symptoms. If something worries you, speak to your doctor. In an emergency, call your local emergency number.',
+$want = array( // addendum 2 (words 2026-12-11.d2): one sentence in three parts, the middle one shown in red
+    'label_start' => 'I understand this longevity report is',
+    'label_key'   => 'not a replacement for a health assessment',
+    'label_end'   => 'with a health professional.',
+    'more'   => 'If you have any health concerns, make sure you are dealing with them with a health professional. Your answers give an estimate of how you are ageing. Nobody checks them for signs of illness, and we do not ask about symptoms. In an emergency, call your local emergency number.',
     'needed' => 'Please tick the box to continue.',
     'info_title'  => 'Before your result',
     'info_line'   => 'If you have any of these, please make sure you contact, or are already working with, a health professional.',
@@ -117,6 +118,10 @@ $want = array(
 $same = true;
 foreach ( $want as $k => $v ) { $same = $same && ( $W[ $k ] ?? null ) === $v; }
 check( 'B5 the draft words are the plan\'s, letter for letter', $same );
+$plain = true;
+foreach ( $W as $v ) { $plain = $plain && is_string( $v ) && false === strpbrk( $v, '<>&' ); }
+check( 'B5b addendum 2: version d2; the words carry no separate line, the sentence travels as three plain parts (no HTML)', '2026-12-11.d2' === ( $ack['version'] ?? '' )
+    && array( 'label_start', 'label_key', 'label_end', 'required', 'more_button', 'more', 'needed', 'info_title', 'info_line', 'info_today', 'info_week', 'info_small', 'info_button' ) === array_keys( $W ) && $plain );
 $email = file_get_contents( $ROOT . 'includes/sprint-2/class-hdlv2-email-templates.php' );
 check( 'B6 the two group headings are the safety email\'s own urgency chips, letter for letter', "'Worth checking today'" === var_export( $W['info_today'] ?? '', true ) && "'Worth a GP visit this week'" === var_export( $W['info_week'] ?? '', true )
     && false !== strpos( $email, "\$chip = 'Worth checking today';" ) && false !== strpos( $email, "\$chip = 'Worth a GP visit this week';" ) );
@@ -158,6 +163,13 @@ $p = lead_params( 'c2@example.test' );
 $p['safety_ack'] = the_tick() + array( 'country' => 'GB', 'note' => 'extra' );
 post_lead( $p );
 check( 'C6 extra keys in the tick are not stored', array( 'notice', 'version', 'server_version', 'at' ) === array_keys( (array) ( lead_s1( $wpdb )['_safety_ack'] ?? array() ) ) );
+$wpdb = fresh_wpdb(); switches( true );
+$p = lead_params( 'c3@example.test' );
+$p['safety_ack'] = array( 'notice' => 'not_assessment', 'version' => '2026-12-11.d1' );
+$r = post_lead( $p );
+$s1 = lead_s1( $wpdb );
+check( 'C7 addendum 2: an answer ticked under the d1 words (held from before) is still taken, kept as sent beside the server\'s d2', is_array( $r ) && ! empty( $r['success'] )
+    && '2026-12-11.d1' === ( $s1['_safety_ack']['version'] ?? '' ) && '2026-12-11.d2' === ( $s1['_safety_ack']['server_version'] ?? '' ) );
 
 echo "── D. S3, public way in: nothing about symptoms ──\n";
 $wpdb = fresh_wpdb(); switches( true );
