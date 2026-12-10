@@ -8,9 +8,10 @@
  * each one wp_mail, which a test can make fail; like the real class it has no attention_digest) and
  * the environment gate (HDLV2_Env, LIVE or not per test).
  *
- * The in-memory queue claims a pending job at once (it does not wait for available_at): the
- * queue's own clock is time(), which a test cannot move. Attempts, max_attempts and the retry
- * rule are the real queue's.
+ * The in-memory queue does not read available_at (the queue's clock is time(), which a test
+ * cannot move): each tick() is "the next timed run", and a job claimed once in a tick is not
+ * claimed again in the same tick, as its backoff would stop it. Attempts, max_attempts and the
+ * retry rule are the real queue's.
  *
  *   php tests/red-flags-managed/test-red-flags-managed.php     (self-asserting, exit 0/1; runs the panel test too)
  */
@@ -138,6 +139,7 @@ class FakeDb {
     public $why = array();  // form_progress_id => row
     public $jobs = array(); // hdlv2_jobs rows by id
     public $race = null;    // callable: another writer, run once just before the next form_progress write
+    public $claimed = array(); // job ids claimed in this tick
 
     public function prepare( $sql, ...$args ) {
         if ( 1 === count( $args ) && is_array( $args[0] ) ) $args = $args[0];
@@ -164,7 +166,9 @@ class FakeDb {
                 return $hit ? clone $hit : null;
             }
             if ( false !== strpos( $s, 'FOR UPDATE' ) ) {
-                foreach ( $this->jobs as $j ) { if ( 'pending' === $j->status ) return (object) array( 'id' => $j->id ); }
+                foreach ( $this->jobs as $j ) {
+                    if ( 'pending' === $j->status && empty( $this->claimed[ $j->id ] ) ) { $this->claimed[ $j->id ] = true; return (object) array( 'id' => $j->id ); }
+                }
                 return null;
             }
             $id = $this->num( $s, 'id' );
@@ -332,7 +336,8 @@ function seed_client( $flags = array() ) {
 }
 function stored_flags() { global $wpdb; return json_decode( (string) $wpdb->fp[ FP ]->flags, true ) ?: array(); }
 function mails_to( $addr ) { return array_values( array_filter( $GLOBALS['mails'], function ( $m ) use ( $addr ) { return $m['to'] === $addr || ( is_array( $m['to'] ) && in_array( $addr, $m['to'], true ) ); } ) ); }
-function tick() { HDLV2_Job_Queue::get_instance()->run_worker_tick(); }
+function tick() { $GLOBALS['wpdb']->claimed = array(); HDLV2_Job_Queue::get_instance()->run_worker_tick(); }
+function unstamped( $f ) { return is_array( $f ) && array_key_exists( 'messaged_at', $f ) && null === $f['messaged_at']; }
 function retry_jobs() { global $wpdb; return array_values( array_filter( $wpdb->jobs, function ( $j ) { return 'flag_notify_retry' === $j->job_type; } ) ); }
 function status_of_client() { $s = HDLV2_Client_Status::calculate_status( CLIENT ); return $s['status']; }
 function in_consult_list() {
@@ -392,7 +397,7 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     $j = $jobs[0] ?? null;
     check( 'S2.2 the job is tied to the record and allows two more tries (three in all)', $j && FP === (int) $j->reference_id && 2 === (int) $j->max_attempts );
     check( 'S2.3 the job starts after the next timed run, not at once', $j && strtotime( $j->available_at . ' UTC' ) >= time() + 50 );
-    check( 'S2.4 the stamp stays unset', null === ( stored_flags()[0]['messaged_at'] ?? 'x' ) );
+    check( 'S2.4 the stamp stays unset', unstamped( stored_flags()[0] ?? null ) );
     tick();
     check( 'S2.5 try two fails: no alert yet', 0 === count( mails_to( 'ops-a@example.test' ) ) && 'pending' === ( retry_jobs()[0]->status ?? '' ) );
     tick();
@@ -409,7 +414,7 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     check( 'S2.11 the alert carries no name, no address and no symptom',
         false === strpos( $text, 'E2E 1211' ) && false === strpos( $text, 'client901@' ) && false === stripos( $text, $def['label'] )
         && false === stripos( $text, $def['concern'] ) && false === stripos( $text, $def['prac'] ) );
-    check( 'S2.12 the stamp is still unset after three failures', null === ( stored_flags()[0]['messaged_at'] ?? 'x' ) );
+    check( 'S2.12 the stamp is still unset after three failures', unstamped( stored_flags()[0] ?? null ) );
     check( 'S2.13 the job keeps no personal data once it has ended', '{}' === ( retry_jobs()[0]->payload ?? '' ) );
 
     // B — success on try two.
@@ -451,7 +456,7 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     $stamped = HDLV2_Safety_Screen::process_lead( array( 'client_email' => 'lead@example.test', 'client_name' => 'E2E 1211 F2', 'practitioner_user_id' => OWNER ), $GLOBALS['TODAY'] );
     $j = retry_jobs()[0] ?? null;
     check( 'S2.21 a failed public-lead letter queues a retry with no record id', $j && empty( $j->reference_id ) );
-    check( 'S2.22 the carrier the lead keeps is unstamped', null === ( $stamped[0]['messaged_at'] ?? 'x' ) );
+    check( 'S2.22 the carrier the lead keeps is unstamped', unstamped( $stamped[0] ?? null ) );
     tick();
     check( 'S2.23 the retry sends the lead letter and the practitioner letter', 2 === count( mails_to( 'lead@example.test' ) ) && 2 === count( mails_to( 'owner@example.test' ) ) && 'completed' === ( retry_jobs()[0]->status ?? '' ) );
 
