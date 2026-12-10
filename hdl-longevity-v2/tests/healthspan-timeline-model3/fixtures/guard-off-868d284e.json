@@ -1,0 +1,300 @@
+{
+  "source": "bb9c792:hdl-longevity-v2/assets/js/hdlv2-healthspan-timeline.js",
+  "md5": "868d284edb22065ab8ccc96d0711d859",
+  "now": "2026-12-04 12:00 local",
+  "grid": {
+    "ages": [
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      52,
+      55,
+      60,
+      65,
+      70,
+      75,
+      80,
+      85,
+      90
+    ],
+    "sexes": [
+      "F",
+      "M"
+    ],
+    "own": [
+      0.7,
+      0.85,
+      1,
+      1.05,
+      1.3,
+      1.6
+    ],
+    "science": [
+      0,
+      30,
+      100
+    ],
+    "paces": [
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95,
+      1,
+      1.05,
+      1.1,
+      1.15,
+      1.2,
+      1.25,
+      1.3,
+      1.35,
+      1.4,
+      1.45,
+      1.5,
+      1.55,
+      1.6
+    ]
+  },
+  "models": {
+    "1": {
+      "digests": {
+        "yearsByStage": {
+          "25": "a2d28b860dbf15dd555446e9e6b110e5b9d1d40d2c6b0af81817d6db9442e294",
+          "30": "dce93ae5cba4608b22e1fd26071e71b73092835c39561e5a2ffef3a1705c1d35",
+          "35": "4181ebd79a57007c8f8bf299ef02f49add8441f740e22dc1747db552eec53b24",
+          "40": "9874be229853cb777c60dab1ccc10cbe73cf5b22ee42aed9e242f45523de329d",
+          "45": "b476e7f361a3985482e34fc16f1f79947a098995418a8f9af0b0a8ac6090a403",
+          "50": "4a570ef113fea55d8eafc8a5da27d5040334815020c018818fded8f6e2c5a8b0",
+          "52": "8cef5b5ab91dae98175658bc66317083aaac4c754cde29d94ca8fc92de0f8d33",
+          "55": "7fb462ef428a746707d1c8e032f758fa4529eab8519bcafbd1410a59d95a3e69",
+          "60": "4e97e4c7e06319ed81ecd4b41d88e7d4f189004de7d6cdea44c04f16f9c10a38",
+          "65": "6944f4dd1b915c66e4d83469504b4432503f7b67199599cb334cb34deb4c820d",
+          "70": "3ff07235db9d21ed1f97cb126284733561e8f2490451c9cfbaf2df5003ab7193",
+          "75": "09f710a7f0bf8b50f29aa1c224507e50802daa24f3b34b05eb0e93bfec9afee4",
+          "80": "c7ec3601951588b8a56fc2f7d3af5461ad0c6bf194b8faa1495270acd79858bf",
+          "85": "ba3a2366be4fdb6b98b2b5f510554455a28e4b27b7a01ad8ddb0a165e0166f6b",
+          "90": "12569bf7b65e7ae783abc1fa212890ffe312fa8d0a01d8d8b442b51df3c5b6c3"
+        },
+        "yearsWait5": {
+          "25": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "30": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "35": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "40": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "45": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "50": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "52": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "55": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "60": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "65": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "70": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "75": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "80": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "85": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "90": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "stageAtRate": {
+          "25": "6a7ca858ffd75b6a57e3f988b3edf21ddfe0b624066de33bf5ebaaa45b24fa65",
+          "30": "68f2b18e66bac8bd2070692baf58e4317c8a33b0a58b2d9b68f2b3165bccaef6",
+          "35": "af9d0fd7b5ee806b4488c9be042e1ae584d500429b7328fd89b6ca257b84dd64",
+          "40": "81019d332ff33264f20ba0b94c7f81ba0aa8bf23bf2f05aad16b7f40a0b559df",
+          "45": "d1b21005323159a6f67cfce653db4a401f5e8a3dd61f9176c7dc05de772e65f2",
+          "50": "604acbd06c581224aaf79eabe6c1518fbad185f1eeaa88614a501032bc285214",
+          "52": "8ffedbef63c1230113ceddfb44709be0f6496a6503aa05955a7239d5ccba927b",
+          "55": "a96ee27c962ee2541ab04846fb1c10c02faa042568a3f5e8d49c99231fa5fc5b",
+          "60": "4c1a2fa7e1fa0cde41560689bf685292c3ed2c30e5d3d66c445794c809e1d7d0",
+          "65": "512f53b88930cc998fe3766588bb7d62505f84c809f394e4a505c06e7d49eb0b",
+          "70": "fcd13126b94824b83953acae47fa9b723e7208603e9a3d2d4f3e4920dca991d4",
+          "75": "e32556c6ed66574c94df6a2b6409fd8bc78bc4eb7f0f2f982bdaf4ca8712aa21",
+          "80": "791904cde0968c60c18478502a9614e5f4f2571614dd6d5db4fc5dd788cb7e4b",
+          "85": "33e32361b072b1ddc66f966b082b5b8a14c32346970af311acde871cff040606",
+          "90": "b0e324ceb30e3af2c0f45baa6dbbd8661fcd41685ee52c77c247581a257f5db3"
+        },
+        "weeksTogether": {
+          "25": "4de52aa05cefb506ec893d60440c3fdfaf37778425cadaf07f71614ff673956a",
+          "30": "ffd3d3df0e906ff4ebe5505aa86ddf349effdd482aa7214201c5d9056cbc55d8",
+          "35": "16bfae250e3d5e96451cb3cd2df3f705c22b65c77b2513c94ea8e4f776763bb7",
+          "40": "ee38bd13a211c4ce9fe9b8a0a77973534dc1c0178eb531bd5b7ccb992c452852",
+          "45": "ca6c77e8485af82c64fd1cdaa162e50ff13b75ee6b2542e1cc3bc193fd07252f",
+          "50": "9c40780e83763e4dc76cf7131915f51ff3c16e04547cfc740d6c2507acc349b3",
+          "52": "baaa840822fc168ce01b375ec2ee72ca8916e1a4eaa3fad8fefc7977da7fb64f",
+          "55": "cd513413eeaec1f1cd69ea19efdf6b7739a91e12d4d278a78c195f14f90ea453",
+          "60": "ea29b03fa3fa91ca176d73cb472a67a4a2d08c19552baf99a4e66c0276bc2d27",
+          "65": "6c964544d613353586939735daa18042f31fb65a88a3ce333720f87dcc42bf5f",
+          "70": "71db2ebd460be05861c36b55a100688ec3e917265f8359928ed0007475de38c0",
+          "75": "044a3b26fa45e0992f44537263e926e4b9822ae6bdcb4a2df6af9c96dac0e65a",
+          "80": "fbe0e0304961757fb715ac0ce2472195c0577ee157a0cc144103cf0ae7b3dba0",
+          "85": "a959eefec770a62c34d4cd45317ab33f9c799f12e981889dac9661eb5196c6bd",
+          "90": "1255cc7a4beecb58808a9943c53fcd90e32ad8b032264b73eca9135123561020"
+        }
+      },
+      "counts": {
+        "yearsByStage": 11340,
+        "yearsWait5": 0,
+        "stageAtRate": 11340,
+        "weeksTogether": 11340
+      }
+    },
+    "2": {
+      "digests": {
+        "yearsByStage": {
+          "25": "0de066aa00f8777f189d8b246cc43c39db595ff91f5a2d8cd1285db1c93056d2",
+          "30": "37680da07a46d61b8b6449761b97058a182397a0cdf05e7dabe9a614ca3ad8ab",
+          "35": "83164f19b105c58b3caa630c97bb2ecc3e9b0903e5550ac0ba23c1c85690b681",
+          "40": "b2e17979ac7adc18983038c1b2e243d56c69fde971330390ad3f2ef925b1d889",
+          "45": "be38151c06a5a6bd5183d7defb3780680ddfca5bd11dd950ef66f592ccb3fe13",
+          "50": "246368a7699f7d970de0b9d34d1879360974b9d00a943c4daed020ece73e4eb8",
+          "52": "455ab3e8079f440ba25647c1bf446df7a75877f534b5b8bc9482d473c0e11e2f",
+          "55": "74848e4aef6032d0f70d86380936fa0742f99da8f2ee5da4669faca37dc0bf18",
+          "60": "a5708561bdf20c3ece3ad089bad586299312f1d4bbc7842a31c2b006d1f7869c",
+          "65": "f6e810a626f61938b4db2775751f2f218e75cd91cddc105a338c28c618364e5f",
+          "70": "3ffab2e6b64fb9f57436b49024bd0fc92f0ef086b2d9a58997522ffadfb1e8da",
+          "75": "4dc88d204fa99d9a8f17ccb81579c066f063f8c2dcd6d12a5071eee7c6605deb",
+          "80": "742db21687fa615431662695b67950d9b92ee07c8d06e6a7c90146f33b5ae6e0",
+          "85": "530bd929acf8e9843d9da9ef8db708b325c64fc1178a7236768315722ac42d95",
+          "90": "3c474c4615bedae1d2920e2c16aef6b26ad61671ca395bfd17ba2f094db7b0c6"
+        },
+        "yearsWait5": {
+          "25": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "30": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "35": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "40": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "45": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "50": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "52": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "55": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "60": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "65": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "70": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "75": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "80": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "85": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "90": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "stageAtRate": {
+          "25": "7e3879e8269f28f1a0c25e54066496c810fba02e1c159d7b9af8f9a756282284",
+          "30": "4e8f6def11a830c55659b91c305ae046034d8f7228cebb6fc793b051e4231d0a",
+          "35": "5b4273620c36bd0abe875ebe86357e611941873199b2c383d49e69d891c51a84",
+          "40": "aa330081a63019460c5f71df870e8b9a059f5583e77980c9c8d0397e896d4634",
+          "45": "2b8d014d98e1673267698ecc596330e9d6212ab472ee9dbbcc8b6c30b97294e2",
+          "50": "42b242791087652755cfe8fc7ac09f7424496c9bcb381d03c6f456e09f135311",
+          "52": "5e8a553320b0d8fa5a9af20be529444710559baa6d1f10cf111b607e74e84eb7",
+          "55": "22bd6fd12c4be08a70744262942531a91a52df39a1f39005c6ba37a792a974a5",
+          "60": "1d03d8deae4caf2b30678d97b68edfdc85498b302acdaeb6e5406b8626b5b920",
+          "65": "958faf675b52f475fae4063678423745ba5dd7b1fce44588ee1c9946f5cc7305",
+          "70": "290cc2ca7281aa0673f787f10a4bceec062c67d2464c565985453d2519701ae7",
+          "75": "684ffaa1a2e54c665a4c04d7f7d48a5a7499d17ec8390b81598c69a1de9013e2",
+          "80": "9c14c23d129837788c73aa99f2c96d4cbbeb7cf14c87e0039be293c9c1657950",
+          "85": "6ed3fe0877246eaf71f2731cd81d87647dba7077590f8051db4da10e4ebc3a62",
+          "90": "360931d591f46210f63e2b14adf436026b9689d81e16ddf285baa27763a58621"
+        },
+        "weeksTogether": {
+          "25": "26c1fe71ba26762c08946d6a318393dbc4fc42eda64cd2be8a384d3c143b5626",
+          "30": "19d71c5feb9c9d6893c35d4cc431980e6c05eb015cc52f919e036d7bffef1999",
+          "35": "70d9f141206310a483b3efe18d585eb4c305e8a9158bc05c27ccee0ced4a5533",
+          "40": "0a9b582d82dc1d89d50fb2357f74541f905ca53ee17e59066fff811b654652d4",
+          "45": "44f51c5913d11923769b0f819aaa81b941264a85788f9cfa3d75e97c3901f5e3",
+          "50": "cb183c9084ce9c3eadcc6c7cf6a03a45e25f308d81a32973e5298d2067d014c5",
+          "52": "93b38fff087b0912336f48a89f18ec1a2af2d190bbe80e4aac5f7ae655d6a7b7",
+          "55": "bfefd23d6c1bdca4581c64df7fb5a9dd2029d39fc5cf5e00a30a56bd1f2859cd",
+          "60": "4591f9955bd36c0e7e71198490870343c42786c32f3e4796588510f6b76cded0",
+          "65": "2527dd98adc72f2f23f83a0b6de3fb975320bf1d9f4293088f94414267836fa7",
+          "70": "fb06ca59ca3250d620b032746fc9f58a539f3b0d24b9a7ca3ec79a02c8fcb147",
+          "75": "13588bd71ae5eab74145dc39f06605aed40db644e2e16000107f78c83ba55577",
+          "80": "2336eda0a78bd458ab7ba828b0fedbb9394e6ede393c478801c24ffbff790c51",
+          "85": "7d9f6aee95cd98bc0c51909497e57cc6c4c30dab1f5d5a254e349aafb172a40c",
+          "90": "a86be1deb5375cef12c167df3a9d36dbd7316a42eb1b8a54eb8b26667700e1fb"
+        }
+      },
+      "counts": {
+        "yearsByStage": 11340,
+        "yearsWait5": 0,
+        "stageAtRate": 11340,
+        "weeksTogether": 11340
+      }
+    },
+    "3": {
+      "digests": {
+        "yearsByStage": {
+          "25": "512017fbc562df95f1512ce25045612f1cbab33ad371ceef530be03db6c72e76",
+          "30": "10bc1139f2540190c6197fe3907b994c0e1530a279e7c433e70994405e1683d4",
+          "35": "784e9d471169a7bd927b1f425930d9d7e9402302a7311cdf182d4c697b892bc7",
+          "40": "208631576bb9b9296788027c70411419e3de35af6e253b71740c0b6969a2d7ee",
+          "45": "bebdbef6a7dbc350f9a78220a0293ace5aa9a9fa31134abc79279b8a52608441",
+          "50": "1d59d2bd1eecc4cd9d1eba830f3191f3053b14f69bd45308e36875b6657e0297",
+          "52": "fe933e6519715bcbb7bda5a327b07584274ce6e0ac36b0aca760e25fa778a722",
+          "55": "eb46c75986be933a744cdce76eec6af5462faf23bdf809637efdb2ac2edb0e05",
+          "60": "1b2e7124b9f8f06eb378f39df61c4759b5f7beba287f22e4f2e6d2aa5fb6dadf",
+          "65": "2cbbcdc8fda5711e46ae22d2dc0f3cd86af848060ec6c236c28d7776da6c4754",
+          "70": "370382fc03ce6949eecf878cf0a94ca70a83a8483370492c0326376991011782",
+          "75": "c66ebe1fe45569950019ac4a4d4159653dad41a290fdb6f0d5c70d654c7a5acf",
+          "80": "cfbeca2604752f34b0fb06b14da20c5bb601027d69ebd44191ea47f4023f5e8f",
+          "85": "5390485869ddbadc998c869e9ad275114de9b0960bbb6afa0bb41f73678e50a7",
+          "90": "336c621c80b195addf8e24b649c1662737aa9be4c99001abadb0582eee16c748"
+        },
+        "yearsWait5": {
+          "25": "b2967cd93f5fbd3d104541dc23abddf953afd2fdddd37ae887758f63b068aab7",
+          "30": "cea0839d3aab4b5c57b1688d51a7210fde23a7020fe4dd44f6f365b82a592ae6",
+          "35": "611ec99c055ac353cea49e06a2c7ac3de48cef6ee6ec0853bee56303768b23ba",
+          "40": "d9c2281ae2af0c9bbfc3a43da2a78f180645c87d0f00dbc9ec2e2e8e2dda385d",
+          "45": "b537259dd7514994a7934752d9bb872fd002c725219ff822cf7672be068dddf4",
+          "50": "deb6da070ed7bcde07a5a6d952fb0d9e32b251bab593b1bb676ee09b353ae70d",
+          "52": "f81625d0b46110a9502a34900335d627f9f9bbe318239adb80e7c58e9773d519",
+          "55": "c282e699c8c54e68f8a7c67f96512c98009d1d3d450dcd436540db53172e1ac9",
+          "60": "655dff62342b7f4165e8c9ab62f6769223b6a3ade979ca32150493a4cb6fcd43",
+          "65": "ad064c9b8a5b2e84b856056a7780e5b5bd1aef179e364084d78b33bdd0474023",
+          "70": "90d07ffc577b39bad6335ea142f032780a4856805d78104f7af9db88c1cdf710",
+          "75": "5a7e37de2b8581d6a3657b48dd6b525321e857684ccbf945897d0bc4714e234c",
+          "80": "20ed4da718503eaf4480ab28e116acef40e85f7ca147ae6b1d5409de282ad4a4",
+          "85": "650246b533a2411f0faf07bf3ac378b63372b848e7cfe1c6f8c40f9a0258190e",
+          "90": "e871b07904f4973f914bf934d902d5d3478db7a0dc32ba746eb5b1f121ba25da"
+        },
+        "stageAtRate": {
+          "25": "ec8595f27e2779a69ddd0706b244225820381f4771d2e3207b9451f09edeb220",
+          "30": "44175251f07a692709a5cb49304b36e09b09e396c455a7f572da177cf0463f29",
+          "35": "e673e377739adaf6b42905d8a4f41e7c0a4cf3a41dd007c66d49357c69eba281",
+          "40": "48481d622caff6e8570c650a29efa38070edd8d778a1af0c4acbbb66b1f644de",
+          "45": "53490ab1efebffbdfd3ab4520027dc89d60a6341655297bcb89fe8458e444bb5",
+          "50": "64526d667cc7bd169f8a558328ec86c04303c8d6c77d721aaebd628510db6ee8",
+          "52": "6bb8f960bc14d058820a33674f43f063b7404acf8799c92da64e94ae898453b7",
+          "55": "f3ec9af8a18598aa9e7da3120de292f4616bd3a77d48a35207f96e56328f6766",
+          "60": "7008ae1d85e6a73a5ee0f98eccd063e2bddaf18a6de9bfb89a59c5c92ca5efd0",
+          "65": "2964662692998d9232cb4497ce089b41dc7e23d049d61839dd82615be258723b",
+          "70": "e2ca58b037cb1c1e82601f9e8e215c1f54b0fc3444f1a91d6086bee6a413a117",
+          "75": "689fda73a951e9869968d2a3d642acecd5fb5fad154a72e84bca1bafbb85c7a3",
+          "80": "c49202bddbd8fb5e8ff75d731d297a8e99c8694a109b6404d4571f3ec168e3be",
+          "85": "5fec28f76a699c105699647f712e52935bb5da77e79d6fcc4013deb918e92999",
+          "90": "cc415b154631455a127e23f9abb3e43ed551d140872c36d4873982910c80b2fa"
+        },
+        "weeksTogether": {
+          "25": "70e77ed154df7d39ce3362468a47a2fb10dac12b8f13ee48dfc9d0d84d9b19db",
+          "30": "099b8958b9be6adcd703a87dd82eb5640efcfb616640d6b35e74b947234cd3cd",
+          "35": "bce34a60cbb55d8ff203268b2c38ebb127503d68a5e3226816f2c401437c0637",
+          "40": "9193878574214de7cdbd2f0dea8b2a0bc28b73535e1e3198633be4f57a59e4ad",
+          "45": "1d62dd7ba9e0593a1f1fd8cab479d391c75431a2db57d26d48e75649557c0a47",
+          "50": "971ba511c86521a39acdde91c32ee2748e8d939f7260c16e8d0e42c5f79441e3",
+          "52": "a7b80124b9961a79f5fd39208648be3d4d47b440ebb8ac05f5bf121bf622ec4c",
+          "55": "706e2208a9e66dc81e82267d2430b9a218ce5a214676b42a12ea32085879dec9",
+          "60": "2d7b4adce866a5b85f8acd12eb90a4050952d135c6cbe48d03802be3215d7b9c",
+          "65": "ee5a9e0b1c9a75b652defe54e2887b4c7edad80e46ec44e9c949d03ca3e4e906",
+          "70": "e1408394678b76546195975fe794c9ad2a58b7e786191b92a01ad1492c9775fb",
+          "75": "7ccdf1ce642baac7465ab944e99fef8fef9ad934ce42c4dd9412198f7925a43a",
+          "80": "b73a003a1a70476edc96ad7034ae7f19e4e0d33883d7f4bb61b2245a049c486f",
+          "85": "af0a3e2dd22bcc9090dd0dc84fe6f721c2aa5af314836b09a4b1cb2e87b68fc6",
+          "90": "c2fe13f7a172cbf6ead6f46f9697ec542d97d67917c13fa6e96b47260377d4b0"
+        }
+      },
+      "counts": {
+        "yearsByStage": 11340,
+        "yearsWait5": 11340,
+        "stageAtRate": 11340,
+        "weeksTogether": 11340
+      }
+    }
+  }
+}

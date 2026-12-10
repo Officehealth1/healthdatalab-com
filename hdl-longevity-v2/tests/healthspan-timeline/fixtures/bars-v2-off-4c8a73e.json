@@ -1,0 +1,38 @@
+{
+ "clock": "2026-12-15",
+ "note": "switch absent; taken at 4c8a73e before plan 40 A9",
+ "groups": {
+  "m2|fs0|M": {
+   "cases": 1380,
+   "sha256": "49959248d8f75e8a1b1e12ff2054a88f52885cafbbc191c27cecbbb631c67a54"
+  },
+  "m2|fs0|F": {
+   "cases": 1380,
+   "sha256": "e39f77f1b29b35929e011ca6e4997928e422ea5719ad6d5049a6cad60c34baff"
+  },
+  "m2|fs1|M": {
+   "cases": 1380,
+   "sha256": "55e138a0941155f489a0174567d284a79f7a0f53a6780cf89e7f8d7ee44699c3"
+  },
+  "m2|fs1|F": {
+   "cases": 1380,
+   "sha256": "61174991b73518c2a918977224c0310e417bf57dfda60b396352e82f16988a9d"
+  },
+  "m3|fs0|M": {
+   "cases": 1380,
+   "sha256": "de0af9494ce79ec8e74060a7a1266a8801975963e99c262defde29b9e5dfc57f"
+  },
+  "m3|fs0|F": {
+   "cases": 1380,
+   "sha256": "dfe6a49ca3795882e8a3ebb32470d751f990df03091ad5f4807d2593acce6860"
+  },
+  "m3|fs1|M": {
+   "cases": 1380,
+   "sha256": "d50201e1d11d753c08c44d10c30b7ae5c490cc04f7ee5c9f3644d1079effd756"
+  },
+  "m3|fs1|F": {
+   "cases": 1380,
+   "sha256": "70ec53220f11cc4f4574e361040503a669a257adff5d4f1324c211774388b2fd"
+  }
+ }
+}

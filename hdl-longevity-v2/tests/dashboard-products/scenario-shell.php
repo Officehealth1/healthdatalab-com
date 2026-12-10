@@ -53,11 +53,28 @@ $base = array( // md5 of each method's source at 4a0fa73: the flag-off page is b
     'products_strip'      => '4aa4b8943a506d29eae92a28831142bd',
     'inbox_launcher_host' => '1b1d77e2cc09e9b304a8cb110e45ebb1',
     'hero_for_state'      => '55a43d0082508cff41c5fb6e8f7288c7',
-    'path_for_state'      => '1035b52b8767abac157b3501a0432e47',
+    // v0.48.84: the step-3 heading reads "your Full Report is on its way" (was "your practitioner is
+    // drafting your report") and its line no longer promises a consultation; proved equal to the
+    // 4a0fa73 source with those two strings swapped.
+    'path_for_state'      => 'e17e2319a10b5e5d87ed9f456b254b9c',
     'steps_grid'          => 'fab19fd6aa21a898291be590b7b17784',
     'help_footer'         => '42a2311a1ff5b45529c42552368db271',
 );
-$changed = array_keys( array_filter( $base, function ( $md5, $n ) use ( $dash ) { return md5( method_src( $dash, $n ) ) !== $md5; }, ARRAY_FILTER_USE_BOTH ) );
+// v0.48.96 (plan 12): a report name in path_for_state and steps_grid is the switch-off value of
+// HDLV2_Report_Names::say(); each call is read back as the words it prints with the switch off, so the
+// pins above still prove the flag-off source byte for byte.
+$as_today = function ( $s ) {
+    $s = preg_replace( "/HDLV2_Report_Names::say\\( [^,]+, '([^']+)' \\)/", "'$1'", $s );
+    // v0.49.07 (plan 16): Stage 1 takes "about two minutes" in hero_for_state, path_for_state and
+    // steps_grid; read back as the base's words, so the pins hold every other byte.
+    $s = str_replace(
+        array( '9 questions, about two minutes.', 'snapshot &mdash; about two minutes &mdash;' ),
+        array( '9 questions, ~3 minutes.', 'snapshot &mdash; about three minutes &mdash;' ),
+        $s
+    );
+    return str_replace( "' . '", '', $s );
+};
+$changed = array_keys( array_filter( $base, function ( $md5, $n ) use ( $dash, $as_today ) { return md5( $as_today( method_src( $dash, $n ) ) ) !== $md5; }, ARRAY_FILTER_USE_BOTH ) );
 check( 'H1.3 the flag-off path untouched (ten methods byte-equal to the base)' . ( $changed ? ': ' . implode( ', ', $changed ) : '' ), ! $changed );
 check( 'H1.4 the report and progress panels call the shared bodies (no copy)',
     false !== strpos( method_src( $dash, 'pop_report_panel' ), '$this->report_body( $ctx )' ) && false !== strpos( method_src( $dash, 'pop_progress_panel' ), '$this->progress_body( $ctx )' )
@@ -130,7 +147,7 @@ check( 'R1 Kim (stage1-done): one row, seven panels in order, Today open', $pm[1
     && false !== strpos( $k, '<section data-tab-panel="today" class="cdp-panel cdp-panel-active"><div class="hdlv2-cd">' ) );
 check( 'R2 Kim: no tile strip, no second tab row, no launcher popup', false === strpos( $k, 'class="cdp-products"' ) && 1 === substr_count( $k, 'role="tablist" aria-label="Dashboard sections"' ) && false === strpos( $k, 'data-inbox-open' ) );
 check( 'R3 Kim: the Full Report tab sells at the offer price, Flight Plan asks, the gauge sits under Stage 1',
-    1 === preg_match( '#data-tab-panel="report"[^>]*>.*?href="https://altituding.com/full-report\?code=YOURCODE">Get the Full Report · Today \$27</a>#su', $k )
+    1 === preg_match( '#data-tab-panel="report"[^>]*>.*?href="https://altituding.com/full-report">Get the Full Report · Today \$27</a>#su', $k )
     && 1 === preg_match( '#data-tab-panel="flight_plan"[^>]*>.*?data-open-tab="messages">Ask Matthew D&\#039;haemer</button>#s', $k )
     && 1 === preg_match( '#data-tab-panel="stage1"[^>]*>.*?<img class="cdp-report-gauge"#s', $k ) ); // v0.48.41: the Stage 1 report's image
 check( 'R4 Kim: Today keeps the hero, the waiting card and "How the assessment unfolds"', false !== strpos( $k, 'cd-hero-title' ) && false !== strpos( $k, 'waiting on your practitioner' ) && false !== strpos( $k, 'How the assessment unfolds' ) );

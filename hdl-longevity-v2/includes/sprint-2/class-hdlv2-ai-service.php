@@ -210,7 +210,7 @@ class HDLV2_AI_Service {
         }
 
         $user_prompt = sprintf(
-            "Generate a personalised longevity draft report.\n\n"
+            "Generate a personalised full longevity report.\n\n"
             . "=== HARD CONSTRAINTS ===\n"
             . "1. DATA WHITELIST. The only scored metrics that exist in this client's data are the 21 keys\n"
             . "   listed in Health Scores below. Do NOT mention any metric outside that list — we do NOT\n"
@@ -380,8 +380,7 @@ class HDLV2_AI_Service {
         else                         { $traj_status = 'Well Below Population Pace'; }
 
         $user_prompt =
-              "You are writing the interactive DRAFT report for a longevity client.\n"
-            . "This is shown on their web portal BEFORE their practitioner consultation.\n"
+              "You are writing the interactive Full Report for a longevity client.\n"
             . "Tone: warm, direct, data-grounded. Second person (\"you\"). No generic advice.\n\n"
 
             . "=== HARD CONSTRAINTS — BREAK THESE AND THE REPORT IS WRONG ===\n"
@@ -444,7 +443,7 @@ class HDLV2_AI_Service {
             // so the /my-report/ page has substance, not a teaser. The
             // server-side cap is also skipped in the Final path.
             . "  \"opening\": \"" . ( $apply_draft_cap
-                ? "DRAFT TEASER. 2 sentences MAX, 220 characters MAX. Sentence 1: name the rate (X.XXx) + bio vs chrono age — the headline finding only. Sentence 2: point to the consultation as where you and they will unpack what it means. DO NOT enumerate scores, name specific metrics beyond the rate, list strengths/focus areas, or quote goals — that detail lives elsewhere in this JSON (radar_commentary, goals_linkage) and in the final report. Use <strong> for the rate number only."
+                ? "TEASER. 2 sentences MAX, 220 characters MAX. Sentence 1: name the rate (X.XXx) + bio vs chrono age — the headline finding only. DO NOT enumerate scores, name specific metrics beyond the rate, list strengths/focus areas, or quote goals — that detail lives elsewhere in this JSON (radar_commentary, goals_linkage) and in the final report. Use <strong> for the rate number only."
                 : "FINAL ANALYSIS OPENING. 2 to 4 sentences, up to 600 characters. This is the finalised, post-consultation report on the client's portal — the client deserves substance, not a teaser. Sentence 1: name the rate (X.XXx) + biological vs chronological age as the headline finding. Sentence 2-3: bridge to ONE specific lowest-scoring whitelist metric (name it + score) and how it ties to their distilled WHY or a named person from their key_people list. Sentence 4 (optional): point to the recommendations cards on this page as the actionable response. Use <strong> for the rate number and key score values only. Do not enumerate all scores — that detail lives in radar_commentary and the recommendations section."
             ) . "\",\n"
             . "  \"trajectory_commentary\": [\"bullet 1\", \"bullet 2\", \"bullet 3\"],\n"
@@ -478,7 +477,7 @@ class HDLV2_AI_Service {
             . "- Every recs_preview item MUST reference at least one specific score by name + number (e.g. \"given your sleepQuality 2/5...\").\n"
             . "- Return JSON only. No markdown. No code fences.";
 
-        $system = 'You are a longevity coach writing a personalised interactive draft report. You ONLY reference the 21 whitelisted metrics in the input — you never invent clinical markers. You respect severity bands (2/5 is a focus area, not an emergency). You ground trajectory commentary in the actual rate + chart status. Return JSON only — no prose outside the JSON object.';
+        $system = 'You are a longevity coach writing a personalised interactive full report. You ONLY reference the 21 whitelisted metrics in the input — you never invent clinical markers. You respect severity bands (2/5 is a focus area, not an emergency). You ground trajectory commentary in the actual rate + chart status. Return JSON only — no prose outside the JSON object.';
 
         $response = self::call_claude( $key, $system, $user_prompt, 2200 );
         if ( is_wp_error( $response ) ) {
@@ -1017,6 +1016,12 @@ class HDLV2_AI_Service {
             . "- Blood Pressure: {$sc('bloodPressureScore')}/5\n"
             . "- Heart Rate: {$sc('heartRateScore')}/5";
 
+        // v0.48.79 (M39; hdlv2_ff_empty_values) — a box left empty reads "n/a" below, never 0.
+        if ( get_option( 'hdlv2_ff_empty_values', false ) ) {
+            foreach ( array( 'bpSystolic', 'bpDiastolic', 'restingHeartRate' ) as $k ) {
+                $s3_raw[ $k ] = HDLV2_Final_Report::raw_measurement( $s3_raw[ $k ] ?? null );
+            }
+        }
         $bp_sys = isset( $s3_raw['bpSystolic'] )       ? (int) $s3_raw['bpSystolic']       : '';
         $bp_dia = isset( $s3_raw['bpDiastolic'] )      ? (int) $s3_raw['bpDiastolic']      : '';
         $hr_bpm = isset( $s3_raw['restingHeartRate'] ) ? (int) $s3_raw['restingHeartRate'] : '';
@@ -1579,33 +1584,7 @@ class HDLV2_AI_Service {
             return new WP_Error( 'no_api_key', 'HDLV2_ANTHROPIC_API_KEY not configured.' );
         }
 
-        $age    = $stage1_data['q1_age'] ?? $stage1_data['age'] ?? 'unknown';
-        $sex    = $stage1_data['q1_sex'] ?? $stage1_data['gender'] ?? 'unknown';
-        $rate   = isset( $calc_result['rate'] ) ? $calc_result['rate'] : null;
-        $bioage = isset( $calc_result['bio_age'] ) ? $calc_result['bio_age'] : null;
-        $scores = isset( $calc_result['scores'] ) && is_array( $calc_result['scores'] ) ? $calc_result['scores'] : array();
-        $why    = is_array( $why_profile ) ? ( $why_profile['distilled_why'] ?? '' ) : '';
-
-        $facts = "CLIENT DATA\nAge: $age\nSex: $sex\n";
-        if ( $rate !== null )   $facts .= "Rate of ageing: $rate\n";
-        if ( $bioage !== null ) $facts .= "Biological age: $bioage\n";
-        if ( $why )             $facts .= "Client WHY: $why\n";
-        // v0.48.10 — single-form picks block, facts use (set only when non-empty).
-        if ( is_array( $why_profile ) ) $facts .= (string) ( $why_profile['picks_block'] ?? '' );
-        if ( ! empty( $stage3_data ) ) {
-            $facts .= "\nHEALTH INPUTS\n";
-            foreach ( $stage3_data as $k => $v ) {
-                if ( $v === '' || $v === null || $v === 'skip' || $k === 'server_result' ) continue;
-                $facts .= "- $k: $v\n";
-            }
-        }
-        if ( ! empty( $scores ) ) {
-            $facts .= "\nDERIVED SCORES (0-5 scale, higher is better)\n";
-            foreach ( $scores as $k => $v ) {
-                if ( ! is_numeric( $v ) ) continue;
-                $facts .= "- $k: $v\n";
-            }
-        }
+        $facts = self::client_facts( $stage1_data, $stage3_data, $calc_result, $why_profile );
 
         // v0.33.0 — Append practitioner addenda (post-Final clinical
         // observations) so the Brief stays in sync with the latest plan
@@ -1671,6 +1650,55 @@ class HDLV2_AI_Service {
         $parsed['follow_up_actions'] = isset( $parsed['follow_up_actions'] ) && is_array( $parsed['follow_up_actions'] ) ? array_values( $parsed['follow_up_actions'] ) : array();
         $parsed['additional_notes']  = isset( $parsed['additional_notes'] )  ? (string) $parsed['additional_notes']  : '';
         return $parsed;
+    }
+
+    /**
+     * The client's facts as one text block: age, sex, rate, biological age, the WHY, the picks block,
+     * every Stage 3 answer and the derived scores. Read by the Client Brief and (v0.48.98, plan 13) by the
+     * health analysis prompts' {{FORM_DATA}}, so both read the same facts.
+     */
+    public static function client_facts( $stage1_data, $stage3_data, $calc_result, $why_profile ) {
+        $age    = $stage1_data['q1_age'] ?? $stage1_data['age'] ?? 'unknown';
+        $sex    = $stage1_data['q1_sex'] ?? $stage1_data['gender'] ?? 'unknown';
+        $rate   = isset( $calc_result['rate'] ) ? $calc_result['rate'] : null;
+        $bioage = isset( $calc_result['bio_age'] ) ? $calc_result['bio_age'] : null;
+        $scores = isset( $calc_result['scores'] ) && is_array( $calc_result['scores'] ) ? $calc_result['scores'] : array();
+        $why    = is_array( $why_profile ) ? ( $why_profile['distilled_why'] ?? '' ) : '';
+
+        $facts = "CLIENT DATA\nAge: $age\nSex: $sex\n";
+        if ( $rate !== null )   $facts .= "Rate of ageing: $rate\n";
+        if ( $bioage !== null ) $facts .= "Biological age: $bioage\n";
+        if ( $why )             $facts .= "Client WHY: $why\n";
+        // v0.48.10 — single-form picks block, facts use (set only when non-empty).
+        if ( is_array( $why_profile ) ) $facts .= (string) ( $why_profile['picks_block'] ?? '' );
+        if ( ! empty( $stage3_data ) ) {
+            $facts .= "\nHEALTH INPUTS\n";
+            foreach ( $stage3_data as $k => $v ) {
+                if ( $v === '' || $v === null || $v === 'skip' || $k === 'server_result' ) continue;
+                $facts .= "- $k: $v\n";
+            }
+        }
+        if ( ! empty( $scores ) ) {
+            $facts .= "\nDERIVED SCORES (0-5 scale, higher is better)\n";
+            foreach ( $scores as $k => $v ) {
+                if ( ! is_numeric( $v ) ) continue;
+                $facts .= "- $k: $v\n";
+            }
+        }
+        return $facts;
+    }
+
+    /**
+     * v0.48.98 (plan 13) — send one filled prompt, whole, as the user message, with no system text (the
+     * health analysis prompts are Matthew's own words; nothing of ours goes before them). The plugin's model.
+     * Returns the text or a WP_Error. v0.49.02 (plan 14 fix C12): $usage receives the token counts.
+     */
+    public static function run_prompt( $prompt, $max_tokens, &$usage = null ) {
+        $api_key = self::get_api_key();
+        if ( ! $api_key ) {
+            return new WP_Error( 'no_api_key', 'No AI key is configured.' );
+        }
+        return self::call_claude( $api_key, null, (string) $prompt, (int) $max_tokens, null, $usage );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1913,7 +1941,8 @@ PROMPT;
     //  PRIVATE: API CALL
     // ──────────────────────────────────────────────────────────────
 
-    private static function call_claude( $api_key, $system, $user_prompt, $max_tokens = 1000, $model = null ) {
+    /** $usage (v0.49.02, optional): the answer's token counts, array( input_tokens, output_tokens ), when it came back. */
+    private static function call_claude( $api_key, $system, $user_prompt, $max_tokens = 1000, $model = null, &$usage = null ) {
         $body = array(
             'model'      => $model ?: self::MODEL,
             'max_tokens' => $max_tokens,
@@ -1922,6 +1951,9 @@ PROMPT;
                 array( 'role' => 'user', 'content' => $user_prompt ),
             ),
         );
+        if ( null === $system ) {
+            unset( $body['system'] ); // v0.48.98 — run_prompt(): no system text at all
+        }
 
         $response = wp_remote_post( self::API_URL, array(
             'headers' => array(
@@ -1945,6 +1977,7 @@ PROMPT;
             return new WP_Error( 'claude_api_error', $err_msg );
         }
 
+        $usage   = array( 'input_tokens' => (int) ( $body['usage']['input_tokens'] ?? 0 ), 'output_tokens' => (int) ( $body['usage']['output_tokens'] ?? 0 ) );
         $content = $body['content'][0]['text'] ?? '';
         if ( ! $content ) {
             return new WP_Error( 'claude_empty', 'Empty response from Claude API' );
@@ -2013,7 +2046,7 @@ PROMPT;
     private static function report_placeholder() {
         return array(
             'awaken_content' => '<p>Your current health snapshot has been captured. A detailed AWAKEN analysis will be generated once the AI service is configured.</p>',
-            'lift_content'   => '<p>Your personalised action plan will appear here. Your practitioner will review your data and provide targeted recommendations.</p>',
+            'lift_content'   => '<p>Your personalised action plan will appear here.</p>',
             'thrive_content' => '<p>Your long-term longevity vision will be crafted based on your WHY and health data. Stay tuned.</p>',
         );
     }

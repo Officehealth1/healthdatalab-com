@@ -119,6 +119,10 @@ class TlWpdb {
             foreach ( $this->invites as $r ) { if ( $r->token === $this->a( 0 ) && 'timeline_link' === $r->source ) return $r; }
             return null;
         }
+        if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_leads' ) && false !== strpos( $sql, 'WHERE id =' ) ) {
+            $r = $this->leads[ (int) $this->a( 0 ) ] ?? null;
+            return $r && (int) $r->practitioner_user_id === (int) $this->a( 1 ) ? $r : null;
+        }
         if ( false !== strpos( $sql, 'FROM wp_hdlv2_widget_leads' ) ) {
             $hit = null;
             foreach ( $this->leads as $r ) { if ( (int) $r->invite_id === (int) $this->a( 0 ) && (int) $r->practitioner_user_id === (int) $this->a( 1 ) ) $hit = $r; }
@@ -244,10 +248,14 @@ class TlWpdb {
 }
 
 $ROOT = dirname( __DIR__, 2 );
+require_once dirname( __DIR__, 2 ) . '/includes/class-hdlv2-report-names.php'; // v0.48.96: the report names
 require_once $ROOT . '/includes/sprint-2/class-hdlv2-email-templates.php';
 require_once $ROOT . '/includes/sprint-1/class-hdlv2-offer.php';
 require_once $ROOT . '/includes/sprint-2c/class-hdlv2-healthspan-timeline.php';
 require_once $ROOT . '/includes/security/class-hdl-stage1-ticket.php';
+if ( ! class_exists( 'HDLV2_Widget_Config' ) ) { // the pack suite brings its own stand-in
+    require_once $ROOT . '/includes/sprint-1/class-hdlv2-widget-config.php'; // plan 53: lead_digest(), which the consent key covers
+}
 $links_src = $ROOT . '/includes/sprint-2c/class-hdlv2-timeline-links.php';
 if ( file_exists( $links_src ) ) {
     require_once $links_src;
@@ -310,10 +318,45 @@ function invitee_did_check( $link_id, $age = 40, $sex = 'female', $rate = 0.96 )
     $lead_id = 900 + $link_id;
     $wpdb->leads[ $lead_id ] = (object) array(
         'id' => $lead_id, 'practitioner_user_id' => 122, 'visitor_name' => 'Sam Example', 'visitor_email' => 'team+sam@irislab.com',
-        'visitor_age' => $age, 'rate_of_ageing' => $rate, 'invite_id' => $ticket->id,
+        'visitor_phone' => '', 'visitor_age' => $age, 'rate_of_ageing' => $rate, 'invite_id' => $ticket->id,
         'stage1_data' => json_encode( array( 'q1_age' => $age, 'q1_sex' => $sex ) ),
     );
-    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead_id ) );
+    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $wpdb->leads[ $lead_id ] ) );
+}
+/**
+ * Plan 51: the lead POST through a link's ticket as HDLV2_Widget_Config::rest_capture_lead() makes it (scenario-verify
+ * runs the real one): the ticket is claimed, the lead is one row per address and practitioner (a second post moves its
+ * invite_id on to the new ticket), and the link is told its ticket was used. Returns the token and the key the reply
+ * hands that browser.
+ */
+function post_stage1( $link_id, $email, $age = 40, $sex = 'female', $rate = 0.96, $answers = array() ) {
+    global $wpdb;
+    $ticket = $wpdb->invites[ (int) $wpdb->links[ $link_id ]->invite_id ];
+    $ticket->status = 'completed';
+    $lead = write_lead( (int) $ticket->practitioner_id, $email, $age, $sex, $rate, $answers );
+    $lead->invite_id = $ticket->id;
+    if ( method_exists( 'HDLV2_Timeline_Links', 'ticket_used' ) ) { // its absence fails each scenario's own first check
+        HDLV2_Timeline_Links::ticket_used( $ticket->id, $lead->id, $age );
+    }
+    return array( $ticket->token, HDLV2_Timeline_Links::consent_key( $ticket->id, $lead ) ); // over the row as stored, as the reply makes it
+}
+/** The lead row for this address and practitioner, written as record_widget_lead() does: one row, a later post overwrites it. */
+function write_lead( $practitioner_id, $email, $age, $sex, $rate, $answers = array() ) {
+    global $wpdb;
+    $lead = null;
+    foreach ( $wpdb->leads as $r ) { if ( (int) $r->practitioner_user_id === (int) $practitioner_id && $r->visitor_email === $email ) $lead = $r; }
+    if ( ! $lead ) {
+        $id   = 950 + count( $wpdb->leads );
+        $lead = $wpdb->leads[ $id ] = (object) array( 'id' => $id, 'practitioner_user_id' => (int) $practitioner_id, 'visitor_email' => $email, 'visitor_name' => 'Sam Example', 'visitor_phone' => '', 'invite_id' => null );
+    }
+    $lead->visitor_age    = $age;
+    $lead->rate_of_ageing = $rate;
+    $lead->stage1_data    = json_encode( array( 'q1_age' => $age, 'q1_sex' => $sex ) + $answers );
+    return $lead;
+}
+/** Plan 53 — a post through the practitioner's open check (no ticket): the row is overwritten, its invite_id kept. */
+function post_open( $email, $age = 40, $sex = 'female', $rate = 0.96, $answers = array() ) {
+    return write_lead( 122, $email, $age, $sex, $rate, $answers );
 }
 function consent( $token, $key, $decision ) {
     return HDLV2_Timeline_Links::rest_consent( new FakeRequest( array( 'invite_token' => $token, 'link_key' => $key, 'decision' => $decision ) ) );

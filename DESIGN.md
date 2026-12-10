@@ -100,7 +100,8 @@ checks every file against this section.
   none): head `circle r="9"` filled `#004F59`, torso one stroke, each leg
   two strokes (thigh 16, shin 16), each arm two strokes (upper 13, fore
   13); stroke-width 6, `#004F59`, round caps.
-- No face, hands, hair, clothes or gender cue.
+- No face, hands, hair, clothes or gender cue. One exception: the skin pinch
+  draws its two hands as hand shapes, because the test is done with the hands.
 - The same proportions in every file on the 120 grid: head 18, torso 30,
   leg 32, arm 26. A scene scales the whole rig, never one limb.
 - Joints are nested groups: the joint's position is a `transform`
@@ -117,8 +118,12 @@ checks every file against this section.
 - Measuring bands (the waist and hip guide): stroke 2, `#3d8da0` at full
   strength, dashed `3 3`, round caps, drawn over the figure so they read
   across it.
-- The two pinching fingers (skin pinch) are the person's own: stroke 6
-  `#004F59`, round caps, the figure's ink. The hand under them is a prop.
+- The skin pinch: the pinching hand is the person's own, in the figure's
+  ink: a filled `#004F59` back of the hand that comes in from the disc's edge
+  (its wrist end follows the disc, r 57.5), with the thumb and first finger as
+  curved stroke-6 `#004F59` strokes, round caps, that meet it. The hand lifts
+  on one joint at the wrist; thumb and finger open on their own joints. The
+  flat hand under it (palm, four fingers, thumb) is a prop.
 - What sinks under a surface (the pinch's ridge flattening back into the
   hand) is hidden by a patch filled `#f8f9fb`, the disc's colour, drawn
   after it and before the surface. A `clipPath` would need `url()`.
@@ -167,7 +172,9 @@ checks every file against this section.
   translates with the page.
 
 ### Size
-- Shown as a 96 px circle, or 80 px under 480 px wide, on `#f8f9fb`.
+- Shown as a 96 px circle, or 80 px under 640 px wide, on `#f8f9fb`. With
+  `hdlv2_ff_form_focus` on, the Full Report form's question pictures are
+  144 px, or 120 px under 640 px wide.
 - Answer pictures (Q4 and Q5 poses, Q9 plates): one picture on each answer,
   between the number and the text, 40 px (36 px under 480 px). No caption:
   the answer text says it. One scale and one ground line across the set (Q4:
@@ -192,6 +199,32 @@ checks every file against this section.
 - No generated image, no video, no stock clip, no GIF and no animation
   library.
 - A new scene is drawn with this rig, or not at all.
+
+## Healthspan Timeline (from 2026-12)
+The Timeline page in Matthew's design (version 8), behind the option `hdlv2_ff_ht_design_v2`; with the
+option absent the page is the one above, unchanged. It wears the sales site's look, not this file's,
+because the buyer arrives from altituding.com and the page should read as the same place.
+- Tokens, all on `.hdlv2-ht--v2` in `assets/css/hdlv2-healthspan-timeline-v2.css`: ink `#1a202c`, body
+  `#4a5568`, navy `#1b2a4a` (focus ring too), terracotta `#c45d2c` for line icons and the title's last
+  word only, buttons `#a84d24` (the sales site's accent-dark: white on the terracotta itself is 4.24:1
+  and fails), control outlines `#6b7280`.
+- Bands run the full width: white for the top, "Probable path" and "Your trajectory", `#e9f4f1` for
+  "Potential", `#fbeeee` for "Time with loved ones", `#f9f7f4` for the disclaimer. No outlined boxes
+  in the bands. The side panel, "Change your numbers", is white with a darker two-layer shadow
+  (`--v2-panel-shadow`, kept on phones) and a 2 px purple border all round (`--v2-purple` `#8a6ad1`).
+  Inside it, "What if you wait?" is yellow (`--v2-wait-fill`) with a 2 px orange border all round
+  (`--v2-wait-line`, the stage orange darkened to 3:1 on the yellow) and "Future science" is pale
+  purple (`--v2-sci-fill`) with a 2 px purple border all round (plan 40, Matthew's call of 2026-12-05).
+  A border runs all the way round or not at all: never a bar on one side.
+- The top picture is `assets/images/healthspan-fork-2026-12.jpg` (a child at a fork: a green mountain
+  path and a grey dead-tree path), chosen by Quim on 2026-12-03, with a 3:2 cut for phones
+  (`-phone.jpg`). A new picture gets a new dated name, so no cache serves the old one.
+- Cormorant Garamond for headings, Inter for body text and every figure (serif numerals read badly
+  as data). Icons are 34 px line drawings, stroke 1.4, no tile.
+- The five stage colours stay as Matthew drew them. Labels on the bars are dark ink, white only on
+  red; every lane also says its stages in words, so no stage is read by colour alone.
+- One breakpoint, 940 px: below it the panel is an ordinary section after "Probable path",
+  never an overlay, and "Edit people" and "Remove" stay visible.
 
 ## Rules that win over any reference
 - No accent rails (`border-left` bars, `::before` stripes) on rows, cards or nav.

@@ -18,6 +18,8 @@
   'use strict';
 
   var CFG = window.hdlv2_client_enhance || {};
+  // v0.48.96 — a report's name: the class's (report_names, hdlv2_ff_report_names on) or today's words.
+  function rn(key, today) { var c = window.hdlv2_client_enhance, n = c && c.report_names; return (n && n[key]) || today; }
   if (!CFG.nonce || !CFG.api_base) return;
 
   var state = {
@@ -990,15 +992,18 @@
       // client is in the journey. "Needs attention" stays unprefixed
       // because it can fire at any stage.
       pending_leads:    { dot: '#3d8da0', label: 'Stage 1: New widget submissions',       items: [], action: 'lead_action',  cls: 'pending' },
-      release_why:      { dot: '#d97706', label: 'Full Report · WHY: ready to open the form',   items: [], action: 'release',      cls: 'release' },
-      awaiting_consult: { dot: '#3b82f6', label: 'Full Report · form: ready to record consultation', items: [], action: 'open_consult', cls: 'consult' },
+      release_why:      { dot: '#d97706', label: rn('paid', 'Full Report') + ' · WHY: ready to open the form',   items: [], action: 'release',      cls: 'release' },
+      awaiting_consult: { dot: '#3b82f6', label: rn('paid', 'Full Report') + ' · form: ready to record consultation', items: [], action: 'open_consult', cls: 'consult' },
       needs_attention:  { dot: '#dc2626', label: 'Needs attention',                              items: [], action: 'view_timeline', cls: 'attn' },
+      // v0.49.02 (plan 14 fix C8) — a six-week block that waits for the practitioner (server flag, switch on only).
+      fc_review:        { dot: '#3d8da0', label: 'Six-week Flight Plan',                         items: [], action: 'fc_review',     cls: 'fc' },
     };
 
     list.forEach(function (c) {
       if (c.status === 'awaiting_why_release') groups.release_why.items.push(c);
       else if (c.status === 'awaiting_consult') groups.awaiting_consult.items.push(c);
       else if (c.status === 'needs_attention')   groups.needs_attention.items.push(c);
+      if (c.fc_review_due) groups.fc_review.items.push(c);
     });
     // Pending leads come from a separate state slice (different REST
     // endpoint), so they slot in here rather than in the .forEach above.
@@ -1007,7 +1012,7 @@
     });
 
     var body = state.actionQueueEl.querySelector('[data-role="body"]');
-    var total = groups.pending_leads.items.length + groups.release_why.items.length + groups.awaiting_consult.items.length + groups.needs_attention.items.length;
+    var total = groups.pending_leads.items.length + groups.release_why.items.length + groups.awaiting_consult.items.length + groups.needs_attention.items.length + groups.fc_review.items.length;
 
     // v0.22.25 — header count pill stays in sync with the body. Always
     // visible while collapsed so the practitioner sees "(5)" at a glance.
@@ -1056,17 +1061,20 @@
         // that left the queue are dropped so the count stays honest.
         // v0.48.16 — shown only from state.bulkMin pending leads (10), with
         // "Reject selected" beside it; under that the queue is as before.
-        var bulkOn = bulkControlsVisible(g.items.length, state.bulkMin);
+        // v0.49.02 (plan 14 fix A2) — an admin's list also holds other practitioners' leads (own === false):
+        // no tick box for those, so bulk counts and acts on the caller's own leads only.
+        var ownLeads = g.items.filter(function (lead) { return lead.own !== false; });
+        var bulkOn = bulkControlsVisible(ownLeads.length, state.bulkMin);
         var liveIds = {};
-        if (bulkOn) g.items.forEach(function (lead) { liveIds[lead.id] = true; });
+        if (bulkOn) ownLeads.forEach(function (lead) { liveIds[lead.id] = true; });
         Object.keys(_selectedLeads).forEach(function (id) { if (!liveIds[id]) delete _selectedLeads[id]; });
         html += '<div class="hdlv2-aq-group hdlv2-aq-group-' + g.cls + '">'
           +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-dot" style="background:' + g.dot + '"></span><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span>'
-          +     (bulkOn ? '<span class="hdlv2-aq-bulk">' + bulkBarHtml(g.items.length) + '</span>' : '')
+          +     (bulkOn ? '<span class="hdlv2-aq-bulk">' + bulkBarHtml(ownLeads.length) + '</span>' : '')
           +   '</div>'
           +   '<ul class="hdlv2-aq-list">';
         g.items.forEach(function (lead) {
-          html += renderPendingLeadAQRow(lead, bulkOn);
+          html += renderPendingLeadAQRow(lead, bulkOn && lead.own !== false);
         });
         html += '</ul></div>';
         return;
@@ -1130,6 +1138,7 @@
       // v0.47.83 — server-built location string ("Texas, US"); empty for
       // legacy/geo-blocked leads, which render exactly as before.
       +     (lead.location ? ' &middot; 📍 ' + esc(lead.location) : '')
+      +     (lead.own === false && lead.owner_name ? ' &middot; for ' + esc(lead.owner_name) : '')
       +   '</div>'
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + esc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
@@ -1450,14 +1459,14 @@
       : '<div class="hdlv2-pending-detail-empty">No Stage-1 answer detail was captured for this lead.</div>';
 
     return '<div class="hdlv2-pending-detail">'
-      + '<div class="hdlv2-pending-detail-note">Pre-confirmation lead — not yet an account. Confirm to provision the client and send their Full Report link.</div>'
+      + '<div class="hdlv2-pending-detail-note">Pre-confirmation lead — not yet an account. Confirm to provision the client and send their ' + rn('paid', 'Full Report') + ' link.</div>'
       + contact + answers
       + '</div>';
   }
 
   function renderActionQueueButton(action, c) {
     if (action === 'release') {
-      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-release" data-aq="release" data-progress-id="' + esc(c.progress_id || 0) + '" data-user-id="' + esc(c.user_id) + '">Open the Full Report form</button>';
+      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-release" data-aq="release" data-progress-id="' + esc(c.progress_id || 0) + '" data-user-id="' + esc(c.user_id) + '">Open the ' + rn('paid', 'Full Report') + ' form</button>';
     }
     if (action === 'open_consult') {
       var url = CFG.consultation_url + '?progress_id=' + encodeURIComponent(c.progress_id || 0);
@@ -1466,6 +1475,9 @@
     if (action === 'view_timeline') {
       return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">View timeline</button>';
     }
+    if (action === 'fc_review') {
+      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">Open</button>';
+    }
     return '';
   }
 
@@ -1473,9 +1485,10 @@
     // v0.22.51 — Quim 2026-04-28: spell out where the data is + what the
     // button does. Render path: buildActionMeta() → innerHTML concat at line
     // ~413, so <strong> renders. Static string only — no esc() needed.
-    if (action === 'release')       return 'Their WHY data was sent to your email. <strong>Practitioner Action:</strong> Open the Full Report form.';
-    if (action === 'open_consult')  return 'Full Report form complete — record your consultation notes';
+    if (action === 'release')       return 'Their WHY data was sent to your email. <strong>Practitioner Action:</strong> Open the ' + rn('paid', 'Full Report') + ' form.';
+    if (action === 'open_consult')  return rn('paid', 'Full Report') + ' form complete — record your consultation notes';
     if (action === 'view_timeline' && c.reasons && c.reasons.length) return esc(c.reasons[0]);
+    if (action === 'fc_review')     return 'Six-week review ready';
     return '';
   }
 
@@ -1489,12 +1502,12 @@
         // v0.20.10 — themed modal instead of browser-native confirm().
         var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
           ? window.HDLV2UI.confirm({
-              title: 'Open the Full Report form for ' + stub.name + '?',
-              body: 'This emails them the link to the Full Report form and cannot be undone.',
+              title: 'Open the ' + rn('paid', 'Full Report') + ' form for ' + stub.name + '?',
+              body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
               confirmLabel: 'Yes, send invite',
               cancelLabel: 'Cancel'
             })
-          : Promise.resolve(window.confirm('Open the Full Report form for ' + stub.name + '?\n\nThis emails them the link to the Full Report form and cannot be undone.'));
+          : Promise.resolve(window.confirm('Open the ' + rn('paid', 'Full Report') + ' form for ' + stub.name + '?\n\nThis emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.'));
         ask.then(function (ok) {
           if (!ok) return;
           releaseFromQueue(btn, stub);
@@ -1917,7 +1930,7 @@
     var dots = deriveJourneyState(c);
     var wrap = document.createElement('span');
     wrap.className = 'hdlv2-mini-stages';
-    wrap.title = 'Stage 1 · Full Report · WHY · Full Report · form · Consultation · Final · Weekly Flight Plan';
+    wrap.title = 'Stage 1 · ' + rn('paid', 'Full Report') + ' · WHY · ' + rn('paid', 'Full Report') + ' · form · Consultation · Final · Weekly Flight Plan';
     // Hash for reconcileRows() so idle polls don't re-render the strip.
     wrap.setAttribute('data-state-hash', (c.status || '') + '|' + (c.has_final_report ? '1' : '0'));
     var html = '';
@@ -2149,10 +2162,10 @@
     if (c.status === 'awaiting_why_release' && c.progress_id) {
       actionBanner = '<div class="hdlv2-action-banner" data-kind="release-why">'
         + '<div class="hdlv2-action-banner-text">'
-        + '<strong>Ready to open the Full Report form for this client</strong>'
-        + '<span>Your client submitted their WHY profile. Release the gate to email them the link to the Full Report form.</span>'
+        + '<strong>Ready to open the ' + rn('paid', 'Full Report') + ' form for this client</strong>'
+        + '<span>Your client submitted their WHY profile. Release the gate to email them the link to the ' + rn('paid', 'Full Report') + ' form.</span>'
         + '</div>'
-        + '<button type="button" class="hdlv2-release-why-btn" data-progress-id="' + c.progress_id + '">Open the Full Report form</button>'
+        + '<button type="button" class="hdlv2-release-why-btn" data-progress-id="' + c.progress_id + '">Open the ' + rn('paid', 'Full Report') + ' form</button>'
         + '</div>';
     }
 
@@ -2255,16 +2268,71 @@
     slot.innerHTML = '<div class="cdp-products" aria-hidden="true">'
       + new Array(6).join('<span class="hdlv2-skel cdp-skel-tile"></span>') + '</div>';
     panel.insertBefore(slot, panel.firstChild);
-    fetch(CFG.api_base + '/dashboard/client/' + encodeURIComponent(c.user_id) + '/products', {
-      headers: { 'X-WP-Nonce': CFG.nonce }, credentials: 'same-origin', cache: 'no-store'
-    })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.products_html) { slot.remove(); return; }
-        slot.innerHTML = j.products_html;
-        slot.removeAttribute('aria-busy');
+    function load() {
+      fetch(CFG.api_base + '/dashboard/client/' + encodeURIComponent(c.user_id) + '/products', {
+        headers: { 'X-WP-Nonce': CFG.nonce }, credentials: 'same-origin', cache: 'no-store'
       })
-      .catch(function () { slot.remove(); });
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.products_html) { slot.remove(); return; }
+          slot.innerHTML = j.products_html;
+          slot.removeAttribute('aria-busy');
+          bindTimelineGrant(slot, load);
+        })
+        .catch(function () { slot.remove(); });
+    }
+    load();
+  }
+
+  // v0.49.00 (plan 14 A4) — the Timeline grant under the client's tiles (server-built, only with
+  // hdlv2_ff_access_gate on). v0.49.01 (plan 14 C7) — the six-week Flight Plan's control beside it
+  // (hdlv2_ff_flight_cycle). Both ask in two steps on the page: the button asks, "Yes, …" sends,
+  // "Cancel" puts it back. On success the tiles are fetched again, so tiles and controls show the new state.
+  function bindTimelineGrant(slot, reload) {
+    var box = slot.querySelector('.hdlv2-tl-grant:not(.hdlv2-fc-panel)');
+    if (box) {
+      var btn = box.querySelector('[data-tl-grant]');
+      var action = btn.getAttribute('data-tl-grant');
+      twoStep(box, btn, action === 'give' ? 'Yes, give access' : 'Yes, take it back', '/timeline-access/' + action,
+        { progress_id: parseInt(box.getAttribute('data-progress-id'), 10) }, reload);
+    }
+    var fc = slot.querySelector('.hdlv2-fc-panel');
+    if (fc) {
+      var fcBtn = fc.querySelector('[data-fc-action]');
+      var fcAction = fcBtn.getAttribute('data-fc-action');
+      twoStep(fc, fcBtn, fcAction === 'pause' ? 'Yes, pause' : 'Yes, start', '/flight-cycle/' + fcAction,
+        { client_id: parseInt(fc.getAttribute('data-client-id'), 10) }, reload, fcBtn.getAttribute('data-fc-confirm'));
+    }
+  }
+
+  // askLine (v0.49.02, plan 14 fix C11): what "Yes" will do, shown in the status line while it asks.
+  function twoStep(box, btn, yesLabel, path, body, reload, askLine) {
+    var line = box.querySelector('.hdlv2-tl-grant-line');
+    btn.addEventListener('click', function () {
+      var was = line.textContent;
+      if (askLine) line.textContent = askLine;
+      var ask = document.createElement('span');
+      ask.className = 'hdlv2-tl-grant-ask';
+      ask.innerHTML = '<button type="button" class="hdlv2-tl-grant-btn is-yes">' + esc(yesLabel) + '</button>'
+        + '<button type="button" class="hdlv2-tl-grant-btn is-cancel">Cancel</button>';
+      btn.hidden = true;
+      box.appendChild(ask);
+      var yes = ask.querySelector('.is-yes');
+      yes.focus();
+      ask.querySelector('.is-cancel').addEventListener('click', function () { ask.remove(); line.textContent = was; btn.hidden = false; btn.focus(); });
+      yes.addEventListener('click', function () {
+        yes.disabled = true;
+        line.textContent = 'Saving\u2026';
+        fetch(CFG.api_base + path, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+          body: JSON.stringify(body)
+        })
+          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+          .then(function () { reload(); })
+          .catch(function () { line.textContent = 'Could not save. Try again.'; ask.remove(); btn.hidden = false; btn.focus(); });
+      });
+    });
   }
 
   // v0.41.19 — single source of truth for tab markup. The status arg is one
@@ -2371,7 +2439,7 @@
       var rate = null, source = '';
       if (data) {
         if (data.stage3 && typeof data.stage3.rate === 'number') {
-          rate = data.stage3.rate; source = 'From the Full Report form';
+          rate = data.stage3.rate; source = 'From the ' + rn('paid', 'Full Report') + ' form';
         } else if (data.stage1 && typeof data.stage1.rate === 'number') {
           rate = data.stage1.rate; source = 'From Stage 1 quick rate';
         }
@@ -2442,7 +2510,7 @@
           nSub.textContent = 'Week 12 · in 12 weeks';
         } else {
           nVal.textContent = '—';
-          nSub.textContent = 'Set by Final report';
+          nSub.textContent = 'Set by ' + rn('consultation', 'Final report');
         }
       }
     });
@@ -2472,12 +2540,12 @@
     // v0.20.10 — themed modal instead of browser-native confirm().
     var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
       ? window.HDLV2UI.confirm({
-          title: 'Open the Full Report form for ' + (c.name || c.email) + '?',
-          body: 'This emails them the link to the Full Report form and cannot be undone.',
+          title: 'Open the ' + rn('paid', 'Full Report') + ' form for ' + (c.name || c.email) + '?',
+          body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
           confirmLabel: 'Yes, send invite',
           cancelLabel: 'Cancel'
         })
-      : Promise.resolve(window.confirm('Open the Full Report form for ' + (c.name || c.email) + '?\n\nThis emails them the link to the Full Report form and cannot be undone.'));
+      : Promise.resolve(window.confirm('Open the ' + rn('paid', 'Full Report') + ' form for ' + (c.name || c.email) + '?\n\nThis emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.'));
     ask.then(function (confirmed) {
       if (!confirmed) return;
       _doReleaseWhy(c, btn, panel);
@@ -2508,10 +2576,10 @@
         var banner = panel.querySelector('.hdlv2-action-banner');
         if (banner) {
           banner.classList.add('hdlv2-action-banner-done');
-          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>WHY released</strong><span>Client has been emailed the link to the Full Report form.</span></div>';
+          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>WHY released</strong><span>Client has been emailed the link to the ' + rn('paid', 'Full Report') + ' form.</span></div>';
         }
         c.status = 'stage3_in_progress';
-        c.label = 'Full Report form in progress';
+        c.label = rn('paid', 'Full Report') + ' form in progress';
         c.why_released = 1;
       })
       .catch(function () {
@@ -2678,7 +2746,7 @@
     fetchClientRecord(c).then(function (data) {
       var s2 = data && data.stage2;
       if (!s2) {
-        target.innerHTML = '<div class="hdlv2-detail-empty">Client hasn’t completed the Full Report WHY yet.</div>';
+        target.innerHTML = '<div class="hdlv2-detail-empty">Client hasn’t completed the ' + rn('paid', 'Full Report') + ' WHY yet.</div>';
         return;
       }
 
@@ -2724,8 +2792,8 @@
         choices = '<div class="hdlv2-why-choices">'
           + '<div class="hdlv2-score-group"><h4>What they chose</h4>' + picked + '</div>'
           + '<div class="hdlv2-score-group"><h4>Abilities their choices depend on</h4>' + abilities
-          +   '<div class="hdlv2-consult-caption">Need is out of 5: 5 means every choice leans on the ability fully. Scores are out of 5, averaged from the answers listed. They are not a test of the ability itself. Stage 1 answers run 1 to 5, Full Report form answers 0 to 5. The projection to 90 uses published average losses for each ability, age and sex (about 5 to 34% a decade): an estimate.'
-          +     (s2.choices.stage3_done ? '' : ' Full Report form not finished: based on Stage 1 answers only.') + '</div>'
+          +   '<div class="hdlv2-consult-caption">Need is out of 5: 5 means every choice leans on the ability fully. Scores are out of 5, averaged from the answers listed. They are not a test of the ability itself. Stage 1 answers run 1 to 5, ' + rn('paid', 'Full Report') + ' form answers 0 to 5. The projection to 90 uses published average losses for each ability, age and sex (about 5 to 34% a decade): an estimate.'
+          +     (s2.choices.stage3_done ? '' : ' ' + rn('paid', 'Full Report') + ' form not finished: based on Stage 1 answers only.') + '</div>'
           + '</div>'
           + '</div>';
       }
@@ -2740,7 +2808,7 @@
           +   '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
           +   '<div class="hdlv2-dl-doc-body">'
           +     '<span class="hdlv2-dl-doc-title">WHY Profile</span>'
-          +     '<span class="hdlv2-dl-doc-meta">Full Report WHY &middot; practitioner copy &mdash; not sent to the client</span>'
+          +     '<span class="hdlv2-dl-doc-meta">' + rn('paid', 'Full Report') + ' WHY &middot; practitioner copy &mdash; not sent to the client</span>'
           +   '</div>'
           +   '<a class="hdlv2-dl-btn" href="' + esc(s2.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
           + '</div>'
@@ -2768,7 +2836,7 @@
     fetchClientRecord(c).then(function (data) {
       var s3 = data && data.stage3;
       if (!s3 || !s3.completed_at) {
-        target.innerHTML = '<div class="hdlv2-detail-empty">Client hasn’t completed the Full Report form yet.</div>';
+        target.innerHTML = '<div class="hdlv2-detail-empty">Client hasn’t completed the ' + rn('paid', 'Full Report') + ' form yet.</div>';
         return;
       }
 
@@ -2943,7 +3011,7 @@
       var meds = (s3.medications         || '').trim();
       var cond = (s3.existing_conditions || '').trim();
       var hbBlock = (fh || meds || cond)
-        ? '<h4 class="hdlv2-hb-section-h">Health Background<span class="hdlv2-hb-note">Optional &middot; client free-text &middot; not scored &middot; woven into Claude draft</span></h4>'
+        ? '<h4 class="hdlv2-hb-section-h">Health Background<span class="hdlv2-hb-note">Optional &middot; client free-text &middot; not scored &middot; woven into the ' + rn('paid', 'Full Report') + '</span></h4>'
           + '<div class="hdlv2-hb-grid">'
           +   hbCard('Family history',                  fh,   iconHistory)
           +   hbCard('Current medications',             meds, iconMeds)
@@ -2960,8 +3028,8 @@
         ? '<div class="hdlv2-dl-doc hdlv2-dl-doc--stack">'
           +   '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
           +   '<div class="hdlv2-dl-doc-body">'
-          +     '<span class="hdlv2-dl-doc-title">Draft Report</span>'
-          +     '<span class="hdlv2-dl-doc-meta">Draft after the Full Report form &middot; the same PDF emailed to the client</span>'
+          +     '<span class="hdlv2-dl-doc-title">' + rn('paid', 'Full Report') + '</span>'
+          +     '<span class="hdlv2-dl-doc-meta">Made after the ' + rn('paid', 'Full Report') + ' form &middot; the same PDF emailed to the client</span>'
           +   '</div>'
           +   '<a class="hdlv2-dl-btn" href="' + esc(s3.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
           + '</div>'
@@ -2985,7 +3053,7 @@
       var f = data && data.final;
       if (!f || !f.has_report) {
         target.innerHTML = '<div class="hdlv2-detail-empty">'
-          + 'Trajectory Plan hasn’t been generated yet. Open the Consultation tab and click <strong>Generate Trajectory Plan</strong> after reviewing the draft.'
+          + rn('consultation', 'Trajectory Plan') + ' hasn’t been generated yet. Open the Consultation tab and click <strong>Generate ' + rn('consultation', 'Trajectory Plan') + '</strong> after reviewing the ' + rn('paid', 'Full Report') + '.'
           + '</div>';
         return;
       }
@@ -3009,7 +3077,7 @@
         + '<div class="hdlv2-dl-doc">'
         +   '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
         +   '<div class="hdlv2-dl-doc-body">'
-        +     '<span class="hdlv2-dl-doc-title">Trajectory Plan</span>'
+        +     '<span class="hdlv2-dl-doc-title">' + rn('consultation', 'Trajectory Plan') + '</span>'
         +     '<span class="hdlv2-dl-doc-meta">Final client report &middot; Generated ' + esc(formatDate(f.generated_at)) + '</span>'
         +     (f.pdf_url ? '' : '<span class="hdlv2-dl-doc-meta">The PDF has been emailed to ' + esc(c.name || 'the client') + ' and to you.</span>')
         +   '</div>'
@@ -3030,7 +3098,7 @@
   // mid-poll (btn.isConnected).
   function loadFlightNotes(c, target) {
     if (deriveJourneyState(c)[2] !== 'done') {
-      target.innerHTML = '<div class="hdlv2-detail-empty">Flight Notes are prepared once the Full Report form is complete.</div>';
+      target.innerHTML = '<div class="hdlv2-detail-empty">Flight Notes are prepared once the ' + rn('paid', 'Full Report') + ' form is complete.</div>';
       return;
     }
     // B11.1 → v0.46.51 — same document card as the Stage-2/3/Final download
@@ -3201,7 +3269,7 @@
     var iris = irisConsultationHtml(c);
     var html;
     if (!c.progress_id) {
-      html = '<div class="hdlv2-detail-empty">No consultation record yet. The client needs to complete the Full Report form first.</div>';
+      html = '<div class="hdlv2-detail-empty">No consultation record yet. The client needs to complete the ' + rn('paid', 'Full Report') + ' form first.</div>';
     } else {
       var url = CFG.consultation_url + '?progress_id=' + c.progress_id;
       // v0.24.3 — the post-Final read-only fork is gone. Both states
@@ -3290,7 +3358,7 @@
         + '<h3>Awaiting self-report</h3>'
         + '<p class="hdlv2-auto-consult-empty">'
         + 'This automation-tier client has been provisioned but has not yet submitted their self-reported answers. '
-        + 'They\'ll receive their Trajectory Plan automatically once they complete the assessment and submit.'
+        + 'They\'ll receive their ' + rn('consultation', 'Trajectory Plan') + ' automatically once they complete the assessment and submit.'
         + '</p>'
         + '</div>';
       return;
@@ -3301,7 +3369,7 @@
       + '<h3>Self-reported data</h3>'
       + '<p class="hdlv2-auto-consult-meta">Submitted ' + esc(auto.submitted_at) + '</p>'
       + '<div class="hdlv2-auto-consult-body">' + esc(auto.body_text) + '</div>'
-      + '<p class="hdlv2-auto-consult-footer">Final report sent automatically. No practitioner finalisation required.</p>'
+      + '<p class="hdlv2-auto-consult-footer">' + rn('consultation', 'Final report') + ' sent automatically. No practitioner finalisation required.</p>'
       + '</div>';
   }
 
@@ -3429,7 +3497,7 @@
       +   '<select class="hdlv2-stalled-select" data-filter="stage" aria-label="Filter by stage reached">'
       +     '<option value="any">Any stage</option>'
       +     '<option value="1">Stage 1 only</option>'
-      +     '<option value="2">Full Report · WHY</option>'
+      +     '<option value="2">' + rn('paid', 'Full Report') + ' · WHY</option>'
       +   '</select></label>'
       + '<label class="hdlv2-stalled-field"><span class="hdlv2-stalled-flabel">Last reply</span>'
       +   '<select class="hdlv2-stalled-select" data-filter="quiet" aria-label="Filter by time since last reply">'
@@ -3566,9 +3634,9 @@
     }
     if (st === 'low_data') {
       return progressJourneyCard(
-        'Completed Stage 1 · Full Report not started',
-        'This client finished their Stage 1 quick insight — their pace-of-ageing result and 9-question answers are in the Stage 1 tab. They haven’t started the Full Report (their WHY) yet. Effort-vs-outcomes tracking begins once they complete the Full Report form and receive their first Weekly Flight Plan.',
-        'Stage 1 ✓ · awaiting the Full Report'
+        'Completed Stage 1 · ' + rn('paid', 'Full Report') + ' not started',
+        'This client finished their Stage 1 quick insight — their pace-of-ageing result and 9-question answers are in the Stage 1 tab. They haven’t started the ' + rn('paid', 'Full Report') + ' (their WHY) yet. Effort-vs-outcomes tracking begins once they complete the ' + rn('paid', 'Full Report') + ' form and receive their first Weekly Flight Plan.',
+        'Stage 1 ✓ · awaiting the ' + rn('paid', 'Full Report')
       );
     }
     return '';
@@ -4552,6 +4620,21 @@
       '.hdlv2-aq-selectall input, .hdlv2-aq-check { width:16px; height:16px; margin:0; accent-color:#3d8da0; cursor:pointer; }',
       '.hdlv2-aq-btn-bulk { padding:5px 11px; font-size:12px; border:1px solid #3d8da0; background:#3d8da0; color:#fff; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
       '.hdlv2-aq-btn-bulk:disabled { opacity:0.5; cursor:default; }',
+      // v0.49.00 (plan 14 A4) — the Timeline grant control under the client's tiles.
+      '.hdlv2-tl-grant { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0 16px; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-tl-grant-line { margin:0; font-size:13px; color:#2c3e50; }',
+      '.hdlv2-tl-grant-ask { display:inline-flex; flex-wrap:wrap; gap:8px; }',
+      '.hdlv2-tl-grant-btn { min-height:32px; padding:6px 14px; font-size:13px; border:1px solid #3d8da0; background:#fff; color:#3d8da0; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
+      '.hdlv2-tl-grant-btn:hover { border-color:#004F59; color:#004F59; }',
+      '.hdlv2-tl-grant-btn.is-yes { background:#3d8da0; color:#fff; }',
+      '.hdlv2-tl-grant-btn.is-yes:hover { background:#004F59; border-color:#004F59; color:#fff; }',
+      '.hdlv2-tl-grant-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
+      '.hdlv2-tl-grant-btn:disabled { opacity:0.5; cursor:default; }',
+      // v0.49.01 (plan 14 C7) — the six-week control: its last review folds open under the line.
+      '.hdlv2-fc-review { flex-basis:100%; font-size:13px; color:#2c3e50; }',
+      '.hdlv2-fc-review summary { cursor:pointer; color:#3d8da0; font-weight:600; }',
+      '.hdlv2-fc-review summary:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
+      '.hdlv2-fc-review p { margin:6px 0 0; line-height:1.6; max-width:640px; }',
       // v0.48.16 — Reject selected / Cancel wear the single Reject's colours; the inline question line.
       // Scoped under the banner: its outline-pill rule (.hdlv2-aq-banner .hdlv2-aq-btn) is more specific than a bare class.
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk { background:#3d8da0; color:#fff; border-color:#3d8da0; }',

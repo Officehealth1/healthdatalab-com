@@ -30,10 +30,12 @@ function set_transient( $k, $v, $ttl = 0 ) { $GLOBALS['transients'][ $k ] = $v; 
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 function get_option( $k, $d = false ) { return $GLOBALS['options'][ $k ] ?? $d; }
 function update_option( $k, $v ) { return true; }
-function apply_filters( $tag, $value ) { return $value; }
+// A suite may pin a filter's answer in $GLOBALS['filter_values'][ $tag ]; otherwise the value passes through.
+function apply_filters( $tag, $value ) { return array_key_exists( $tag, $GLOBALS['filter_values'] ?? array() ) ? $GLOBALS['filter_values'][ $tag ] : $value; }
 function do_action() {}
-function add_action() {}
-function add_filter() {}
+// Recorded, never run here: a suite that needs a hook to fire runs $GLOBALS['hooked'] itself.
+function add_action( $tag = '', $cb = null, $priority = 10 ) { $GLOBALS['hooked'][ $tag ][] = array( $cb, $priority ); }
+function add_filter( $tag = '', $cb = null, $priority = 10 ) { $GLOBALS['hooked'][ $tag ][] = array( $cb, $priority ); }
 function add_shortcode() {}
 function register_rest_route() {}
 function current_time( $fmt, $gmt = 0 ) {
@@ -49,7 +51,9 @@ function sanitize_text_field( $x ) {
     $x = preg_replace( '/[\r\n\t ]+/', ' ', $x );
     return trim( $x );
 }
-function sanitize_email( $x ) { return is_string( $x ) ? trim( $x ) : ''; }
+if ( ! function_exists( 'sanitize_email' ) ) { // plan 67 addendum 1: a scenario may load WordPress's own first
+    function sanitize_email( $x ) { return is_string( $x ) ? trim( $x ) : ''; }
+}
 function is_email( $x ) { return is_string( $x ) && filter_var( $x, FILTER_VALIDATE_EMAIL ) !== false; }
 function sanitize_user( $x, $strict = false ) { return preg_replace( '/[^a-z0-9_]/', '', strtolower( (string) $x ) ); }
 function absint( $x ) { return abs( (int) $x ); }
@@ -65,9 +69,9 @@ function site_url( $p = '' ) { return 'https://stby.example.test' . $p; }
 function get_current_user_id() { return $GLOBALS['current_user_id']; }
 function email_exists( $e ) { return $GLOBALS['email_users'][ strtolower( $e ) ] ?? false; } // v0.48.24: set per test
 function wp_insert_user( $a ) { return 901; }
-function update_user_meta() { return true; }
+function update_user_meta( ...$a ) { if ( ! empty( $GLOBALS['meta_write_fails'] ) ) return false; $GLOBALS['meta_writes'][] = array( 'update', $a ); return true; } // plan 2k: recorded; meta_write_fails makes it fail
 function get_user_meta( $uid, $k = '', $single = false ) { return $GLOBALS['usermeta'][ $uid ][ $k ] ?? ''; }
-function delete_user_meta() { return true; }
+function delete_user_meta( ...$a ) { $GLOBALS['meta_writes'][] = array( 'delete', $a ); return true; }
 function get_userdata( $id ) {
     $u = new stdClass();
     $u->ID = $id; $u->display_name = 'Prac ' . $id; $u->user_email = 'prac' . $id . '@example.test';
@@ -378,6 +382,7 @@ function nothing_recorded( $wpdb ) {
 /** Load the real sources the scenarios drive. */
 function load_sources() {
     $ROOT = __DIR__ . '/../../';
+    require_once dirname( __DIR__, 2 ) . '/includes/class-hdlv2-report-names.php'; // v0.48.96: the report names
     foreach ( array(
         'includes/sprint-1/class-hdlv2-offer.php',
         'includes/sprint-2/class-hdlv2-email-templates.php',

@@ -122,7 +122,7 @@ class HDLV2_Client_Draft_View {
             return rest_ensure_response( array(
                 'status'  => 'incomplete',
                 'type'    => 'draft',
-                'message' => 'Complete your full assessment to see your draft report.',
+                'message' => 'Complete your full assessment to see your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . '.',
             ) );
         }
 
@@ -235,6 +235,10 @@ class HDLV2_Client_Draft_View {
             // practitioner consultation panel (both read this rest_get_draft calc).
             'metabolic' => HDLV2_Rate_Calculator::metabolic_signal( $calc_source['scores'] ?? array(), $calc_source ),
         );
+        // v0.48.79 (M39; hdlv2_ff_empty_values) — the chart inputs left empty, named once under the chart.
+        if ( get_option( 'hdlv2_ff_empty_values', false ) ) {
+            $calc['not_provided'] = HDLV2_Final_Report::inputs_not_provided( $calc['scores'] );
+        }
 
         // Practitioner info
         $prac_name     = '';
@@ -412,10 +416,10 @@ class HDLV2_Client_Draft_View {
             true
         );
 
-        wp_localize_script( 'hdlv2-draft-report', 'HDLV2_DRAFT_REPORT', array(
+        wp_localize_script( 'hdlv2-draft-report', 'HDLV2_DRAFT_REPORT', HDLV2_Report_Names::config( array(
             'rest_url' => esc_url_raw( rest_url( 'hdl-v2/v1/reports/draft' ) ),
             'nonce'    => wp_create_nonce( 'wp_rest' ),
-        ) );
+        ) ) );
 
         wp_enqueue_style(
             'hdlv2-draft-report',
@@ -468,7 +472,7 @@ class HDLV2_Client_Draft_View {
                     wp_localize_script( 'hdlv2-client-nav-bar', 'hdlv2_nav_bar', array(
                         'clients_url' => home_url( '/clients/' ),
                         'client_name' => $nav_client_name,
-                        'page_label'  => 'Trajectory Plan',
+                        'page_label'  => HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ),
                         'api_base'    => rest_url( 'hdl-v2/v1' ),
                         'nonce'       => wp_create_nonce( 'wp_rest' ),
                     ) );
@@ -481,7 +485,7 @@ class HDLV2_Client_Draft_View {
         <div id="hdlv2-draft-report-root" class="hdlv2-dr">
             <div class="hdlv2-dr-loading" data-hdlv2-state="loading">
                 <div class="hdlv2-dr-loading-icon"></div>
-                <h3>Preparing your draft report</h3>
+                <h3>Preparing your <?php echo esc_html( HDLV2_Report_Names::say( 'paid', 'Full Report' ) ); ?></h3>
                 <p>We're running your results through our analysis<span class="hdlv2-dr-loading-dots"></span></p>
                 <p style="font-size:12px;color:#888;margin-top:16px;">This usually takes 20 – 60 seconds.</p>
             </div>

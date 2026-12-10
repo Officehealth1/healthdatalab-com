@@ -10,6 +10,15 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class HDLV2_Checkin {
 
+    /**
+     * v0.49.02 (plan 14 fix C6) — the two flags the system writes itself; every other flag comes from the
+     * client's own words (the AI summary). The six-week block reads these to tell the two apart. The texts
+     * are the ones stored since before 0.49, so nothing stored changes.
+     */
+    const FLAG_LOW_ADHERENCE   = 'Low adherence for 2+ consecutive weeks';
+    const FLAG_MISSED_CHECKINS = 'Missed check-ins';
+    const SYSTEM_FLAGS         = array( self::FLAG_LOW_ADHERENCE, self::FLAG_MISSED_CHECKINS );
+
     private static $instance = null;
     public static function get_instance() {
         if ( null === self::$instance ) self::$instance = new self();
@@ -101,6 +110,12 @@ class HDLV2_Checkin {
         $params   = $request->get_json_params();
         $progress = $this->get_progress_from_token( $params['token'] ?? '' );
         if ( is_wp_error( $progress ) ) return $progress;
+
+        // v0.49.01 (plan 14 C6) — with the six-week switch on, a confirmed week is not sent again: a second
+        // send turned the row back to draft and a second confirm re-ran every effect. Before the AI call.
+        if ( class_exists( 'HDLV2_Flight_Cycle' ) && HDLV2_Flight_Cycle::checkin_sent( (int) $progress->client_user_id, $this->get_week_start() ) ) {
+            return new WP_Error( 'checkin_sent', "This week's check-in is already sent.", array( 'status' => 409 ) );
+        }
 
         // AI-burn idempotency: rest_submit calls Claude (Opus 4.8) for the
         // weekly check-in extraction. Without wrapping, a duplicate submission
@@ -376,7 +391,7 @@ class HDLV2_Checkin {
 
             // Both weeks ≤30% (equivalent to ≤3/10 scaled)
             if ( $prev_overall <= 30 && $curr_overall <= 30 ) {
-                $flags[] = array( 'trigger' => 'Low adherence for 2+ consecutive weeks', 'severity' => 'medium', 'detail' => sprintf( 'Current: %d%%, Previous: %d%%', $curr_overall, $prev_overall ) );
+                $flags[] = array( 'trigger' => self::FLAG_LOW_ADHERENCE, 'severity' => 'medium', 'detail' => sprintf( 'Current: %d%%, Previous: %d%%', $curr_overall, $prev_overall ) );
             }
         }
 
@@ -391,7 +406,7 @@ class HDLV2_Checkin {
         if ( $last_confirmed ) {
             $gap_weeks = floor( ( strtotime( $checkin->week_start ) - strtotime( $last_confirmed ) ) / ( 7 * DAY_IN_SECONDS ) );
             if ( $gap_weeks >= 3 ) {
-                $flags[] = array( 'trigger' => 'Missed check-ins', 'severity' => 'medium', 'detail' => sprintf( '%d weeks since last check-in', $gap_weeks ) );
+                $flags[] = array( 'trigger' => self::FLAG_MISSED_CHECKINS, 'severity' => 'medium', 'detail' => sprintf( '%d weeks since last check-in', $gap_weeks ) );
             }
         }
 
@@ -518,6 +533,20 @@ class HDLV2_Checkin {
                  . '</div>';
         }
 
+        // v0.49.00 (plan 14 A3) — with the access gate on, a client it locks sees the greyed card instead
+        // of the form. An unknown or expired link keeps today's path (the routes answer it).
+        if ( class_exists( 'HDLV2_Access' ) && HDLV2_Access::on() ) {
+            global $wpdb;
+            $gate_row = $wpdb->get_row( $wpdb->prepare(
+                "SELECT id, client_user_id, practitioner_user_id FROM {$wpdb->prefix}hdlv2_form_progress
+                 WHERE token = %s AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP() LIMIT 1",
+                $effective_token
+            ) );
+            if ( $gate_row && HDLV2_Access::OPEN !== HDLV2_Access::state( $gate_row, 'checkin', get_current_user_id() ) ) {
+                return HDLV2_Access::card( 'checkin', $gate_row );
+            }
+        }
+
         // Flight-plan page slug is configurable via filter so sites that rename
         // the page still get a working "View your Flight Plan" link post-confirm.
         $flight_plan_slug = apply_filters( 'hdlv2_flight_plan_slug', 'my-flight-plan' );
@@ -580,6 +609,10 @@ class HDLV2_Checkin {
                 $c->client_user_id, $week_start
             ) );
             if ( $exists ) continue;
+
+            // v0.49.00 (plan 14 A5) — the access gate (off = nothing read): no reminder to a client the
+            // check-in door locks; its link would only open the greyed card.
+            if ( class_exists( 'HDLV2_Access' ) && HDLV2_Access::client_door( (int) $c->client_user_id, 'checkin' ) ) continue;
 
             // Cooldown: skip if we already emailed this client within the last 3 days.
             $cooldown_key = 'hdlv2_checkin_remind_' . (int) $c->client_user_id;
@@ -737,7 +770,7 @@ class HDLV2_Checkin {
                 'client_name'        => $client_label,
                 'reasons'            => array(
                     sprintf(
-                        'Full Report · WHY submitted %d day%s ago — please review and open the Full Report form so they can continue.',
+                        HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' · WHY submitted %d day%s ago — please review and open the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form so they can continue.',
                         (int) $days_waiting,
                         $days_waiting === 1 ? '' : 's'
                     ),
@@ -769,6 +802,13 @@ class HDLV2_Checkin {
         ) );
         if ( ! $progress ) {
             return new WP_Error( 'not_found', 'Assessment not found.', array( 'status' => 404 ) );
+        }
+        // v0.49.00 (plan 14 A2) — the access gate (hdlv2_ff_access_gate; off = nothing read): a client with
+        // no final report and no plan yet gets 403 `locked` on every check-in route, so nothing is stored
+        // and a check-in never starts a plan for them.
+        $locked = class_exists( 'HDLV2_Access' ) ? HDLV2_Access::door( $progress, 'checkin', get_current_user_id() ) : null;
+        if ( $locked ) {
+            return $locked;
         }
         return $progress;
     }

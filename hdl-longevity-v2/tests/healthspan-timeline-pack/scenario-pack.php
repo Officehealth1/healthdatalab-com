@@ -36,6 +36,7 @@ $frs = array_values( array_filter( $w->invites, function ( $i ) { return 'full_r
 check( 'P2.1 seats_used 2', 2 === seats() );
 check( 'P2.2 two distinct full_report tickets, fam:<pack>:<link>, on the invitee\'s own email', 2 === count( $frs ) && $frs[0]->token !== $frs[1]->token
     && 'fam:' . $pack['id'] . ':' . $l1 === $frs[0]->external_ref && 'team+kim@irislab.com' === $frs[1]->client_email );
+check( 'P2.2b plan 53: a seat\'s Full Report tickets still run 90 days (links run 4)', 2 === count( array_filter( $frs, function ( $t ) { return abs( strtotime( $t->expires_at . ' UTC' ) - ( time() + 90 * DAY_IN_SECONDS ) ) < 60; } ) ) );
 check( 'P2.3 the links: pack_id and seat_invite_id', (int) $w->links[ $l1 ]->pack_id === $pack['id'] && (int) $w->links[ $l1 ]->seat_invite_id === (int) $frs[0]->id );
 check( 'P2.4 the pack row is locked FOR UPDATE at the yes', (bool) array_filter( $w->queries, function ( $q ) { return false !== strpos( $q, 'timeline_packs' ) && false !== strpos( $q, 'FOR UPDATE' ); } ) );
 check( 'P2.5 the mint runs outside that transaction (its START TRANSACTION would commit ours)', 0 === $w->implicit_commits );

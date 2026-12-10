@@ -148,6 +148,36 @@ class HDLV2_Stage1_Commentary {
         return $out;
     }
 
+    /**
+     * v0.49.08 (plan 16) — Matthew's picture for the result film: the thumbnail in the Stage 1
+     * e-mail and, behind hdlv2_ff_stage1_film_cover, the film's cover on the result page. One
+     * picture for the three bands. The date is in the file's name so a later picture gets a new
+     * name and no mail program shows a stale one.
+     */
+    const FILM_COVER = 'assets/images/stage1-film-cover-2026-11.jpg';
+
+    /**
+     * The picture's public address. The Stage 1 values go to Make from a cron run under WP-CLI,
+     * where WordPress writes the plugin's own address as http:// even on an https site (no
+     * request, so is_ssl() is false); the address follows the site's own instead.
+     *
+     * @return string
+     */
+    public static function film_cover_url() {
+        $url = HDLV2_PLUGIN_URL . self::FILM_COVER;
+        return 0 === strpos( (string) get_option( 'home' ), 'https://' ) ? preg_replace( '#^http://#', 'https://', $url ) : $url;
+    }
+
+    /**
+     * The cover's address for the widget's two settings payloads: there only with
+     * hdlv2_ff_stage1_film_cover on. Absent, neither payload gains a key and the page is today's.
+     *
+     * @return array
+     */
+    public static function film_cover_fields() {
+        return get_option( 'hdlv2_ff_stage1_film_cover', false ) ? array( 'film_cover_url' => self::film_cover_url() ) : array();
+    }
+
     // ──────────────────────────────────────────────────────────────
     //  PARAGRAPH 1 — HEADLINE (rate band)
     // ──────────────────────────────────────────────────────────────
@@ -301,7 +331,7 @@ class HDLV2_Stage1_Commentary {
 
         if ( ! isset( $library[ $key ] ) ) {
             // Defensive — shouldn't fire if pick_factors stays in sync with the library
-            return '<p>One of your answers points to a focus area worth attention with your practitioner in your Full Report.</p>';
+            return '<p>One of your answers points to a focus area worth attention with your practitioner in your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . '.</p>';
         }
 
         $entry = $library[ $key ];
@@ -428,7 +458,7 @@ class HDLV2_Stage1_Commentary {
 
     private static function p5_whats_next() {
         return '<p>This is a 9-question snapshot, not a verdict. Most of what shapes your rate is within your control, '
-            . 'and rates can shift inside months when the right levers move. The Full Report captures your <em>why</em> '
+            . 'and rates can shift inside months when the right levers move. The ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' captures your <em>why</em> '
             . '&mdash; the people, fears and motivations that turn knowledge into action &mdash; and turns your real '
             . 'measurements into a personalised longevity plan with your practitioner. The number you saw today is where you start.</p>';
     }
@@ -637,7 +667,7 @@ class HDLV2_Stage1_Commentary {
         if ( isset( $lib[ $key ] ) ) {
             return self::html_to_plain( $lib[ $key ]['body'] );
         }
-        return 'One of your answers points to a focus area worth attention with your practitioner in your Full Report.';
+        return 'One of your answers points to a focus area worth attention with your practitioner in your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . '.';
     }
 
     /**

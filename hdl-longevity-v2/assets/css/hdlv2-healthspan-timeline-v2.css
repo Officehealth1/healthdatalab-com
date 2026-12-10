@@ -1,0 +1,340 @@
+/* HDL V2 — Healthspan Timeline in Matthew's design, version 8 (plan 36, Part A; option hdlv2_ff_ht_design_v2).
+   The sales site's look (altituding.com DESIGN.md): Cormorant Garamond headings, Inter body and figures
+   (serif numerals read badly as data), navy ink, terracotta line icons, full-width bands, one floating panel.
+   Every selector sits under .hdlv2-ht--v2. The five stage colours are data colours and stay as Matthew drew
+   them. Buttons use the sales site's accent-dark #a84d24: white on the terracotta itself is 4.24:1 and fails.
+   Light only. One breakpoint, 940px, as the design has it. */
+
+/* Divi puts the page in its 80 % row. Today's stylesheet (not loaded on this page) widens it; the same
+   overrides, copied from hdlv2-consultation.css as today's are, here on this page only. */
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) #left-area,
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) #main-content .container > div:not(.et-l),
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) article.page{width:100% !important;max-width:100% !important;padding-right:0 !important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) #sidebar{display:none !important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .entry-content,
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .entry-content .et_pb_row{width:100% !important;max-width:100% !important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .container{width:100% !important;max-width:1400px !important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .entry-content .et_pb_section{padding-left:0;padding-right:0}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) #main-content .container{padding-top:0}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) #main-footer,
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--footer{display:none}
+
+.hdlv2-ht--v2{
+  --v2-ink:#1a202c; --v2-muted:#4a5568; --v2-navy:#1b2a4a; --v2-accent:#c45d2c; --v2-btn:#a84d24; --v2-btn-hover:#8f411e;
+  --v2-line:#e5e1da; --v2-ctl:#6b7280; --v2-focus:#1b2a4a; --v2-white:#ffffff; --v2-off:#f9f7f4;
+  --v2-band-shift:#e9f4f1; --v2-band-loved:#fbeeee;
+  --v2-g:#3fae4a; --v2-y:#e0b128; --v2-o:#e5761f; --v2-r:#c93437; --v2-x:#b4bcb9;
+  --v2-on-light:#1a202c; --v2-on-red:#ffffff;
+  --v2-yl:rgba(255,255,255,.7); /* plan 40: the fine year line inside the bars, the design's see-through white (v8 L342) */
+  /* plan 40, Matthew's call: the panel stands out with a purple line and a darker shadow, phones included; the wait
+     group is yellow with an orange line, the science group purple with a purple line. Fills and purple as he drew
+     them, the orange is the stage orange darkened to 3:1 on the yellow (tests/healthspan-timeline-v2 S1) */
+  --v2-purple:#8a6ad1; --v2-panel-shadow:0 12px 30px rgba(27,42,74,.24),0 3px 8px rgba(27,42,74,.16);
+  --v2-wait-fill:#fdf3e2; --v2-wait-line:#d9650f; --v2-sci-fill:#f3effa;
+  --v2-good:#1f6a28; /* plan 45: the weeks in each loved one's box, the invest section's own dark green (6.6:1 on white) */
+  --v2-display:"Cormorant Garamond",Georgia,serif; --v2-body:"Inter","Segoe UI",system-ui,sans-serif;
+  /* today's helpers reused on this page (depBarHtml) read these */
+  --ht-green:var(--v2-g); --ht-yellow:var(--v2-y); --ht-orange:var(--v2-o); --ht-red:var(--v2-r); --ht-grey:var(--v2-x); --ht-line:var(--v2-line); --ht-muted:var(--v2-muted);
+  box-sizing:border-box; max-width:1200px; margin:0 auto; padding:28px 24px 0;
+  font:400 17px/1.6 var(--v2-body); color:var(--v2-muted); background:var(--v2-white);
+}
+.hdlv2-ht--v2 *,.hdlv2-ht--v2 *::before,.hdlv2-ht--v2 *::after{box-sizing:inherit}
+.hdlv2-ht--v2 h1,.hdlv2-ht--v2 h2,.hdlv2-ht--v2 h3,.hdlv2-ht--v2 p,.hdlv2-ht--v2 figure,.hdlv2-ht--v2 dl,.hdlv2-ht--v2 dd,.hdlv2-ht--v2 table{margin:0;padding:0}
+.hdlv2-ht--v2 :focus-visible{outline:3px solid var(--v2-focus);outline-offset:2px}
+.hdlv2-ht--v2 b{font-weight:600;color:var(--v2-ink)}
+
+/* type */
+.hdlv2-ht--v2 h1{font:300 clamp(40px,5.6vw,64px)/1.1 var(--v2-display);color:var(--v2-ink);text-wrap:balance}
+.hdlv2-ht--v2 h1 em{font-style:normal;color:var(--v2-accent)}
+.hdlv2-ht--v2 h2{display:flex;align-items:center;gap:12px;font:400 clamp(30px,3.3vw,40px)/1.15 var(--v2-display);color:var(--v2-ink);text-wrap:balance}
+.hdlv2-ht--v2 h3{font:600 18px/1.4 var(--v2-body);color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-ico{flex:none;width:34px;height:34px;color:var(--v2-accent)}
+.hdlv2-ht--v2 .ht-sub{max-width:62ch;margin-top:12px;font-size:20px}
+.hdlv2-ht--v2 .htv2-lead{max-width:62ch;margin-top:18px;font-size:17px}
+.hdlv2-ht--v2 .htv2-note{margin-top:8px;font-size:14px}
+.hdlv2-ht--v2 .htv2-note:empty{margin:0}
+.hdlv2-ht--v2 a{color:var(--v2-navy)}
+
+/* the first paint and the links' loading row: skeletons in this page's colours */
+.hdlv2-ht--v2 .ht-skeleton{margin-top:24px}
+.hdlv2-ht--v2 .ht-skeleton div{height:120px;border-radius:12px;background:var(--v2-off)}
+.hdlv2-ht--v2 .ht-skeleton div+div{height:240px;margin-top:24px}
+.hdlv2-ht--v2 .ht-skel{height:44px;margin-top:12px;border-radius:8px;background:var(--v2-off)}
+
+/* header, the practitioner, the drawing */
+.hdlv2-ht--v2 .ht-top{padding-bottom:24px}
+.hdlv2-ht--v2 .ht-brand-wait{display:flow-root;min-height:51px}
+.hdlv2-ht--v2 .ht-brand{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase}
+.hdlv2-ht--v2 .ht-brand img{display:block;height:28px;width:auto;max-width:140px;object-fit:contain}
+/* plan 62 (Matthew's call, 12-07): the site's header band, this page only. Its one row on the page's content box, the
+   HealthDataLab logo at 40 % of today's height, the practitioner's logo (the view puts it in) at the row's end at 1.25
+   times that, both centred on the row. !important because Divi's Theme Builder rules carry it; its desktop column
+   order (1) and its clearfix ::after would otherwise put the logo first and 16 px short of the edge. */
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px;box-sizing:border-box;width:100%!important;max-width:1200px!important;min-height:60px!important;margin:0 auto!important;padding:26px 24px 0!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row::after{display:none!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row>.et_pb_column{flex:0 1 auto;order:0!important;width:auto!important;margin:0!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_column_empty{display:none!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image,body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image_wrap{width:auto!important;max-width:none!important;margin:0!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{display:block;height:27px!important;width:auto!important;max-width:none!important}
+body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{display:block;flex:0 1 auto;height:34px;width:auto;min-width:0;max-width:55%;object-fit:contain;object-position:right center;margin-left:auto}
+.hdlv2-ht--v2 .htv2-hero-img{aspect-ratio:1920/671;border-radius:18px;background:var(--v2-off) url(../images/healthspan-fork-2026-12.jpg) center/cover no-repeat}
+.hdlv2-ht--v2 .htv2-hero figcaption{margin-top:10px;font-size:15px}
+
+/* sections and the full-width bands (a spread shadow, clipped to the band's own height: no sideways scroll); plan 45, Matthew's
+   call: half as much space again above and below every title (60 to 90, 48 to 72, 34/60 to 51/90, 12 to 18 under a title) */
+.hdlv2-ht--v2 .htv2-sec{padding:90px 0}
+.hdlv2-ht--v2 #htv2-current{padding-top:72px}
+.hdlv2-ht--v2 .htv2-band-shift{background:var(--v2-band-shift);box-shadow:0 0 0 100vmax var(--v2-band-shift);clip-path:inset(0 -100vmax)}
+.hdlv2-ht--v2 .htv2-band-loved{background:var(--v2-band-loved);box-shadow:0 0 0 100vmax var(--v2-band-loved);clip-path:inset(0 -100vmax)}
+.hdlv2-ht--v2 .htv2-band-off{background:var(--v2-off);box-shadow:0 0 0 100vmax var(--v2-off);clip-path:inset(0 -100vmax);padding:51px 0 90px}
+
+/* the two columns: the panel floats beside the bands */
+.hdlv2-ht--v2 .htv2-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;column-gap:36px;align-items:start}
+.hdlv2-ht--v2 .htv2-main{grid-column:1;grid-row:1;min-width:0}
+.hdlv2-ht--v2 .htv2-side{grid-column:2;grid-row:1;position:sticky;top:16px;z-index:1;max-height:calc(100vh - 32px);overflow-y:auto;margin:64px -16px 0;padding:10px 16px 26px}
+.hdlv2-ht--v2 .htv2-card{padding:22px 20px;border:2px solid var(--v2-purple);border-radius:18px;background:var(--v2-white);box-shadow:var(--v2-panel-shadow)}
+.hdlv2-ht--v2 .htv2-card h2{font-size:28px}
+.hdlv2-ht--v2 .htv2-hint{margin-top:6px;font-size:14px}
+
+/* "Probable path" */
+.hdlv2-ht--v2 .htv2-who{margin-top:14px;font-size:15px}
+.hdlv2-ht--v2 .htv2-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 36px;margin:24px 0 12px}
+.hdlv2-ht--v2 .htv2-tile-l{display:block;font-size:14px}
+.hdlv2-ht--v2 .htv2-tv{display:block;font:400 40px/1.15 var(--v2-body);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-tv small{font-size:16px;letter-spacing:0;color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-pill::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.hdlv2-ht--v2 .htv2-facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+.hdlv2-ht--v2 .htv2-you-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.hdlv2-ht--v2 .htv2-you-in label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-hl input{border-width:2px;border-color:var(--v2-navy)}
+.hdlv2-ht--v2 .ht-wait{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--v2-off);font-size:15px;font-weight:600;color:var(--v2-ink)}
+
+/* plan 40: "Your trajectory", the report's chart engine as the report page draws it; its SVG scales by its viewBox.
+   Its figures are in a summary for screen readers, hidden from sight only. */
+.hdlv2-ht--v2 .htv2-traj-box{margin-top:18px}
+.hdlv2-ht--v2 .htv2-traj-box svg{display:block;width:100%;height:auto}
+/* plan 42: off today's pace (the view's class is-new-pace) the engine's two projections, their callouts and "Peak" fade,
+   and their legend items ("With Changes", "Without Changes", the engine's 3rd and 4th) go pale: they describe today's
+   pace only, so the new path's line and its label are all that speak for the chosen one. The engine's markup is untouched. */
+.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="red-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(4){transition:opacity .3s ease}
+.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="red-callout"]{opacity:0}
+.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box.is-new-pace [data-hdl="legend"]>:nth-child(4){opacity:.4}
+@media (prefers-reduced-motion:reduce){
+  .hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="optimistic-peak"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="green-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-line"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="pessimistic-fill"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="red-callout"],.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(3),.hdlv2-ht--v2 .htv2-traj-box [data-hdl="legend"]>:nth-child(4){transition:none}
+}
+/* plan 47: with both dashed lines on (the view's class is-two-lines), the engine's faint lines right of "Now" give way to
+   them, so one forecast is on the chart; its markup is untouched */
+.hdlv2-ht--v2 .htv2-traj-box.is-two-lines [data-hdl="band-future"]{display:none}
+.hdlv2-ht--v2 .htv2-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* bars: today's path keeps its width (barScale); labels in dark ink, white only on red */
+.hdlv2-ht--v2 .htv2-stack{margin-top:18px}
+.hdlv2-ht--v2 .htv2-lbl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin:14px 0 6px;font-size:15px}
+.hdlv2-ht--v2 .htv2-bar{position:relative;isolation:isolate;display:flex;height:34px;border-radius:7px;overflow:hidden}
+.hdlv2-ht--v2 .htv2-seg{display:flex;align-items:center;justify-content:center;flex:none;min-width:0;height:100%;overflow:hidden;background:var(--c)}
+.hdlv2-ht--v2 .htv2-seg-l{position:relative;z-index:1;font:700 13px/1 var(--v2-body);color:var(--v2-on-light)}
+.hdlv2-ht--v2 .htv2-seg-r .htv2-seg-l{color:var(--v2-on-red)}
+/* plan 40, Matthew's call: inside every bar a fine line at the end of each year and a darker one at each decade of age
+   (design v8 L342-343). The decade line marks the age printed under it, so it is the page ink: 3:1 or more on every stage
+   colour and on the purple. The years future science adds: purple stripes in the stage bars, a purple top in the lanes
+   (L718, L771); the key and each lane's label say it in words. The "Ny" labels sit above the lines, inside the bar only. */
+.hdlv2-ht--v2 .htv2-yl{position:absolute;top:0;bottom:0;left:0;width:100%;pointer-events:none;background:linear-gradient(to right,transparent calc(100% - 1px),var(--v2-yl) calc(100% - 1px)) 0 0/calc(100% / var(--n)) 100% repeat-x}
+.hdlv2-ht--v2 .htv2-dl{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--v2-ink);pointer-events:none}
+.hdlv2-ht--v2 .htv2-bar .htv2-plus{background:repeating-linear-gradient(135deg,var(--c) 0 5px,var(--v2-purple) 5px 10px)}
+.hdlv2-ht--v2 .htv2-lbar .htv2-plus{background:linear-gradient(var(--v2-purple) 0 42%,var(--c) 42%)}
+.hdlv2-ht--v2 .htv2-ages{position:relative;height:18px;margin-top:4px;font-size:11px}
+.hdlv2-ht--v2 .htv2-ages span,.hdlv2-ht--v2 .htv2-ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.hdlv2-ht--v2 .htv2-ages span:first-child,.hdlv2-ht--v2 .htv2-ruler span:first-child{transform:none}
+.hdlv2-ht--v2 .htv2-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13.5px}
+.hdlv2-ht--v2 .htv2-legend span{display:inline-flex;align-items:center;gap:6px}
+.hdlv2-ht--v2 .htv2-legend i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.hdlv2-ht--v2 .htv2-sq{display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:3px;vertical-align:-1px;background:var(--c)} /* plan 45: "Details" */
+.hdlv2-ht--v2 .htv2-cmp{margin-top:18px;font-size:18px;font-weight:500;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-more{margin-top:18px}
+.hdlv2-ht--v2 .htv2-more summary,.hdlv2-ht--v2 .htv2-acc summary{cursor:pointer;font-size:15px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-table{width:100%;margin-top:10px;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.hdlv2-ht--v2 .htv2-table th,.hdlv2-ht--v2 .htv2-table td{padding:6px 10px;border:0;border-bottom:1px solid var(--v2-line);text-align:left}
+.hdlv2-ht--v2 .htv2-table td{text-align:right;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-table thead th{font-size:13px;font-weight:700;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-dep{margin-top:36px}
+.hdlv2-ht--v2 .htv2-big{margin-top:12px;font:400 40px/1.1 var(--v2-body);letter-spacing:-.02em;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-big small{font-size:16px;letter-spacing:0;color:var(--v2-muted)}
+.hdlv2-ht--v2 .ht-depbar{display:flex;height:14px;margin:10px 0;border-radius:7px;overflow:hidden}
+.hdlv2-ht--v2 .ht-depbar i{width:var(--w);background:var(--c)}
+.hdlv2-ht--v2 .htv2-kv{display:grid;grid-template-columns:1fr auto;gap:4px 16px;max-width:460px;font-size:15px}
+.hdlv2-ht--v2 .htv2-kv dt{font-weight:400} /* the theme makes every dt bold */
+.hdlv2-ht--v2 .htv2-kv dd{font-weight:600;color:var(--v2-ink);text-align:right;font-variant-numeric:tabular-nums}
+
+/* lanes: a calendar ruler, then one lane each; year and decade lines inside every bar (above), decade ages under it */
+.hdlv2-ht--v2 .htv2-head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.hdlv2-ht--v2 .htv2-tl{margin-top:24px;overflow-x:auto}
+.hdlv2-ht--v2 .htv2-axis,.hdlv2-ht--v2 .htv2-lane{display:grid;grid-template-columns:120px minmax(0,1fr);column-gap:14px;min-width:450px} /* plan 45: no figures column; the track keeps its least width */
+.hdlv2-ht--v2 .htv2-ruler{position:relative;height:20px;font-size:12px}
+.hdlv2-ht--v2 .htv2-lane{align-items:start;padding:10px 0}
+.hdlv2-ht--v2 .htv2-ln-name b{display:block;overflow:hidden;font-size:14px;white-space:nowrap;text-overflow:ellipsis} /* one line; the whole name in title */
+.hdlv2-ht--v2 .htv2-lane-you .htv2-ln-name b{font:600 23px/1.1 var(--v2-display)}
+.hdlv2-ht--v2 .htv2-track{position:relative}
+.hdlv2-ht--v2 .htv2-lbar{position:relative;height:24px;border-radius:4px;overflow:hidden}
+.hdlv2-ht--v2 .htv2-lane-you .htv2-lbar{height:30px}
+.hdlv2-ht--v2 .htv2-ref{position:relative;height:5px;margin-top:2px}
+.hdlv2-ht--v2 .htv2-lbar .htv2-seg,.hdlv2-ht--v2 .htv2-ref .htv2-seg{position:absolute;top:0}
+.hdlv2-ht--v2 .htv2-decs{position:relative;height:14px;font-size:10px;line-height:14px}
+.hdlv2-ht--v2 .htv2-dec{position:absolute;top:0;transform:translateX(-50%)}
+/* plan 45: a small box per loved one under the lanes; one dot per full week together, in the buyer's stage colours. A stage's
+   dots are at most three blocks of the grid, each filled with repeating dots one cell apart. Plan 54 (D1, Matthew's call):
+   four boxes to a row in the main column at 1440, so 28 dots to a row (the view's DOT_ROW) at 3.5714cqw keep the dot's
+   size (about 6 px, as 40 at 2.5cqw in the wider box); on a phone two to a row, the same dot size */
+.hdlv2-ht--v2 .htv2-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:20px}
+.hdlv2-ht--v2 .htv2-box{container-type:inline-size;padding:12px 14px;border-radius:12px;background:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-box-name{display:block;overflow:hidden;font-size:14px;white-space:nowrap;text-overflow:ellipsis}
+.hdlv2-ht--v2 .htv2-dots{display:grid;grid-template-columns:repeat(28,1fr);grid-auto-rows:3.5714cqw;margin-top:8px}
+.hdlv2-ht--v2 .htv2-dots i{background:radial-gradient(circle closest-side,var(--c) 70%,transparent 76%) 0 0/3.5714cqw 3.5714cqw}
+.hdlv2-ht--v2 .htv2-box-line{margin-top:8px;font-size:12.5px;line-height:1.4}
+.hdlv2-ht--v2 .htv2-wk{color:var(--v2-good)}
+.hdlv2-ht--v2 .htv2-lockwrap{position:relative;min-height:180px}
+/* plan 40 (A8): the free view's veil, a blur and a light mist, and its one pop-up, centred over Potential's veil */
+.hdlv2-ht--v2 .htv2-veil{filter:blur(5px);opacity:.5;pointer-events:none;user-select:none}
+.hdlv2-ht--v2 .htv2-pop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px}
+.hdlv2-ht--v2 .htv2-pop-card{max-width:30rem;padding:28px;border-radius:18px;background:var(--v2-white);box-shadow:var(--v2-panel-shadow);text-align:center}
+.hdlv2-ht--v2 .htv2-pop-card p{font-size:19px;line-height:1.45;font-weight:500;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-pop-card .ht-btn{margin-top:18px}
+
+/* controls */
+.hdlv2-ht--v2 .ht-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 22px;border:0;border-radius:999px;background:var(--v2-btn);color:#fff;font:500 13px/1.2 var(--v2-body);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.hdlv2-ht--v2 .ht-btn:hover{background:var(--v2-btn-hover)}
+.hdlv2-ht--v2 .ht-btn-line,.hdlv2-ht--v2 .ht-btn[aria-pressed="false"]{background:var(--v2-white);color:var(--v2-btn);box-shadow:inset 0 0 0 1px var(--v2-btn)}
+.hdlv2-ht--v2 .ht-btn-line:hover,.hdlv2-ht--v2 .ht-btn[aria-pressed="false"]:hover{background:var(--v2-off)}
+.hdlv2-ht--v2 .ht-btn:disabled{opacity:.6;cursor:default}
+.hdlv2-ht--v2 input:not([type=range]),.hdlv2-ht--v2 select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--v2-ctl);border-radius:8px;background:var(--v2-white);font:400 14px/1.3 var(--v2-body);color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-sl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;margin-top:16px}
+.hdlv2-ht--v2 .htv2-sl label{font-size:14px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-sl output{font-size:15px;font-weight:600;color:var(--v2-ink);font-variant-numeric:tabular-nums}
+.hdlv2-ht--v2 .htv2-sl input,.hdlv2-ht--v2 .htv2-ends{grid-column:1/-1}
+.hdlv2-ht--v2 .htv2-ends{display:flex;justify-content:space-between;font-size:12px}
+.hdlv2-ht--v2 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.hdlv2-ht--v2 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--v2-navy) var(--p,0%),var(--v2-ctl) var(--p,0%))}
+.hdlv2-ht--v2 input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--v2-ctl)}
+.hdlv2-ht--v2 input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--v2-navy)}
+.hdlv2-ht--v2 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-9px;border:2px solid #fff;border-radius:50%;background:var(--v2-navy);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.hdlv2-ht--v2 input[type=range]::-moz-range-thumb{width:22px;height:22px;border:2px solid #fff;border-radius:50%;background:var(--v2-navy);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.hdlv2-ht--v2 .htv2-presets{display:grid;gap:8px;margin-top:16px}
+.hdlv2-ht--v2 .htv2-preset{display:grid;grid-template-columns:1fr auto;gap:0 8px;min-height:44px;padding:9px 12px;border:1px solid var(--v2-ctl);border-radius:9px;background:var(--v2-white);font:400 15px/1.3 var(--v2-body);color:var(--v2-ink);text-align:left;cursor:pointer}
+.hdlv2-ht--v2 .htv2-preset b{font-weight:600;color:inherit}
+.hdlv2-ht--v2 .htv2-preset span{font-weight:600;font-variant-numeric:tabular-nums}
+.hdlv2-ht--v2 .htv2-preset small{grid-column:1/-1;font-size:12px;color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-preset[aria-pressed="true"]{border-color:var(--v2-navy);background:var(--v2-navy);color:#fff}
+.hdlv2-ht--v2 .htv2-preset[aria-pressed="true"] small{color:#fff}
+.hdlv2-ht--v2 .htv2-result{display:grid;gap:2px;margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--v2-off)}
+.hdlv2-ht--v2 .htv2-result b{font:600 28px/1.15 var(--v2-body);letter-spacing:-.02em}
+.hdlv2-ht--v2 .htv2-result span{font-size:14px}
+/* plan 45: a thin line on the track at the reader's own pace, under the thumb's middle at first paint (the thumb's centre
+   runs from 11px to 100% - 11px), and the words "My current pace" under it, kept inside the row; no button (Quim, 12-06) */
+.hdlv2-ht--v2 .htv2-pace{position:relative;grid-column:1/-1}
+.hdlv2-ht--v2 .htv2-pace input{position:relative;display:block}
+.hdlv2-ht--v2 .htv2-now-line{position:absolute;top:5px;left:calc(11px + (100% - 22px) * var(--f));width:2px;height:18px;margin-left:-1px;border-radius:1px;background:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-now-row{position:relative;height:18px;margin-top:2px}
+.hdlv2-ht--v2 .htv2-now-tag{position:absolute;top:0;left:clamp(0px,calc(11px + (100% - 22px) * var(--f) - 55px),calc(100% - 110px));width:110px;font-size:12px;font-weight:600;line-height:18px;color:var(--v2-ink);text-align:center;white-space:nowrap}
+.hdlv2-ht--v2 .htv2-acc{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--v2-off);font-size:14px}
+.hdlv2-ht--v2 .htv2-wait{background:var(--v2-wait-fill);border:2px solid var(--v2-wait-line)}
+.hdlv2-ht--v2 .htv2-sci{background:var(--v2-sci-fill);border:2px solid var(--v2-purple)}
+.hdlv2-ht--v2 .htv2-acc summary span{float:right;font-size:13px;font-weight:700;color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-acc p{margin-top:8px}
+/* plan 37, model 3: "What if you wait?", four buttons in a 2 × 2 grid (the presets' look) */
+.hdlv2-ht--v2 .htv2-acc summary small{float:right;font-size:13px;font-weight:700;color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.hdlv2-ht--v2 .htv2-wbtn{display:grid;gap:2px;min-height:44px;padding:8px 10px;border:1px solid var(--v2-ctl);border-radius:9px;background:var(--v2-white);font:600 14px/1.3 var(--v2-body);color:var(--v2-ink);text-align:left;cursor:pointer}
+.hdlv2-ht--v2 .htv2-wbtn b{font-weight:600;color:inherit}
+.hdlv2-ht--v2 .htv2-wbtn small{min-height:1.3em;font-size:12px;font-weight:400;color:var(--v2-muted);font-variant-numeric:tabular-nums}
+.hdlv2-ht--v2 .htv2-wbtn[aria-pressed="true"]{border-color:var(--v2-navy);background:var(--v2-navy);color:#fff}
+.hdlv2-ht--v2 .htv2-wbtn[aria-pressed="true"] small{color:#fff}
+.hdlv2-ht--v2 .htv2-spec{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+
+/* "Edit people": today's rows (lovedRowHtml), every control reachable on every width */
+.hdlv2-ht--v2 .htv2-editor{margin-top:18px;padding:16px;border-radius:12px;background:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-head,.hdlv2-ht--v2 .ht-row{display:grid;grid-template-columns:1.4fr 1fr .8fr .7fr 1.2fr 44px;gap:8px;align-items:center}
+.hdlv2-ht--v2 .htv2-head{padding:0 8px;font-size:13px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .ht-row{margin-top:8px}
+.hdlv2-ht--v2 .htv2-add{grid-template-columns:1.4fr 1fr .8fr .7fr 1.2fr auto;margin-top:16px;padding:0 8px}
+/* plan 53 (Matthew 12-06): each person a block, white then the sheet's warm light grey in turn (the view sets htv2-alt) */
+.hdlv2-ht--v2 #htv2-people .ht-row,.hdlv2-ht--v2 .htv2-person{padding:8px;border-radius:10px}
+.hdlv2-ht--v2 .htv2-person{margin-top:8px}
+.hdlv2-ht--v2 .htv2-person .ht-row{margin-top:0}
+.hdlv2-ht--v2 .htv2-alt{background:var(--v2-line)}
+.hdlv2-ht--v2 .ht-x{width:44px;height:44px;padding:0;border:1px solid var(--v2-ctl);border-radius:8px;background:var(--v2-white);font-size:20px;line-height:1;color:var(--v2-ink);cursor:pointer}
+.hdlv2-ht--v2 .htv2-invite,.hdlv2-ht--v2 .ht-sex-note,.hdlv2-ht--v2 .ht-link-act{grid-column:1/-1}
+.hdlv2-ht--v2 .ht-row .ht-sex-note{order:1}
+.hdlv2-ht--v2 .ht-note{margin:0;font-size:13px}
+.hdlv2-ht--v2 .htv2-pack{font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .ht-linked .ht-cell{font-size:14px;overflow-wrap:anywhere;color:var(--v2-ink)}
+.hdlv2-ht--v2 .ht-link-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hdlv2-ht--v2 .ht-mark{display:block;font-size:12px}
+.hdlv2-ht--v2 .ht-chip{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--v2-off);font-size:12px;font-weight:600;color:var(--v2-ink)}
+.hdlv2-ht--v2 .ht-invite{margin-top:12px;padding:16px;border-radius:10px;background:var(--v2-off)}
+.hdlv2-ht--v2 .ht-invite-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hdlv2-ht--v2 .ht-invite textarea{display:block;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--v2-ctl);border-radius:8px;background:var(--v2-white);font:400 14px/1.5 var(--v2-body);color:var(--v2-ink);resize:vertical}
+
+/* the disclaimer, the footer */
+.hdlv2-ht--v2 .htv2-disc summary{cursor:pointer;font:500 24px/1.3 var(--v2-display);color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-disc p{max-width:70ch;margin-top:12px;font-size:15.5px}
+.hdlv2-ht--v2 .htv2-src{font-size:14px}
+/* plan 39: the method notes inside the disclaimer */
+.hdlv2-ht--v2 .htv2-notes-h{margin-top:20px;font:600 15.5px/1.4 var(--v2-body);color:var(--v2-ink)}
+.hdlv2-ht--v2 .htv2-notes{max-width:70ch;margin:8px 0 0;padding-left:20px;font-size:15px}
+.hdlv2-ht--v2 .htv2-notes li{margin-top:6px}
+
+/* plan 39: the closing section, a navy band with a white offer card (design v8 L284, L520-537); the button is .ht-btn */
+.hdlv2-ht--v2 .htv2-band-close{background:var(--v2-navy);box-shadow:0 0 0 100vmax var(--v2-navy);clip-path:inset(0 -100vmax);color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-band-close h2{color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-band-close > p{max-width:62ch;margin-top:14px;color:var(--v2-white)}
+.hdlv2-ht--v2 .htv2-band-close > h2 + p{margin-top:18px}
+.hdlv2-ht--v2 .htv2-offer{max-width:560px;margin-top:32px;padding:28px;border-radius:18px;background:var(--v2-white);color:var(--v2-muted)}
+.hdlv2-ht--v2 .htv2-offer-eye{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--v2-btn)}
+.hdlv2-ht--v2 .htv2-offer h3{margin-top:6px;font:500 30px/1.15 var(--v2-display);color:var(--v2-navy)}
+.hdlv2-ht--v2 .htv2-offer ul{margin:14px 0 0;padding-left:20px}
+.hdlv2-ht--v2 .htv2-offer li{margin-top:6px}
+.hdlv2-ht--v2 .htv2-offer-price{margin:18px 0 18px}
+.hdlv2-ht--v2 .htv2-offer-price b{margin-right:6px;font:500 34px/1 var(--v2-display);color:var(--v2-navy)}
+.hdlv2-ht--v2 .htv2-foot{padding:24px 0 40px;font-size:13px}
+
+/* plan 40 (A5): a section's film, the Stage 1 guide's picture and play mark. Plan 45: a button; the film plays in the page's
+   one dialog over the page's navy and a blur, in the film's own shape (no black bars), and the page behind holds still.
+   Plan 54 (D3, Matthew's call): a solid red play mark, the page's own red, and "Watch me" in a navy band along the
+   picture's bottom edge (white on navy, 14:1) */
+.hdlv2-ht--v2 .htv2-film{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;cursor:pointer}
+.hdlv2-ht--v2 .htv2-head-row .htv2-film{margin-right:auto}
+.hdlv2-ht--v2 .htv2-side .htv2-film{margin-top:10px}
+.hdlv2-ht--v2 .htv2-film-pic{position:relative;display:block;width:120px;aspect-ratio:16/9;border-radius:10px;overflow:hidden}
+.hdlv2-ht--v2 .htv2-film-intro .htv2-film-pic{width:160px}
+.hdlv2-ht--v2 .htv2-film-plain{background:var(--v2-navy)}
+.hdlv2-ht--v2 .htv2-film-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.hdlv2-ht--v2 .htv2-film-pic svg{position:absolute;top:50%;left:50%;width:34px;height:34px;transform:translate(-50%,-50%)}
+.hdlv2-ht--v2 .htv2-film-pic circle{fill:var(--ht-red)}
+.hdlv2-ht--v2 .htv2-film-watch{position:absolute;left:0;right:0;bottom:0;background:var(--v2-navy);color:var(--v2-white);font:600 11px/15px var(--v2-body);letter-spacing:.02em;text-align:center}
+.hdlv2-ht--v2 .htv2-film-pic path{fill:var(--v2-white)}
+html:has(.hdlv2-ht--v2 .htv2-dlg[open]){overflow:hidden;scrollbar-gutter:stable}
+.hdlv2-ht--v2 .htv2-dlg{max-width:none;max-height:none;padding:0;border:0;background:transparent;overflow:visible}
+.hdlv2-ht--v2 .htv2-dlg[open]{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.hdlv2-ht--v2 .htv2-dlg::backdrop{background:rgba(27,42,74,.7);backdrop-filter:blur(4px)}
+.hdlv2-ht--v2 .htv2-dlg-frame{aspect-ratio:var(--ar);width:min(960px,calc(100vw - 32px),calc((100vh - 120px) * var(--ar)));width:min(960px,calc(100vw - 32px),calc((100dvh - 120px) * var(--ar)))}
+.hdlv2-ht--v2 .htv2-dlg iframe{display:block;width:100%;height:100%;border:0;border-radius:12px;background:var(--v2-navy)}
+
+@media (max-width:940px){
+  .hdlv2-ht--v2{padding:20px 16px 0}
+  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_row{padding:26px 16px 0!important}
+  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .et-l--header .et_pb_image img{height:20px!important}
+  body.hdlv2-wide-page:has(.hdlv2-ht--v2) .htv2-band-logo{height:25px}
+  .hdlv2-ht--v2 .htv2-grid{grid-template-columns:minmax(0,1fr)}
+  .hdlv2-ht--v2 .htv2-side,.hdlv2-ht--v2 .htv2-main{grid-column:1;grid-row:auto}
+  .hdlv2-ht--v2 .htv2-side{position:static;max-height:none;overflow:visible;margin:0 0 32px;padding:0}
+  .hdlv2-ht--v2 .htv2-hero-img{aspect-ratio:3/2;background-image:url(../images/healthspan-fork-2026-12-phone.jpg)}
+  .hdlv2-ht--v2 .htv2-sec{padding:66px 0}
+  .hdlv2-ht--v2 .htv2-offer,.hdlv2-ht--v2 .htv2-pop-card{padding:22px 18px}
+  .hdlv2-ht--v2 .htv2-tv{font-size:38px}
+  .hdlv2-ht--v2 .htv2-presets{grid-template-columns:1fr 1fr}
+  .hdlv2-ht--v2 .htv2-axis,.hdlv2-ht--v2 .htv2-lane{grid-template-columns:96px minmax(0,1fr)}
+  .hdlv2-ht--v2 .htv2-boxes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .hdlv2-ht--v2 .htv2-head{display:none}
+  .hdlv2-ht--v2 .ht-row,.hdlv2-ht--v2 .htv2-add{grid-template-columns:1fr 1fr}
+  .hdlv2-ht--v2 .ht-row > input:first-child{grid-column:1/-1}
+}

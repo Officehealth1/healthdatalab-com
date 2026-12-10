@@ -24,7 +24,7 @@ class HDLV2_Client_Status {
         'not_started'          => 'Not Started',
         'low_data'             => 'Low Data',
         'awaiting_why_release' => 'Ready to invite',
-        'stage3_in_progress'   => 'Full Report form in progress',
+        // stage3_in_progress: its label names the report, built in build_result().
         'awaiting_consult'     => 'Awaiting Consult',
         'active'               => 'Active',
         'progress_normal'      => 'Progress Normal',
@@ -92,11 +92,11 @@ class HDLV2_Client_Status {
             case self::NOT_STARTED:
                 return array( 'enabled' => true, 'stage' => 1, 'link_kind' => 'assessment', 'label' => 'Send assessment link', 'tooltip' => '' );
             case self::LOW_DATA:
-                return array( 'enabled' => true, 'stage' => 2, 'link_kind' => 'assessment', 'label' => 'Send Full Report link', 'tooltip' => '' );
+                return array( 'enabled' => true, 'stage' => 2, 'link_kind' => 'assessment', 'label' => 'Send ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' link', 'tooltip' => '' );
             case self::STAGE3_IN_PROGRESS:
-                return array( 'enabled' => true, 'stage' => 3, 'link_kind' => 'assessment', 'label' => 'Send Full Report form link', 'tooltip' => '' );
+                return array( 'enabled' => true, 'stage' => 3, 'link_kind' => 'assessment', 'label' => 'Send ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form link', 'tooltip' => '' );
             case self::AWAITING_WHY_RELEASE:
-                return $off( 'Waiting on you to open the Full Report form — nothing to send' );
+                return $off( 'Waiting on you to open the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form — nothing to send' );
             case self::AWAITING_CONSULT:
                 return $off( 'Waiting on your consultation — nothing to send' );
             case self::ACTIVE:
@@ -404,6 +404,17 @@ class HDLV2_Client_Status {
             $now, $practitioner_id, $practitioner_id, $client_id
         ) );
 
+        // 7a) v0.49.02 (plan 14 fix C1) — this practitioner's open six-week blocks for the client are closed
+        // (no row removed; a block of another practitioner stays). Works with hdlv2_ff_flight_cycle absent too.
+        $wpdb->query( $wpdb->prepare(
+            "UPDATE {$prefix}hdlv2_flight_cycles
+             SET status = 'closed', closed_at = %s
+             WHERE practitioner_id = %d
+               AND client_id = %d
+               AND closed_at IS NULL",
+            $now, $practitioner_id, $client_id
+        ) );
+
         // 7b) v0.48.34 — Healthspan Timeline links this client made (their lanes of loved ones)
         // or consented to as someone's invitee: deleted with the record (DB6).
         $cascade_counts['hdlv2_timeline_links'] = class_exists( 'HDLV2_Timeline_Links' )
@@ -418,6 +429,7 @@ class HDLV2_Client_Status {
         // state for this table).
         // v0.48.24 — a challenge link is a sale, not a practitioner invite:
         // it stays live when the practitioner deletes the client.
+        // v0.48.72 — since 0.48.71 a used Full Report link lives 90 days, so the delete ends it too.
         $client_email = $client_user ? strtolower( trim( $client_user->user_email ) ) : null;
         $invites_cancelled = 0;
         if ( $client_email ) {
@@ -426,7 +438,7 @@ class HDLV2_Client_Status {
                  SET status = 'revoked'
                  WHERE practitioner_id = %d
                    AND LOWER(client_email) = %s
-                   AND status IN ('pending','opened')
+                   AND ( status IN ('pending','opened') OR ( status = 'completed' AND source = 'full_report' ) )
                    AND source NOT IN ('paid_stage1','challenge')",
                 $practitioner_id, $client_email
             ) );
@@ -937,7 +949,7 @@ class HDLV2_Client_Status {
 
             if ( $why && (int) $why->released === 0 ) {
                 // Client submitted Stage 2; practitioner hasn't released the WHY gate yet.
-                return self::build_result( self::AWAITING_WHY_RELEASE, array( 'Review WHY profile and open the Full Report form' ) );
+                return self::build_result( self::AWAITING_WHY_RELEASE, array( 'Review WHY profile and open the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form' ) );
             }
 
             if ( $why && (int) $why->released === 1 ) {
@@ -1021,7 +1033,9 @@ class HDLV2_Client_Status {
     private static function build_result( $status, $reasons = array() ) {
         return array(
             'status'  => $status,
-            'label'   => self::LABELS[ $status ] ?? $status,
+            'label'   => self::STAGE3_IN_PROGRESS === $status
+                ? HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form in progress'
+                : ( self::LABELS[ $status ] ?? $status ),
             'color'   => self::COLORS[ $status ] ?? '#94a3b8',
             'reasons' => $reasons,
         );
@@ -1411,6 +1425,11 @@ class HDLV2_Client_Status {
             $view_as = class_exists( 'HDLV2_Client_Dashboard' ) ? HDLV2_Client_Dashboard::view_as_url( $progress_id ) : '';
             if ( '' !== $view_as ) {
                 $entry['view_as_url'] = $view_as;
+            }
+            // v0.49.02 (plan 14 fix C8) — a six-week block that waits for the practitioner puts one item in
+            // "What needs you today". Absent with hdlv2_ff_flight_cycle off, so the payload is as before.
+            if ( class_exists( 'HDLV2_Flight_Cycle' ) && HDLV2_Flight_Cycle::review_due( $client_id ) ) {
+                $entry['fc_review_due'] = true;
             }
             $result[] = $entry;
         }
