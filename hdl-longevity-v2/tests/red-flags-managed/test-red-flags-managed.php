@@ -471,6 +471,8 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     check( 'S2.24 a crisis letter that never goes: one alert, level "crisis", no words of the tick',
         1 === count( mails_to( 'ops-a@example.test' ) ) && false !== stripos( $a['body'], 'crisis' ) && false === stripos( $a['body'], $def['label'] ) );
     check( 'S2.25 the alert lists only the letter that failed (the client\'s)', false !== strpos( $a['body'], "client's letter" ) && false === strpos( $a['body'], "practitioner's letter" ) );
+    $src = file_get_contents( $GLOBALS['ROOT'] . 'includes/privacy/class-hdlv2-privacy-eraser.php' );
+    check( 'S2.26 the eraser finds a retry job by its record', 1 === preg_match( "/'flag_notify_retry'\\s*=>\\s*'progress'/", $src ) );
 } );
 
 // ════════════════════════════════════════════════════════════════════
