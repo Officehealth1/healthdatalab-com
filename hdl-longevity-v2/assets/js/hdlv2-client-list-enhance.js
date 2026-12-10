@@ -5167,6 +5167,7 @@
       // v0.49.21 (plan 81) — handled: grey panel, no rail; the mark's note and its two buttons.
       '.hdlv2-redflag-banner[data-kind="handled"] { background:#f8f9fb; border-color:#e4e6ea; border-left:1px solid #e4e6ea; }',
       '.hdlv2-redflag-banner[data-kind="handled"] .hdlv2-redflag-head { color:#2c3e50; }',
+      '.hdlv2-redflag-banner[data-kind="handled"] .hdlv2-redflag-item { border-top-color:#e4e6ea; }',
       '.hdlv2-redflag-item.is-handled .hdlv2-redflag-chip { color:#6b7280; border-color:#e4e6ea; }',
       '.hdlv2-redflag-item.is-handled .hdlv2-redflag-note { color:#6b7280; }',
       '.hdlv2-redflag-handled { margin:8px 0 0; font-family: Inter, -apple-system, sans-serif; font-size:13px; color:#2c3e50; line-height:1.5; overflow-wrap:anywhere; }',
