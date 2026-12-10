@@ -312,6 +312,93 @@
       + '<b>' + escHtml(T.reminder) + '</b> ' + sfxFill(T[kind].repeat || T[kind].body[0], sfxRowFor(sn, cc)) + '</p></div>';
   }
 
+  // ---------- SAFETY ACKNOWLEDGEMENT (plan 83) ----------
+  // cfg.safetyAck = HDLV2_Safety_Content::acknowledge_payload(), present only when
+  // hdlv2_ff_safety_acknowledge is on: the free check collects no red-flag ticks. The words
+  // (DRAFT, not signed) and their version come from the server.
+
+  // Today's words on the information step, letter for letter: renderHardScreen's and renderCrisisScreen's lines
+  // and the mood block's heading (tests/safety-acknowledge compares them).
+  // ponytail: a copy; those screens stay as they are for the switch off. Drop one copy when the tick screens go.
+  var ACK_TODAY_LINES = {
+    doctor: 'Please contact <b>NHS 111</b> or your <b>GP</b> soon. If anything is severe or came on suddenly, call <b>999</b>.',
+    feeling: 'How you’ve been feeling',
+    support: 'If you feel unsafe right now: call <b>999</b> or go to A&amp;E.<br>'
+      + '<b>Samaritans</b> — call <b>116 123</b>, any time.<br>'
+      + '<b>NHS 111</b> — then choose the mental-health option.<br>'
+      + '<b>Shout</b> — text <b>85258</b>.'
+  };
+
+  // The tick at the top of step 01, above the section label: the red line, the box with its label and star,
+  // and "More", which opens the longer text (opening it is never required).
+  function ackBoxHtml(A, id, checked) {
+    var W = A.words;
+    return '<div class="hdlw-ack" lang="en">'
+      + '<p class="hdlw-ack-line" id="' + id + '-ack-line">' + escHtml(W.line) + '</p>'
+      + '<div class="hdlw-ack-row" id="' + id + '-ack-row">'
+      +   '<input type="checkbox" id="' + id + '-ack" aria-describedby="' + id + '-ack-line"' + (checked ? ' checked' : '') + '>'
+      +   '<label for="' + id + '-ack">' + escHtml(W.label) + '<span class="hdlw-ack-star" aria-hidden="true">*</span><span class="hdlw-ack-sr"> ' + escHtml(W.required) + '</span></label>'
+      + '</div>'
+      + '<button type="button" class="hdlw-ack-more" id="' + id + '-ack-more" aria-expanded="false" aria-controls="' + id + '-ack-more-text">' + escHtml(W.more_button) + '<span class="hdlw-ack-chev" aria-hidden="true"></span></button>'
+      + '<p class="hdlw-ack-more-text" id="' + id + '-ack-more-text" hidden>' + escHtml(W.more) + '</p>'
+      + '</div>';
+  }
+
+  // Where the tick lists were: the warning signs as information, in today's two urgency groups (A.groups, from
+  // the server's own rules), with today's support lines. No box and no field: nothing is collected here.
+  function ackInfoHtml(A, sym, mh, id) {
+    var W = A.words;
+    function list(rows, keys) {
+      var out = '';
+      for (var i = 0; i < rows.length; i++) if (!keys || keys.indexOf(rows[i].k) > -1) out += '<li>' + escHtml(rows[i].t) + '</li>';
+      return '<ul class="hdlw-ack-list">' + out + '</ul>';
+    }
+    return '<div class="hdlw-ack-info" lang="en">'
+      + '<div class="hdlw-q-opener"><h2 class="hdlw-q-title">' + escHtml(W.info_title) + '</h2><div class="hdlw-q-rule"></div>'
+      +   '<p class="hdlw-q-prompt">' + escHtml(W.info_line) + '</p></div>'
+      + '<div class="hdlw-ack-group">'
+      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(sym, A.groups.today)
+      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_week) + '</h3>' + list(sym, A.groups.week)
+      + '</div>'
+      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.doctor + '</p></div>'
+      + '<div class="hdlw-ack-group">'
+      +   '<h3 class="hdlw-q-section">' + ACK_TODAY_LINES.feeling + '</h3>' + list(mh, null)
+      + '</div>'
+      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.support + '</p></div>'
+      + '<div class="hdlw-fields" style="padding-top:0;">'
+      +   '<button id="' + id + '-ack-go" type="button" class="hdlw-cta">' + escHtml(W.info_button) + '</button>'
+      +   '<p class="hdlw-privacy">' + escHtml(W.info_small) + '</p>'
+      + '</div></div>';
+  }
+
+  // Red is the status palette's error red and never the only signal (the word "Important", the star, "(required)").
+  // The information step's boxes drop the callout's teal rail for the neutral border.
+  function injectAckStyles() {
+    if (document.getElementById('hdlw-ack-styles')) return;
+    var s = document.createElement('style');
+    s.id = 'hdlw-ack-styles';
+    s.textContent = '.hdlw-ack{padding:18px 28px 0;font-family:' + B.body + ';}'
+      + '.hdlw-ack-line{font-size:13px;line-height:1.5;font-weight:600;color:#dc2626;margin:0 0 10px;}'
+      + '.hdlw-ack-row{display:flex;align-items:flex-start;gap:10px;}'
+      + '.hdlw-ack-row input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--hdl-accent-deep,#004F59);cursor:pointer;}'
+      + '.hdlw-ack-row label{font-size:13px;line-height:1.5;color:' + B.text + ';cursor:pointer;}'
+      + '.hdlw-ack-star{color:#dc2626;font-weight:700;margin-left:3px;}'
+      + '.hdlw-ack-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}'
+      + '.hdlw-ack-more{margin:6px 0 0 30px;padding:4px 0;background:none;border:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--hdl-accent-deep,#004F59);cursor:pointer;text-decoration:underline;}'
+      + '.hdlw-ack-chev{display:inline-block;width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s;}'
+      + '.hdlw-ack-more[aria-expanded="true"] .hdlw-ack-chev{transform:translateY(1px) rotate(-135deg);}'
+      + '.hdlw-ack-more-text{margin:4px 0 0 30px;font-size:12.5px;line-height:1.55;color:' + B.text + ';}'
+      + '.hdlw-ack-err{margin:6px 0 0 30px;font-size:13px;line-height:1.5;color:#dc2626;}'
+      + '.hdlw-ack input:focus-visible,.hdlw-ack-more:focus-visible{outline:2px solid var(--hdl-accent,#3d8da0);outline-offset:2px;}'
+      + '.hdlw-ack-info .hdlw-callout{border-left:1px solid ' + B.border + ';border-radius:3px;}'
+      + '.hdlw-ack-group{padding:2px 28px 6px;}'
+      + '.hdlw-ack-group .hdlw-q-section{margin:10px 0 6px;}'
+      + '.hdlw-ack-list{margin:0;padding-left:18px;font-family:' + B.body + ';font-size:13px;line-height:1.55;color:' + B.text + ';}'
+      + '.hdlw-ack-list li{margin:0 0 3px;}'
+      + '@media (prefers-reduced-motion:reduce){.hdlw-ack-chev{transition:none;}}';
+    document.head.appendChild(s);
+  }
+
   // ---------- QUESTION DEFINITIONS ----------
 
   var QUESTIONS = {
@@ -1014,6 +1101,8 @@
     cfg.assetVer = String((publicCfg && publicCfg.asset_ver) || (invite && invite.asset_ver) || '');
     cfg.bandVideos = (publicCfg && publicCfg.band_videos) || (invite && invite.band_videos) || null; // v0.48.50 (W9)
     cfg.safetyNotice = (publicCfg && publicCfg.safety_notice) || (invite && invite.safety_notice) || null; // v0.48.66
+    // Plan 83 — the "I understand" tick and the information step; null with hdlv2_ff_safety_acknowledge absent.
+    cfg.safetyAck = (publicCfg && publicCfg.safety_acknowledge) || (invite && invite.safety_acknowledge) || null;
     cfg.resultOffer = (publicCfg && publicCfg.result_offer) || (invite && invite.result_offer) || null; // v0.48.77 (2c)
     // v0.49.08 (plan 16) — the film's cover; '' with hdlv2_ff_stage1_film_cover absent.
     cfg.filmCover = String((publicCfg && publicCfg.film_cover_url) || (invite && invite.film_cover_url) || '');
@@ -1032,6 +1121,9 @@
       cfg.gaugeScale = lateCfg.gauge_scale || null;
       cfg.resultStack = !!lateCfg.result_stack;
       cfg.resultWords = !!lateCfg.result_words;
+      // Plan 83 — and the tick: goTo takes an unticked visitor to step 01 at their next move, even from the
+      // contact step, so a late answer does not end in a lead the server refuses.
+      cfg.safetyAck = lateCfg.safety_acknowledge || null;
     };
     // v0.48.80 (2f) — hdlv2_ff_stage1_resume: continue where you stopped. Public settings only, never with an invite.
     cfg.resume = !!(publicCfg && publicCfg.resume_enabled) && !invite;
@@ -1141,7 +1233,17 @@
       progBar.style.width = pct + '%';
     }
 
+    // Plan 83 (cfg.safetyAck) — ackBack: the step an unticked visitor asked for. A kept copy never carries the
+    // tick, so a resumed visitor ticks on step 01 first and then goes back there. infoSeen: the information step
+    // before the result has been passed.
+    var ackBack = 0, infoSeen = false;
+
     function goTo(step) {
+      if (cfg.safetyAck) {
+        if (step > 0 && !answers._safetyAck) { ackBack = step; step = 0; }
+        else if (step === 1 && ackBack) { step = ackBack; ackBack = 0; }
+        if (step === 10 && !infoSeen) { renderSafetyInfo(); return; }
+      }
       currentStep = step;
       if (cfg.resume && step <= 9) kept.set(answers, step);
       updateProgress();
@@ -1233,9 +1335,37 @@
       return bad;
     }
 
+    // Plan 83 — the tick's line under the box, tied to it, as ageLine does for the age. True while unticked.
+    // No box on the page (the settings came late, after step 01 was drawn): false, and goTo brings step 01 back.
+    function ackLine(bad) {
+      var box = document.getElementById(id + '-ack'), line = document.getElementById(id + '-ack-err');
+      if (!box) return false;
+      if (bad && !line) document.getElementById(id + '-ack-row').insertAdjacentHTML('afterend', '<p id="' + id + '-ack-err" role="alert" class="hdlw-ack-err">' + escHtml(cfg.safetyAck.words.needed) + '</p>');
+      if (!bad && line) line.remove();
+      box.setAttribute('aria-describedby', id + '-ack-line' + (bad ? ' ' + id + '-ack-err' : ''));
+      if (bad) { box.setAttribute('aria-invalid', 'true'); box.focus(); }
+      else box.removeAttribute('aria-invalid');
+      return bad;
+    }
+
+    // Plan 83 — the tick is kept in answers as the lead's safety_ack; "More" opens and closes the longer text.
+    function bindAck() {
+      var box = document.getElementById(id + '-ack'), more = document.getElementById(id + '-ack-more');
+      box.addEventListener('change', function () {
+        if (box.checked) { answers._safetyAck = { notice: 'not_assessment', version: cfg.safetyAck.version }; ackLine(false); }
+        else delete answers._safetyAck;
+      });
+      more.addEventListener('click', function () {
+        var open = more.getAttribute('aria-expanded') !== 'true';
+        more.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.getElementById(id + '-ack-more-text').hidden = !open;
+      });
+    }
+
     // --- Q1: Age + Sex (editorial entry) ---
     function renderQ1() {
       contentEl.innerHTML = ''
+        + (cfg.safetyAck ? ackBoxHtml(cfg.safetyAck, id, !!answers._safetyAck) : '') // plan 83: the tick, above the section
         + '<div class="hdlw-q-opener">'
         +   '<p class="hdlw-q-section">Section 01 · Calibration</p>'
         +   '<h2 class="hdlw-q-title">Age &amp; Sex</h2>'
@@ -1259,6 +1389,7 @@
         +   '</div>'
         +   '<button id="' + id + '-q1next" type="button" class="hdlw-cta">Continue →</button>'
         + '</div>';
+      if (cfg.safetyAck) { injectAckStyles(); bindAck(); }
 
       document.getElementById(id + '-sex-male').addEventListener('click', function () {
         answers.q1_sex = 'male';
@@ -1271,6 +1402,7 @@
         document.getElementById(id + '-sex-male').classList.remove('hdlw-selected');
       });
       document.getElementById(id + '-q1next').addEventListener('click', function () {
+        if (cfg.safetyAck && ackLine(!answers._safetyAck)) return; // plan 83: Continue waits for the tick
         var ageInput = document.getElementById(id + '-q1age');
         var age = parseInt(ageInput.value, 10);
         if (cfg.ageTyped && ageLine(ageInput, !(age >= 1 && age <= 120))) return;
@@ -1782,6 +1914,18 @@
         var res = contentEl.querySelector('.hdlw-r');
         if (res) res.insertAdjacentHTML('afterbegin', sfxReminderHtml(sn, lang, kind, sfxCountry));
       });
+    }
+
+    // Plan 83 (cfg.safetyAck) — where the tick lists were, information only: no box, no field, nothing kept
+    // about what was read. goTo shows it once, before the result.
+    function renderSafetyInfo() {
+      injectAckStyles();
+      var np = document.getElementById(id + '-nav-prev'); if (np) np.style.display = 'none';
+      var nx = document.getElementById(id + '-nav-next'); if (nx) nx.style.display = 'none';
+      if (stepEl) stepEl.innerHTML = '<b>Safety</b>';
+      contentEl.innerHTML = ackInfoHtml(cfg.safetyAck, SFX_SYMPTOMS, SFX_MH, id);
+      if (contentEl.scrollIntoView) contentEl.scrollIntoView({ block: 'start' });
+      document.getElementById(id + '-ack-go').addEventListener('click', function () { infoSeen = true; goTo(10); });
     }
 
     // v0.48.90 (plan 7, Push A) — the page that hosts the widget is told when the answers are saved (or safely
