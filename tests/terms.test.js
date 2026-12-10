@@ -24,3 +24,12 @@ test('"Not Medical Advice Disclaimer" ends with the "Not a health assessment" pa
   assert.equal(paragraphs.at(-1), PARAGRAPH);
   assert.equal(text(html).split("Not a health assessment.").length - 1, 1);
 });
+
+// Story 2, its own commit so Matthew can refuse it alone: the terms stop calling the product a health assessment.
+test("the service description calls the product longevity and health tracking, not a health assessment", () => {
+  const page = text(html);
+  assert.ok(page.includes("HealthDataLab is a longevity and health-tracking platform"));
+  assert.ok(page.includes("Consumer-facing longevity reports"));
+  assert.ok(!page.includes("a health assessment and tracking platform"));
+  assert.ok(!page.includes("Consumer-facing health assessment reports"));
+});
