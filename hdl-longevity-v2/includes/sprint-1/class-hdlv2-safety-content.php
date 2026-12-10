@@ -219,8 +219,9 @@ class HDLV2_Safety_Content {
 	 * The tick as the widget sends it, { notice: 'not_assessment', version }, to
 	 * the one record kept with the Stage 1 data: what was acknowledged, the words'
 	 * version and the server's time. A version is kept as sent (answers held
-	 * before a wording change are not refused). Null for anything else, a notice
-	 * press included.
+	 * before a wording change are not refused); server_version is the wording the
+	 * server had when it took the answer (plan 83 addendum 1), so a hand-made
+	 * version can never stand alone. Null for anything else, a notice press included.
 	 */
 	public static function acknowledge_record( $raw ) {
 		if ( ! is_array( $raw )
@@ -229,7 +230,7 @@ class HDLV2_Safety_Content {
 			|| ! preg_match( '/^\d{4}-\d{2}-\d{2}\.d?\d{1,3}\z/', $raw['version'] ) ) {
 			return null;
 		}
-		return array( 'notice' => 'not_assessment', 'version' => $raw['version'], 'at' => current_time( 'mysql', true ) );
+		return array( 'notice' => 'not_assessment', 'version' => $raw['version'], 'server_version' => self::ACK_VERSION, 'at' => current_time( 'mysql', true ) );
 	}
 
 	/** The notices for a language; English when that language is absent. */
