@@ -22,6 +22,9 @@
 (function (root) {
   'use strict';
 
+  // v0.48.96 — a report's name: the class's (report_names, hdlv2_ff_report_names on) or today's words.
+  function rn(key, today) { var c = root.HDLV2_HT, n = c && c.report_names; return (n && n[key]) || today; }
+
   /* ---------- knobs (DA4: the calculation review signs or changes them) ---------- */
   var HDLV2_HT_KNOBS = {
     recovK: 2.5,    // biological years recovered per 0.1 of pace change: placeholder, Matthew to sign
@@ -29,6 +32,9 @@
     compK: 1.5,     // decline length ∝ pace^compK: placeholder, Matthew to sign
     fsMax: 0.6,     // future science, slowing at "wild" 30 years after fsStart: placeholder, Matthew to sign
     fsStart: 2035,  // future science start year: placeholder, Matthew to sign
+    // plan 54 (hdlv2_ff_ht_science_v2): future science as Matthew's Claude page has it (its P, L597): the most it slows
+    // ageing, the cap, its start, the years it takes to arrive in full and its doubling time; Matthew to sign
+    SCIENCE_V2: { fsMax: 0.9, fsCap: 0.85, fsStart: 2030, fsSpan: 30, fsDouble: 7.5 },
     // share of the usual time together left when YOU are in each stage, by closeness: placeholder, Matthew to sign
     STAGE_TIME: { close: [1, 0.9, 0.65, 0.4, 0.05], distant: [1, 0.75, 0.45, 0.2, 0.02] },
     // hours a week together: American Time Use Survey pattern (no UK equivalent)
@@ -71,7 +77,11 @@
   var REL = ['spouse', 'child', 'grandchild', 'parent', 'sibling', 'friend', 'other'];
   var CLOSE = { spouse: 'close', child: 'close', parent: 'close', grandchild: 'distant', sibling: 'distant', friend: 'distant', other: 'distant' };
 
-  var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), else 0.48.60's model
+  var S, MODEL = 1; // MODEL: 2 = years by age and sex (HDLV2_HT.model, option hdlv2_ht_model; v0.48.61), 3 = model 2's tables with plan 37's number rules, else 0.48.60's model
+  var BARS2 = false; // plan 40 A9: the bar-maths proposal, rules R1-R3 (HDLV2_HT.bars_v2, option hdlv2_ff_ht_bars_v2, design v2 only); Matthew to sign
+  var CAPS = false; // plan 47: the guard proposal, G1 and G2 in path3 (HDLV2_HT.caps, option hdlv2_ff_ht_caps, design v2 and model 3 only); Matthew to sign
+  var PATHS2 = false; // plan 54: yellow and orange follow the pace, the whole-end belt (HDLV2_HT.paths_v2, option hdlv2_ff_ht_paths_v2, model 3 with bars_v2); Matthew to sign
+  var SCI2 = false; // plan 54: future science as Matthew's Claude page (HDLV2_HT.science_v2, option hdlv2_ff_ht_science_v2, model 3); Matthew to sign
   function defaultPeople(you) {
     return [
       { id: 'p1', name: 'Spouse', rel: 'spouse', born: you.born + 5, sex: you.sex === 'F' ? 'M' : 'F', rate: 'same', sample: true },
@@ -88,7 +98,7 @@
     you.rate = you.rate0;
     var mode = cfg && cfg.mode === 'full' ? 'full' : 'preview';
     var named = mode === 'full' ? namedPeople(cfg.key_people, you) : [];
-    return { mode: mode, tab: 'you', you: you, people: named.length ? named : defaultPeople(you), zoom: 0, fs: 0, wait: (cfg && cfg.wait_line) || '' };
+    return { mode: mode, tab: 'you', you: you, people: named.length ? named : defaultPeople(you), zoom: 0, fs: 0, wait: (cfg && cfg.wait_line) || '', lockNote: (cfg && cfg.lock_note) || '' };
   }
   // v0.48.50 (W29) — the people named on the Full Report form ("Who are you staying strong for?").
   // A birth year from the role (as the sample people) so the lane draws; the client edits it here.
@@ -104,12 +114,26 @@
   var rate0Of = function (p) { return p === S.you ? +S.you.rate0 : (p.rate === 'same' ? +S.you.rate0 : +p.rate); };
   var bioNow = function (p) { return p === S.you && S.you.bio !== '' && !isNaN(+S.you.bio) ? +S.you.bio : (NOW_F - p.born); };
   var fsFrac = function () { return S.fs / 100; };
-  function dividend(rate, fs) { var foundation = Math.max(0, Math.min(1, (1.6 - rate) / 0.9)); return K.fsMax * fs * (0.4 + 0.6 * foundation); }
+  // the future-science knobs in use: plan 54's (SCIENCE_V2) with its switch on, else today's two
+  var fsKnobs = function () { return SCI2 ? K.SCIENCE_V2 : K; };
+  function dividend(rate, fs) { var k = fsKnobs(), foundation = Math.max(0, Math.min(1, (1.6 - rate) / 0.9)), d = k.fsMax * fs * (0.4 + 0.6 * foundation); return k.fsCap ? Math.min(k.fsCap, d) : d; }
+  // plan 54: how much of science has arrived tau years after its start, doubling every fsDouble years, all of it after
+  // fsSpan (Matthew's sciGrowth, L599); sciArea is its running total, so a pace can be summed without a month loop
+  function sciGrowth(tau) { var k = K.SCIENCE_V2; return tau <= 0 ? 0 : Math.min(1, (Math.pow(2, tau / k.fsDouble) - 1) / (Math.pow(2, k.fsSpan / k.fsDouble) - 1)); }
+  function sciArea(tau) {
+    var k = K.SCIENCE_V2;
+    if (tau <= 0) return 0;
+    if (tau > k.fsSpan) return sciArea(k.fsSpan) + tau - k.fsSpan;
+    return (k.fsDouble / Math.LN2 * (Math.pow(2, tau / k.fsDouble) - 1) - tau) / (Math.pow(2, k.fsSpan / k.fsDouble) - 1);
+  }
+  // how far from today the month loops look: 140 years, 300 with plan 54's science (Matthew's own loop, L635)
+  var horizon = function () { return SCI2 ? 300 : 140; };
   // biological age at calendar t for pace r, starting pace r0 (recovery = shift response), fs = future-science fraction 0..1
   function bioAtRate(p, t, r, r0, fs) {
     var base = bioNow(p); if (t <= NOW_F) return base - r0 * (NOW_F - t);
     var acc;
-    if (!fs || t <= K.fsStart || NOW_F >= K.fsStart + 30) acc = r * (t - NOW_F);
+    if (SCI2) acc = r * ((t - NOW_F) - (fs ? dividend(r, fs) * (sciArea(t - K.SCIENCE_V2.fsStart) - sciArea(NOW_F - K.SCIENCE_V2.fsStart)) : 0));
+    else if (!fs || t <= K.fsStart || NOW_F >= K.fsStart + 30) acc = r * (t - NOW_F);
     else {
       var d = dividend(r, fs), T0 = Math.max(K.fsStart, NOW_F), T1 = K.fsStart + 30; acc = r * Math.max(0, T0 - NOW_F); var t1 = Math.min(t, T1);
       acc += r * ((t1 - T0) - d * (Math.pow(t1 - K.fsStart, 2) - Math.pow(T0 - K.fsStart, 2)) / (2 * 30)); if (t > T1) acc += r * (1 - d) * (t - T1);
@@ -139,6 +163,12 @@
   function split(sex, B) {
     var L = ex(sex, B), c = bothSexes(sex) ? { low: (K.CARE.M.low + K.CARE.F.low) / 2, medium: (K.CARE.M.medium + K.CARE.F.medium) / 2, high: (K.CARE.M.high + K.CARE.F.high) / 2 } : K.CARE[sex];
     var grey = Math.min(c.high, L), red = Math.min(c.medium, L - grey), orange = Math.min(c.low, L - grey - red), rest = L - grey - red - orange, green = Math.min(hle(sex, B), rest);
+    // R3, a floor: past biological age 60 (the plan's age) yellow keeps at least its share at 60 of the years after green;
+    // the care years give the difference back in the care table's ratios, so there is no step (tests M3, M3c, M3d)
+    if (BARS2 && B > 60) {
+      var a = split(sex, 60), P = L - green, y = P * a[1] / (a[1] + a[2] + a[3] + a[4]), k = (P - y) / (c.low + c.medium + c.high);
+      if (rest - green < y) return [green, y, c.low * k, c.medium * k, c.high * k];
+    }
     return [green, rest - green, orange, red, grey];
   }
   // the bounds from today's biological age (0 for someone not born yet); a pace stretches the decline by r^(1 + (compK − 1) × green share).
@@ -146,7 +176,7 @@
   // ponytail: the cache is emptied past 500 entries; read-only arrays, no caller changes them.
   var bounds2 = {}, bounds2N = 0;
   function stagesFor2(p, r) {
-    var B = Math.max(0, bioNow(p)), key = p.sex + '|' + B + '|' + r;
+    var B = Math.max(0, bioNow(p)), key = p.sex + '|' + B + '|' + r + (BARS2 ? '|b' : '');
     if (bounds2[key]) return bounds2[key];
     var q = split(p.sex, B), L = q[0] + q[1] + q[2] + q[3] + q[4];
     var f = Math.pow(Math.max(0.5, Math.min(1.6, r)), 1 + (K.compK - 1) * q[0] / L), T = [], acc = B;
@@ -155,26 +185,138 @@
     return (bounds2[key] = T.map(function (v, i) { return i === 0 ? v : T[0] + (v - T[0]) * f; }));
   }
   // every stage reads its bounds here
-  function boundsFor(p, r) { return MODEL === 2 ? stagesFor2(p, r) : stagesFor(p, r); }
+  function boundsFor(p, r) { return MODEL >= 2 ? stagesFor2(p, r) : stagesFor(p, r); }
   function stageOfBio(p, b, r) { var T = boundsFor(p, r); if (b >= T[4]) return 6; for (var i = 0; i < 4; i++) if (b < T[i]) return i + 1; return 5; }
-  var stageAt = function (p, t) { return t < p.born ? 0 : stageOfBio(p, bioAt(p, t), rateOf(p)); };
-  var stageAtRate = function (p, t, r, r0, fs) { return t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
+  var stageAt = function (p, t) { return stageAtRate(p, t, rateOf(p), rate0Of(p), fsFrac()); };
+  // D: the buyer's wait in years (model 3 only; plan 37)
+  var stageAtRate = function (p, t, r, r0, fs, D) { return MODEL === 3 ? stage3(p, path3(p, r, r0, fs, D), t, r, r0, fs) : sci2(fs) ? stage3(p, path2(p, r, r0, fs), t, r, r0, fs) : t < p.born ? 0 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); };
   // a stage of no length puts two points on one age: the later (lower) value wins (v0.48.61)
   function capability(p, b, r) { var T = boundsFor(p, r); var pts = [[30, 100], [T[0], 70], [T[1], 50], [T[2], 30], [T[3], 15], [T[4], 5]]; if (b <= 30) return 100; for (var i = 1; i < pts.length; i++) { if (b <= pts[i][0]) { while (i + 1 < pts.length && pts[i + 1][0] <= b) i++; if (b >= pts[i][0]) return pts[i][1]; var a0 = pts[i - 1][0], v0 = pts[i - 1][1], a1 = pts[i][0], v1 = pts[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } } return 5; }
   function multimorb(b) { var MM = K.MM; if (b <= 20) return 3; for (var i = 1; i < MM.length; i++) if (b <= MM[i][0]) { var a0 = MM[i - 1][0], v0 = MM[i - 1][1], a1 = MM[i][0], v1 = MM[i][1]; return v0 + (v1 - v0) * (b - a0) / (a1 - a0); } return 92; }
   function difficulty(age, rate) { var d = 1 + Math.max(0, age - 30) / 8; d += Math.max(0, rate - 1) * 4; return Math.max(1, Math.min(10, d)); }
   function gainPotential(life) { var h = (5 - Math.min(5, Math.max(1, life))) / 4; return Math.round(100 * (1 - Math.exp(-2.2 * h)) / (1 - Math.exp(-2.2))); }
-  function yearsByStage(p, r, r0, fs) { var out = [0, 0, 0, 0, 0]; for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) { var s = stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; out[s - 1] += 1 / 12; } return out; }
+  function yearsByStage(p, r, r0, fs, D) { var out = [0, 0, 0, 0, 0], h = MODEL === 3 ? path3(p, r, r0, fs, D) : sci2(fs) ? path2(p, r, r0, fs) : null; for (var t = NOW_F, T = NOW_F + horizon(); t < T; t += 1 / 12) { var s = h ? stage3(p, h, t, r, r0, fs) : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r); if (s === 6) break; if (s) out[s - 1] += 1 / 12; } return out; }
   // weeks of real time together, bucketed by YOUR stage
   function weeksTogether(p, mode) { // mode "new" | "ref"
     var rY = mode === 'new' ? rateOf(S.you) : rate0Of(S.you), r0Y = rate0Of(S.you), fs = mode === 'new' ? fsFrac() : 0;
     var rP = mode === 'new' ? rateOf(p) : rate0Of(p), r0P = rate0Of(p);
+    // model 3: the buyer's wait (S.delay; S.wait is the server's waiting line) on the new path only; loved ones never wait
+    var hY = MODEL === 3 ? path3(S.you, rY, r0Y, fs, mode === 'new' ? +S.delay || 0 : 0) : null, hP = MODEL === 3 ? path3(p, rP, r0P, fs, 0) : null;
     var hrs = K.DEFAULT_HRS[p.rel] != null ? K.DEFAULT_HRS[p.rel] : 2, prof = K.STAGE_TIME[CLOSE[p.rel] || 'distant']; var out = [0, 0, 0, 0, 0];
-    for (var t = NOW_F; t < NOW_F + 140; t += 1 / 12) {
-      if (t < p.born) continue; var sy = stageAtRate(S.you, t, rY, r0Y, fs), sp = stageAtRate(p, t, rP, r0P, fs); if (sy >= 6 || sp >= 6) break; if (sy === 0 || sp === 0) continue;
+    for (var t = NOW_F, T = NOW_F + horizon(); t < T; t += 1 / 12) {
+      if (t < p.born) continue; var sy = hY ? stage3(S.you, hY, t, rY, r0Y, fs) : stageAtRate(S.you, t, rY, r0Y, fs), sp = hP ? stage3(p, hP, t, rP, r0P, fs) : stageAtRate(p, t, rP, r0P, fs); if (sy >= 6 || sp >= 6) break; if (sy === 0 || sp === 0) continue;
       out[sy - 1] += hrs * (52 / 12) * prof[sy - 1] * prof[sp - 1];
     }
     return out.map(function (h) { return h / (7 * 16); }); // full weeks of 16 waking hours
+  }
+
+  /* ---------- model 3 (plan 37, hdlv2_ht_model = '3'): the number rules Quim picked, Matthew to agree ---------- */
+  // One path from today: when green ends (tg), the four later stages in calendar years (d: yellow, orange, red, grey),
+  // the pace within reach after a wait of D years (r) and the share of the shift still won back (reach).
+  // Green as today (bioAtRate) until model 2's first bound (rule 3: the national tables). The later stages keep model 2's
+  // total W at any pace (rule 2); a slower pace, and science read as a slower pace (rule 4), move years out of red and
+  // grey into yellow (stage widths × pace^e, the design's exponents).
+  // Kept by person and path like bounds2: the lanes ask about 480 times a person. ponytail: emptied past 500 entries.
+  var paths3 = {}, paths3N = 0;
+  function path3(p, r, r0, fs, D) {
+    if (!(r < r0) || !(D > 0)) D = 0; // rule 1: a wait only costs, so a worse or equal path ignores it
+    var B = Math.max(0, bioNow(p)), key = [p.sex, B, p.born, r, r0, fs, D].join('|') + (BARS2 ? '|b' : '') + (CAPS ? '|c' : '') + (PATHS2 ? '|p' : '') + (SCI2 ? '|s' : '');
+    if (paths3[key]) return paths3[key];
+    var reach = 1, rp = r, bio = function (t) { return bioAtRate(p, t, r, r0, fs); };
+    if (D > 0) { // the own pace until NOW + D, then the pace within reach; the years won back shrink with reach
+      var age = NOW_F - p.born, dT = difficulty(age, r0), tD = NOW_F + D;
+      reach = dT >= 10 ? 0 : Math.max(0, Math.min(1, (10 - difficulty(age + D, r0)) / (10 - dT)));
+      rp = r + (r0 - r) * (1 - reach);
+      var Rw = (r0 - rp) * 10 * K.recovK * reach, atD = bioAtRate(p, tD, r0, r0, fs) - bioAtRate(p, tD, rp, rp, fs);
+      bio = function (t) { return t <= tD ? bioAtRate(p, t, r0, r0, fs) : atD + bioAtRate(p, t, rp, rp, fs) - Rw * (1 - Math.exp(-(t - tD) / K.recovT)); };
+    }
+    // yearsByStage's month steps, so its counts agree. No green left today (plan 38): today sits on the line, so the
+    // count starts a month on; a path that brings biological age back under it wins those months, as model 2 counts
+    // them (drawn from today, a month early). Today's path rises from the first month, so it stays at 0. After a wait
+    // the first month is above the line, so the count stops there even if the path dips under later: green that ends
+    // never comes back (plan 38 Finding 5, Matthew's call).
+    var q = split(p.sex, B), T0 = B + q[0], tg = NOW_F, skip = q[0] > 0 ? 0 : 1 / 12;
+    while (tg < NOW_F + horizon() && bio(tg + skip) < T0) tg += 1 / 12;
+    var w = q.slice(1), W = w[0] + w[1] + w[2] + w[3];
+    var s = !fs || NOW_F >= K.fsStart + 30 ? 0 : dividend(rp, fs) * Math.max(0, Math.min(1, (tg - K.fsStart) / 30));
+    var rL = Math.max(0.5, Math.min(1.6, rp * (1 - s))), e = rL < 1 ? [-1, 0, 3, 8] : [-0.5, 0, 1, 1.5];
+    var wf = w.map(function (v, i) { return v * Math.pow(rL, e[i]); }), F = wf[0] + wf[1] + wf[2] + wf[3];
+    var d = wf.map(function (v) { return F > 0 ? v * W / F : 0; });
+    // R1, a cap: a better pace never gives orange more years than today's path; the years over go to yellow, so the
+    // years after green keep their total (test M1). With science, R2 below starts from this capped path.
+    if (BARS2 && r < r0 && !fs) { var o = path3(p, r0, r0, 0, 0).d[1]; if (d[1] > o) { d[0] += d[1] - o; d[1] = o; } }
+    // plan 54 (paths_v2; Matthew's call, 23:00 and 26:24): yellow and orange follow the pace, today's years x the pace within
+    // reach / today's pace, so they shrink at a better pace and grow at a worse one; green, red and grey as computed. With
+    // science, the path without it (below) carries this.
+    if (PATHS2 && !fs && r !== r0) { var t1 = path3(p, r0, r0, 0, 0).d; d[0] = t1[0] * rp / r0; d[1] = t1[1] * rp / r0; }
+    if (SCI2 && fs) { // plan 54: science slows every later stage as Matthew's page does (L644-646): each lasts until its
+      // years without science are lived at 1 - dividend x growth, month by month from where it starts
+      var h1 = path3(p, r, r0, 0, D), dv = dividend(rp, fs), from = tg;
+      d = h1.d.map(function (need) {
+        for (var t = from, left = isFinite(need) ? need : 0; left > 0;) { var v = 1 - dv * sciGrowth(t - K.SCIENCE_V2.fsStart); if (left <= v / 12) { t += left / v; break; } t += 1 / 12; left -= v / 12; }
+        var len = t - from; from = t; return len;
+      });
+    } else if ((BARS2 || CAPS) && fs) { // the path without science, plus the years science adds here
+      var h0 = path3(p, r, r0, 0, D);
+      // G2 (plan 47): science adds green years only, so the years needing help never grow with it; the green end is
+      // the one science gives, never earlier than without it
+      if (CAPS) { tg = Math.max(tg, h0.tg); d = h0.d.slice(); }
+      else { var a = shareAdded(Math.max(0, tg - h0.tg)); tg = h0.tg + a[0]; d = h0.d.map(function (v, i) { return v + a[i + 1]; }); } // R2: shared out
+    }
+    if (r < r0) { // rule 2's belt: a healthier path never ends sooner (never fires: test d); plan 54 (paths_v2): its whole end
+      var t2 = path3(p, r0, r0, fs, 0), all = function (h) { return h.tg + h.d[0] + h.d[1] + h.d[2] + h.d[3]; };
+      d[0] += Math.max(0, PATHS2 ? all(t2) - all({ tg: tg, d: d }) : t2.tg - tg);
+    }
+    // G1 (plan 47): no path ends after the person's 100th year (110th with science at "wild"), or before the national
+    // table's years for a 100-year-old from today; the years over come out of green first, the later stages shrink in
+    // proportion only when they alone pass it. cut: the age it stops at, for the page's note; 0 = not cut
+    var cut = 0;
+    if (CAPS && !(SCI2 && fs)) { // plan 54: a path with its science has no ceiling (Matthew's page; Quim, "by design")
+      var lim = Math.max(p.born + 100 + 10 * (fs || 0), NOW_F + ex(p.sex, 100)), later = d[0] + d[1] + d[2] + d[3], over = tg + later - lim;
+      if (over > 0) {
+        var green = Math.min(over, Math.max(0, tg - NOW_F)); tg -= green; over -= green; cut = lim - p.born;
+        if (over > 0 && later > 0) { var k = Math.max(0, later - over) / later; d = d.map(function (v) { return v * k; }); }
+      }
+    }
+    if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
+    return (paths3[key] = { tg: tg, d: d, r: rp, reach: reach, cut: cut });
+  }
+  /* ---------- plan 40 R2 (bars_v2): the years future science adds ---------- */
+  // Shared green, yellow, orange, red in the order of the close-relationship time shares (STAGE_TIME.close); grey gets none.
+  function shareAdded(add) { var w = K.STAGE_TIME.close, t = w[0] + w[1] + w[2] + w[3]; return [add * w[0] / t, add * w[1] / t, add * w[2] / t, add * w[3] / t, 0]; }
+  function sci2(fs) { return BARS2 && MODEL === 2 && fs > 0; }
+  // plan 47: the age G1 stopped this path at, 0 where it did not (the guard off, models 1 and 2 included)
+  function ceilingAge(p, r, r0, fs, D) { return MODEL === 3 && CAPS ? path3(p, r, r0, fs, D).cut : 0; }
+  // Model 2 with science as one path3-shaped path: the stages without science (yearsByStage's month steps), each in turn
+  // from today, plus the years science adds (the same steps with science) shared out. Kept as paths3 keeps model 3's.
+  function path2(p, r, r0, fs) {
+    var key = ['m2', p.sex, Math.max(0, bioNow(p)), p.born, r, r0, fs].join('|');
+    if (paths3[key]) return paths3[key];
+    var y = [0, 0, 0, 0, 0], all = 0, end0 = false, end1 = false;
+    for (var t = NOW_F; t < NOW_F + 140 && !(end0 && end1); t += 1 / 12) {
+      var s0 = end0 ? 6 : stageOfBio(p, bioAtRate(p, t, r, r0, 0), r), s1 = end1 ? 6 : stageOfBio(p, bioAtRate(p, t, r, r0, fs), r);
+      if (s0 === 6) end0 = true; else y[s0 - 1] += 1 / 12;
+      if (s1 === 6) end1 = true; else all += 1 / 12;
+    }
+    var a = shareAdded(Math.max(0, all - (y[0] + y[1] + y[2] + y[3] + y[4])));
+    if (++paths3N > 500) { paths3 = {}; paths3N = 1; }
+    return (paths3[key] = { tg: NOW_F + y[0] + a[0], d: [y[1] + a[1], y[2] + a[2], y[3] + a[3], y[4]] });
+  }
+  // the stage at calendar t on one path3: the past as model 2 draws it, then green until tg, then the four later stages
+  function stage3(p, h, t, r, r0, fs) {
+    if (t < p.born) return 0;
+    if (t < NOW_F) return stageOfBio(p, bioAtRate(p, t, r, r0, fs), r);
+    if (t < h.tg) return 1;
+    for (var i = 0, end = h.tg; i < 4; i++) { end += h.d[i]; if (t < end) return i + 2; }
+    return 6;
+  }
+  // rule 1: what a wait of D years costs on a path, in green years; with no green years starting now, in green and yellow years.
+  // Green years are summed month by month as yearsByStage sums them, so the panel and the stage table round a .x5 alike.
+  function months(y) { for (var g = 0, n = Math.round(y * 12); n > 0; n--) g += 1 / 12; return g; }
+  function waitCost(p, r, r0, fs, D) {
+    var h0 = path3(p, r, r0, fs, 0), hD = path3(p, r, r0, fs, D), green = h0.tg - NOW_F >= 0.05;
+    var amt = function (h) { return green ? months(h.tg - NOW_F) : h.tg - NOW_F + h.d[0]; };
+    return { green: green, base: amt(h0), loss: Math.max(0, amt(h0) - amt(hD)), r: hD.r };
   }
 
   /* ---------- inputs from the server and the fragment ---------- */
@@ -253,14 +395,16 @@
     return '<button type="button" class="ht-prof" style="--c:' + p.c + '" data-r="' + p.r + '" aria-pressed="' + (Math.abs(p.r - rate) < 0.005) + '">' + iconHtml(p.icon) + ' <b>' + p.n + '</b> <span class="ht-prof-r">' + p.r.toFixed(2) + '×</span> <small>' + p.d + '</small></button>';
   }
   // Years needing help as one stacked bar: orange, red, grey, each its share of the bar (the numbers are in the list under it).
-  function depBarHtml(y) {
+  // Plan 54 (paths_v2): with ref, today's path's years needing help, the bar is t / max(t, ref) of the full width.
+  function depBarHtml(y, ref) {
     var v = [y.orange, y.red, y.grey], t = v[0] + v[1] + v[2];
     if (!(t > 0)) return '';
-    return '<div class="ht-sbar ht-depbar" aria-hidden="true">' + v.map(function (n, i) { return '<i style="--c:' + STAGES[i + 2].c + ';--w:' + (100 * n / t).toFixed(2) + '%"></i>'; }).join('') + '</div>';
+    return '<div class="ht-sbar ht-depbar"' + (PATHS2 && ref > 0 ? ' style="width:' + (100 * t / Math.max(t, ref)).toFixed(2) + '%"' : '') + ' aria-hidden="true">' + v.map(function (n, i) { return '<i style="--c:' + STAGES[i + 2].c + ';--w:' + (100 * n / t).toFixed(2) + '%"></i>'; }).join('') + '</div>';
   }
   // The filled part of a slider's track: --p, read by the CSS gradient, is where the thumb sits (the theme strips the native look).
   function paintRange(el) { if (el) el.style.setProperty('--p', (100 * (el.value - el.min) / (el.max - el.min)).toFixed(1) + '%'); }
-  var fsLabel = function (v) { return v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild'; };
+  // plan 54 (science_v2): the Claude page's words start with a capital ("Off", "Cautious", …)
+  var fsLabel = function (v) { var w = v === 0 ? 'off' : v <= 25 ? 'cautious' : v <= 55 ? 'likely' : v <= 85 ? 'bold' : 'wild'; return SCI2 ? w[0].toUpperCase() + w.slice(1) : w; };
 
   /* ---------- the page shell (DA5: no Settings tab, two zoom bands, science only when switched on) ---------- */
   function shellHtml(cfg) {
@@ -339,7 +483,7 @@
       ctx.font = '11px Inter, system-ui'; ctx.fillStyle = muted; ctx.fillText(laneSub(p, FAMILY, left < 110), 8, y0 + h / 2 + 12);
       for (var k = 0; k < n; k++) { var t = minY + (k + 0.5) / per; var st = stageAt(p, t); if (st === 0 || st === 6) continue; ctx.fillStyle = stageHex(st); ctx.fillRect(left + k * cellW, y0, Math.max(cellW - gapPx, 0.6), h); }
       var refPer = Math.min(per, 12), refN = Math.round(span * refPer), refW = pxYear / refPer;
-      for (var j = 0; j < refN; j++) { var tr = minY + (j + 0.5) / refPer; if (tr < p.born) continue; var sr = stageOfBio(p, bioAtRate(p, tr, rate0Of(p), rate0Of(p), 0), rate0Of(p)); if (sr === 6) continue; ctx.fillStyle = stageHex(sr); ctx.fillRect(left + j * refW, y0 + h + 2, Math.max(refW, 0.6), refH); }
+      for (var j = 0; j < refN; j++) { var tr = minY + (j + 0.5) / refPer; if (tr < p.born) continue; var sr = stageAtRate(p, tr, rate0Of(p), rate0Of(p), 0); if (sr === 6) continue; ctx.fillStyle = stageHex(sr); ctx.fillRect(left + j * refW, y0 + h + 2, Math.max(refW, 0.6), refH); }
       ctx.fillStyle = past; ctx.fillRect(left, y0, Math.max(0, (NOW_F - minY) * pxYear), h + refH + 2);
     });
     var tx = left + (NOW_F - minY) * pxYear; ctx.fillStyle = fg; ctx.fillRect(tx - 1, top - 4, 2, height - top); ctx.font = '700 10px Inter, system-ui'; ctx.textAlign = 'left'; ctx.fillText('TODAY', tx + 4, top - 4);
@@ -363,7 +507,7 @@
   // v0.48.60 — the default people are examples, not measurements: one line under the lanes while every one is still a sample.
   function sampleNote(list, mode) {
     return list.length && list.every(function (p) { return p.sample === true; })
-      ? (mode === 'preview' ? 'Sample people. Your own unlock with the Full Report.' : 'Sample people. Edit them or add your own on the Loved ones tab.')
+      ? (mode === 'preview' ? (S.lockNote || 'Sample people. Your own unlock with the ' + rn('paid', 'Full Report') + '.') : 'Sample people. Edit them or add your own on the Loved ones tab.')
       : '';
   }
   // The one place the relationships map to the three headings.
@@ -401,7 +545,7 @@
     var pill = b === null ? '<span class="ht-pill" style="--c:var(--ht-muted)">not yet born</span>' : gone ? '<span class="ht-pill" style="--c:var(--ht-muted)">beyond expected lifespan</span>' : '<span class="ht-pill" style="--c:' + STAGES[st - 1].c + '">' + STAGES[st - 1].name + ' · ' + STAGES[st - 1].label + '</span>';
     var na = '<small>–</small>';
     var lifeWords = p !== S.you ? 'Set from their own report\'s lifestyle score.'
-      : life == null ? 'Your lifestyle score comes with the full report.'
+      : life == null ? 'Your lifestyle score comes with the ' + rn('paid', 'full report') + '.'
       : 'From a lifestyle score of ' + life + '/5' + (S.you.lifeSource === 'stage1' ? ' (your free check)' : '') + ': ' + (gain > 60 ? 'the fast part of the curve, early changes pay off quickly.' : gain > 30 ? 'solid headroom left.' : 'already near the top; gains come slower now.');
     return '<div class="ht-eyebrow">' + iconHtml('compass') + (isNow ? 'Where you are right now' : 'This moment') + ' · Tap or hover a year to move it</div>'
       + '<div class="ht-who"><b class="ht-name">' + esc(p.name) + '</b><span>' + dateStr + '</span><span>age <b>' + ageLabel(age, unit) + '</b></span><span>biological age <b>' + (ok ? b.toFixed(1) : '–') + '</b></span>' + pill + '</div>'
@@ -483,7 +627,7 @@
   // offer.wait (v0.48.60): a buyer whose report is not written yet; the line, no button.
   function lockHtml(offer) {
     offer = offer || {};
-    return '<p>' + iconHtml(offer.wait ? 'hourglass' : 'lock') + esc(offer.line || 'Your loved ones unlock with the full report.') + '</p>'
+    return '<p>' + iconHtml(offer.wait ? 'hourglass' : 'lock') + esc(offer.line || 'Your loved ones unlock with the ' + rn('paid', 'full report') + '.') + '</p>'
       + (offer.button && /^https:\/\//i.test(offer.url || '') ? '<a class="ht-btn" href="' + esc(offer.url) + '" target="_blank" rel="noopener noreferrer">' + esc(offer.button) + '</a>' : '');
   }
   function waitHtml(line) { return line ? '<p class="ht-wait" role="status">' + esc(line) + '</p>' : ''; }
@@ -491,15 +635,16 @@
   function brandRowHtml(prac) {
     if (!prac || !prac.name) return '';
     var logo = /^https:\/\//i.test(prac.logo || '') ? '<img src="' + esc(prac.logo) + '" alt="" height="28" decoding="async">' : '';
-    return '<p class="ht-brand">' + logo + '<span>Your practitioner · <b>' + esc(prac.name) + '</b></span></p>';
+    return '<p class="ht-brand">' + logo + '<span>Practitioner · <b>' + esc(prac.name) + '</b></span></p>';
   }
   // The open page (fragment) asks the widget's own public config, once, fail-silent; after 1.5 s the answer is ignored.
-  function loadBrand(rest, id, el) {
+  // plan 62: draw(prac), when given, places it (the new page's band); without it, the line as before.
+  function loadBrand(rest, id, el, draw) {
     if (typeof fetch !== 'function') return;
     var late = false, t = setTimeout(function () { late = true; }, 1500);
     fetch(rest + 'widget/public-config?practitioner_id=' + id, { credentials: 'omit', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { clearTimeout(t); var c = j && j.config; if (!late && c) el.innerHTML = brandRowHtml({ name: c.practitioner_name, logo: c.logo_url }); }, function () { clearTimeout(t); });
+      .then(function (j) { clearTimeout(t); var c = j && j.config; if (!late && c) { var p = { name: c.practitioner_name, logo: c.logo_url }; if (draw) draw(p); else el.innerHTML = brandRowHtml(p); } }, function () { clearTimeout(t); });
   }
   function renderStatic(cfg) {
     $('#ht-title').textContent = cfg.title || 'Healthspan Timeline';
@@ -520,7 +665,7 @@
   }
   var DISC_SOURCES_1 = 'Stage boundaries use UK life and healthy-life expectancy (Office for National Statistics, 2021–23); the';
   function discSources() {
-    return MODEL !== 2 ? DISC_SOURCES_1 : 'Years left use the Office for National Statistics\' National Life Tables, United Kingdom, 2022–2024, and healthy years its healthy life expectancy for England, 2022 to 2024, both by age and sex. '
+    return MODEL < 2 ? DISC_SOURCES_1 : 'Years left use the Office for National Statistics\' National Life Tables, United Kingdom, 2022–2024, and healthy years its healthy life expectancy for England, 2022 to 2024, both by age and sex. '
       + 'The years needing help follow the care study of Kingston and colleagues (England, 2015). '
       + 'The ONS figures are period figures: they assume today\'s death rates carry on and allow nothing for future improvement. The';
   }
@@ -528,7 +673,7 @@
   /* ---------- inputs ---------- */
   var relOpts = function (sel) { return REL.map(function (r) { return '<option value="' + r + '"' + (r === sel ? ' selected' : '') + '>' + r[0].toUpperCase() + r.slice(1) + '</option>'; }).join(''); };
   var paceOpts = function (sel) { return '<option value="same"' + (sel === 'same' ? ' selected' : '') + '>Same as you</option>' + K.PROFILES.map(function (p) { return '<option value="' + p.r + '"' + (sel !== 'same' && Math.abs(+sel - p.r) < 0.005 ? ' selected' : '') + '>' + p.n + ' ' + p.r.toFixed(2) + '×</option>'; }).join(''); };
-  var sexOpts = function (sel) { return (MODEL === 2 ? '<option value=""' + (sel === '' ? ' selected' : '') + '>Not set</option>' : '') + '<option value="F"' + (sel === 'F' ? ' selected' : '') + '>F</option><option value="M"' + (sel === 'M' ? ' selected' : '') + '>M</option>'; };
+  var sexOpts = function (sel) { return (MODEL >= 2 ? '<option value=""' + (sel === '' ? ' selected' : '') + '>Not set</option>' : '') + '<option value="F"' + (sel === 'F' ? ' selected' : '') + '>F</option><option value="M"' + (sel === 'M' ? ' selected' : '') + '>M</option>'; };
   // one loved one's row on the Loved ones tab; with no sex (model 2) a line says what the lane uses
   function lovedRowHtml(p) {
     return '<input aria-label="Name" maxlength="40"><select aria-label="Relationship">' + relOpts(p.rel) + '</select><input type="number" aria-label="Year born"><select aria-label="Sex">' + sexOpts(p.sex) + '</select><select aria-label="Pace of ageing">' + paceOpts(p.rate) + '</select><button class="ht-x" type="button" aria-label="Remove ' + esc(p.name) + '">×</button>'
@@ -539,7 +684,7 @@
   function factsHtml(Y, mode) {
     var age = NOW_Y - Y.born;
     return '<span>age <b>' + age + '</b></span><span>biological age <b>' + (Y.bio !== '' ? (+Y.bio).toFixed(1) : age) + '</b></span>'
-      + (Y.life != null ? '<span>lifestyle <b>' + Y.life + '/5</b></span>' : mode === 'preview' ? '<span>lifestyle · with the Full Report</span>' : '');
+      + (Y.life != null ? '<span>lifestyle <b>' + Y.life + '/5</b></span>' : mode === 'preview' ? '<span>lifestyle · with the ' + rn('paid', 'Full Report') + '</span>' : '');
   }
   function renderYou() {
     var Y = S.you, el = $('#ht-you'), facts = factsHtml(Y, S.mode);
@@ -588,7 +733,7 @@
       n.onchange = function () { delete p.sample; p.name = n.value.trim().slice(0, 40) || p.name; save(); renderAll(); }; r.onchange = function () { delete p.sample; p.rel = REL.indexOf(r.value) !== -1 ? r.value : p.rel; save(); renderAll(); };
       b.onchange = function () { var v = parseInt(b.value, 10); if (v > 1850 && v < 2200) { delete p.sample; p.born = v; save(); renderAll(); } }; sx.onchange = function () { delete p.sample; p.sex = cleanSex(sx.value); save(); renderAll(); };
       rt.onchange = function () { delete p.sample; p.rate = rt.value; save(); renderAll(); }; x.onclick = function () { S.people = S.people.filter(function (q) { return q !== p; }); save(); renderAll(); }; pe.appendChild(d);
-      if (S.links) {
+      if (S.links && canInvite(LINKS)) {
         var inv = document.createElement('div'); inv.className = 'ht-link-line';
         inv.innerHTML = inviteLineHtml(p.name, S.pack, S.inviteErr && S.inviteErr.p === p ? S.inviteErr.msg : '');
         inv.firstChild.onclick = function () { invite(p, inv.firstChild); }; d.appendChild(inv);
@@ -615,6 +760,8 @@
       guessed: ['withdrawn', 'revoked', 'expired', 'declined'].indexOf(l.status) !== -1
     };
   }
+  // Plan 53 (W1): the page's links config says invite false when the practitioner has no report page; a page cached before has no key.
+  var canInvite = function (links) { return !!links && links.invite !== false; };
   var seatsLeft = function (pack) { return pack && pack.status === 'active' ? pack.seats_total - pack.seats_used : 0; };
   function packLine(pack) { return !pack ? '' : pack.status === 'active' ? 'Family pack · ' + pack.seats_total + ' seats · ' + seatsLeft(pack) + ' left' : 'Family pack ended'; }
   function inviteLabel(name, pack) { return 'Invite ' + name + ' by link' + (seatsLeft(pack) > 0 ? ' (uses a seat)' : ''); }
@@ -623,29 +770,51 @@
     return '<button type="button" class="ht-btn ht-btn-line">' + esc(inviteLabel(name, pack)) + '</button>' + (msg ? '<p class="ht-note" role="status">' + esc(msg) + '</p>' : '');
   }
   var capWord = function (w) { return w ? w[0].toUpperCase() + w.slice(1) : ''; };
-  // Read-only: the chip, the three values when shared, and "End link" with its inline confirm while the link is open.
+  // Read-only: the chip, the three values when shared, "Copy link" while it can be used, and the row's own × in every state
+  // (plan 53, Matthew 12-06: "End link" went; the × asks in the row first, and a link that ran out can be cleared too).
   function linkedRowHtml(l) {
-    var sh = l.status === 'accepted' && l.shared ? l.shared : null, open = l.status === 'invited' || l.status === 'accepted';
-    var act = !open ? '' : l.confirming
-      ? '<span class="ht-note">End this link?</span><button type="button" class="ht-btn" data-act="end-yes" data-id="' + l.id + '">Confirm</button><button type="button" class="ht-btn ht-btn-line" data-act="end-no" data-id="' + l.id + '">Keep</button>'
-      : (l.status === 'invited' && l.url ? '<button type="button" class="ht-btn ht-btn-line" data-act="show" data-id="' + l.id + '">Copy link</button>' : '')
-        + '<button type="button" class="ht-btn ht-btn-line" data-act="end" data-id="' + l.id + '">End link</button>';
-    return '<div class="ht-row ht-linked"><span class="ht-cell">' + esc(l.label) + '</span><span class="ht-cell">' + capWord(esc(l.relationship)) + '</span>'
+    var sh = l.status === 'accepted' && l.shared ? l.shared : null, name = esc(l.label), open = l.status === 'invited' || l.status === 'accepted';
+    var act = l.confirming // a link that already ended is only cleared from the list: nothing about it "stops working"
+      ? '<span class="ht-note">Remove ' + name + '?' + (open ? ' Their link stops working' + (sh ? ' and their numbers leave your timeline' : '') + '.' : '') + '</span>'
+        + '<button type="button" class="ht-btn" data-act="remove-yes" data-id="' + l.id + '">Confirm</button><button type="button" class="ht-btn ht-btn-line" data-act="remove-no" data-id="' + l.id + '">Keep</button>'
+      : (l.status === 'invited' && l.url ? '<button type="button" class="ht-btn ht-btn-line" data-act="show" data-id="' + l.id + '">Copy link</button>' : '');
+    return '<div class="ht-row ht-linked"><span class="ht-cell">' + name + '</span><span class="ht-cell">' + capWord(esc(l.relationship)) + '</span>'
       + '<span class="ht-cell">' + (sh ? 'age ' + sh.age : esc(l.born_guess || '–')) + '</span><span class="ht-cell">' + esc((sh ? sh.sex : l.sex_guess) || '–') + '</span>'
       + '<span class="ht-cell">' + (sh ? (+sh.rate).toFixed(2) + '× <small class="ht-mark">from their report</small>' : 'Same as you') + '</span>'
-      + '<span class="ht-link-act"><span class="ht-chip" data-status="' + esc(l.status) + '">' + chipLabel(l.status) + '</span>' + (l.full_report ? '<span class="ht-chip" data-status="report">Full Report</span>' : '') + act + '</span></div>';
+      + '<button class="ht-x" type="button" aria-label="Remove ' + name + '" data-act="remove" data-id="' + l.id + '">×</button>'
+      + '<span class="ht-link-act"><span class="ht-chip" data-status="' + esc(l.status) + '">' + chipLabel(l.status) + '</span>' + (l.full_report ? '<span class="ht-chip" data-status="report">' + rn('paid', 'Full Report') + '</span>' : '') + act + '</span></div>';
   }
-  function inviteBoxHtml(url, canShare) {
-    return '<div class="ht-invite"><label class="ht-eyebrow" for="ht-invite-url">Send this link yourself, by any message</label>'
-      + '<div class="ht-invite-row"><input id="ht-invite-url" readonly value="' + esc(url) + '"><button type="button" class="ht-btn" data-act="copy">Copy</button>'
+  // Plan 53 (Matthew 12-06, row 19): a ready message the client changes and sends from their own phone; a draft of his.
+  // "You" is the page's name when the record has none: then the name line is left out.
+  function inviteMessage(name, url, from) {
+    var me = String(from == null ? '' : from).trim();
+    return 'Hi ' + name + ',\n\n'
+      + 'I\'ve just done a longevity report to look after my health.\n\n'
+      + 'Part of it is a timeline of the years ahead and the time I could have with the people who matter to me. You are one of them.\n\n'
+      + 'Would you do the free check too? It takes about two minutes and shows your current rate of ageing.\n\n'
+      + 'There\'s no obligation, and nothing is shared with me unless you say yes at the end.\n\n'
+      + 'Your link, good for the next three days:\n' + url + '\n\n'
+      + 'Thank you,' + (me && me !== 'You' ? '\n' + me : '');
+  }
+  function inviteBoxHtml(text, canShare) {
+    return '<div class="ht-invite"><label class="ht-eyebrow" for="ht-invite-msg">Copy this message and send it yourself. You can change the words.</label>'
+      + '<textarea id="ht-invite-msg" rows="12">' + esc(text) + '</textarea>'
+      + '<div class="ht-invite-row"><button type="button" class="ht-btn" data-act="copy">Copy message</button>'
       + (canShare ? '<button type="button" class="ht-btn ht-btn-line" data-act="share">Share</button>' : '') + '</div>'
       + '<p class="ht-note ht-copy-msg" role="status" aria-live="polite"></p>'
-      + '<p class="ht-note">Nothing is sent by us. They do the free check through it, then choose whether to share three numbers with you.</p></div>';
+      + '<p class="ht-note">Nothing is sent by us. They do the free check through it, then choose whether to share three numbers with you.</p>'
+      + '<p class="ht-note">The link works for the next three days.</p></div>';
+  }
+  // the open box under link l, if it is l's: the client's own words once changed (box.msg), else the ready message
+  function inviteBoxFor(box, l, canShare, from) {
+    return box && box.id === l.id ? inviteBoxHtml(box.msg != null ? box.msg : inviteMessage(l.label, box.url, from), canShare) : '';
   }
   // one box at a time, under its own row (its ids stay unique)
-  function linkedListHtml(links, box, canShare) {
-    return links.map(function (l) { return linkedRowHtml(l) + (box && box.id === l.id ? inviteBoxHtml(box.url, canShare) : ''); }).join('');
+  function linkedListHtml(links, box, canShare, from) {
+    return links.map(function (l) { return linkedRowHtml(l) + inviteBoxFor(box, l, canShare, from); }).join('');
   }
+  // plan 53: a removed link is revoked on the server and is not listed again
+  function listedLinks(links) { return links.filter(function (l) { return l.status !== 'revoked'; }); }
   // v0.48.62 — the box comes to the client (on a phone it is drawn far below the tapped row), focus on Copy
   function revealBox(box) {
     if (!box) return;
@@ -656,7 +825,7 @@
   function copyLink(inp, btn, note) {
     inp.select();
     var copied = function () { btn.textContent = 'Copied'; note.textContent = ''; };
-    var refused = function () { note.textContent = 'Copy did not work here. Press and hold the link to copy it.'; }; // the text stays selected
+    var refused = function () { note.textContent = 'Copy did not work here. Press and hold the message to copy it.'; }; // the text stays selected
     if (typeof navigator !== 'undefined' && navigator.clipboard) { navigator.clipboard.writeText(inp.value).then(copied, refused); return; }
     var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; }
     if (done) copied(); else refused();
@@ -671,13 +840,13 @@
   function renderLinked() {
     var el = $('#ht-linked'); if (!el) return;
     el.innerHTML = !LINKS ? '' : !S.links ? '<div class="ht-skel" aria-hidden="true"></div>'
-      : linkedListHtml(S.links, S.inviteBox, typeof navigator !== 'undefined' && !!navigator.share);
+      : linkedListHtml(S.links, S.inviteBox, typeof navigator !== 'undefined' && !!navigator.share, S.you.name);
     $('#ht-links-msg').textContent = S.linkMsg || '';
     if (FAMILY) $('#ht-pack').textContent = packLine(S.pack);
   }
   function loadLinks() {
     linksApi('GET', '').then(function (res) {
-      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = res.body.links; S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
+      if (res.status === 200 && Array.isArray(res.body.links)) { S.links = listedLinks(res.body.links); S.pack = res.body.pack || null; S.linkMsg = ''; } else { S.linkMsg = res.body.message || 'Your links could not be loaded.'; }
       renderAll();
     }, offline);
   }
@@ -697,27 +866,33 @@
     var b = e.target.closest('[data-act]'); if (!b) return;
     var act = b.dataset.act, l = (S.links || []).filter(function (x) { return String(x.id) === b.dataset.id; })[0];
     if (act === 'copy') {
-      copyLink($('#ht-invite-url'), b, $('#ht-linked .ht-copy-msg'));
+      copyLink($('#ht-invite-msg'), b, $('#ht-linked .ht-copy-msg'));
     } else if (l && act === 'show') {
       S.inviteBox = { id: l.id, url: l.url }; renderLinked(); revealBox($('#ht-linked .ht-invite'));
     } else if (act === 'share') {
-      navigator.share({ title: 'See our healthspans side by side', url: $('#ht-invite-url').value }).catch(function () { /* closed the share sheet */ });
-    } else if (l && (act === 'end' || act === 'end-no')) {
-      l.confirming = act === 'end'; renderLinked();
-    } else if (l && act === 'end-yes') {
+      navigator.share({ title: 'See our healthspans side by side', text: $('#ht-invite-msg').value }).catch(function () { /* closed the share sheet */ });
+    } else if (l && (act === 'remove' || act === 'remove-no')) {
+      l.confirming = act === 'remove'; renderLinked();
+      var k = $('#ht-linked [data-act="' + (act === 'remove' ? 'remove-no' : 'remove') + '"][data-id="' + l.id + '"]'); if (k) k.focus();
+    } else if (l && act === 'remove-yes') {
       b.disabled = true;
       linksApi('DELETE', '/' + l.id).then(function (res) {
-        if (res.status === 200) { l.status = 'revoked'; l.shared = null; if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
+        var i = S.links.indexOf(l), gone = res.status === 200;
+        if (gone) { S.links = S.links.filter(function (x) { return x !== l; }); if (S.inviteBox && S.inviteBox.id === l.id) S.inviteBox = null; S.linkMsg = ''; }
         else { S.linkMsg = res.body.message || 'The link could not be ended. Please try again.'; }
         l.confirming = false; renderAll();
+        var xs = rootEl.querySelectorAll('#ht-linked .ht-x'); // focus: the row now in its place, else the add row
+        (gone ? xs[Math.min(i, xs.length - 1)] || $('#ht-a-name') : $('#ht-linked .ht-x[data-id="' + l.id + '"]')).focus();
       }, offline);
     }
   }
+  // the client's own words in the box survive a redraw
+  function keepBoxText(e) { if (e.target.id === 'ht-invite-msg' && S.inviteBox) S.inviteBox.msg = e.target.value; }
 
   /* ---------- storage (DA3: this browser only, one key per client) ---------- */
   var STORE = 'hs-state-preview', fixedYou = false;
   // a loved one's sex: 'M', 'F', or '' (not set) in model 2 only
-  function cleanSex(v) { return v === 'M' ? 'M' : MODEL === 2 && v === '' ? '' : 'F'; }
+  function cleanSex(v) { return v === 'M' ? 'M' : MODEL >= 2 && v === '' ? '' : 'F'; }
   function cleanPerson(p) {
     if (!p || typeof p !== 'object') return null;
     var born = parseInt(p.born, 10), rate = p.rate === 'same' ? 'same' : +p.rate;
@@ -749,7 +924,8 @@
   }
 
   /* ---------- boot ---------- */
-  function reset(cfg) { MODEL = cfg && cfg.model === 2 ? 2 : 1; S = fresh(cfg || {}); hover = null; return S; }
+  function reset(cfg) { MODEL = cfg && (cfg.model === 2 || cfg.model === 3) ? cfg.model : 1; BARS2 = !!(cfg && cfg.bars_v2 === true); CAPS = MODEL === 3 && !!(cfg && cfg.caps === true);
+    PATHS2 = MODEL === 3 && BARS2 && !!(cfg && cfg.paths_v2 === true); SCI2 = MODEL === 3 && !!(cfg && cfg.science_v2 === true); S = fresh(cfg || {}); hover = null; return S; }
   function boot() {
     rootEl = document.getElementById('hdlv2-ht-root');
     if (!rootEl) return;
@@ -760,7 +936,7 @@
       if (fr) { cfg = Object.assign({}, cfg, { you: fr }); hasYou = true; }
     }
     reset(cfg);
-    rootEl.classList.toggle('ht-m2', MODEL === 2); // v0.48.61: model 2's sex select holds "Not set" (CSS .ht-m2 .ht-row)
+    rootEl.classList.toggle('ht-m2', MODEL >= 2); // v0.48.61: model 2's sex select holds "Not set" (CSS .ht-m2 .ht-row)
     if (!hasYou) { S.you.bio = derivedBio(); }
     fixedYou = hasYou; highlightPace = !hasYou;
     STORE = S.mode === 'full' && cfg.store ? String(cfg.store) : 'hs-state-preview';
@@ -776,7 +952,7 @@
     if (S.mode === 'full' && cfg.links && /^https:\/\//.test(cfg.links.url || '')) {
       try { OWNER = new URLSearchParams(root.location.search).get('t') || ''; } catch (e) { OWNER = ''; }
       if (/^[a-f0-9]{64}$/.test(OWNER)) {
-        LINKS = cfg.links; $('#ht-tab-people').addEventListener('click', onLinkAction);
+        LINKS = cfg.links; $('#ht-tab-people').addEventListener('click', onLinkAction); $('#ht-tab-people').addEventListener('input', keepBoxText);
         if (LINKS.family) {
           FAMILY = true;
           $('#ht-tab-people').insertAdjacentHTML('afterbegin', '<p class="ht-pack" id="ht-pack"></p>');
@@ -816,12 +992,13 @@
     lifestyleFromScores: lifestyleFromScores, bornFromAge: bornFromAge, readFragment: readFragment, paceLabel: paceLabel,
     visibleZoomBands: visibleZoomBands, ageLabel: ageLabel, shellHtml: shellHtml, iconHtml: iconHtml, depBarHtml: depBarHtml, presetHtml: presetHtml,
     HT_ICONS: HT_ICONS, momentHtml: momentHtml, paintRange: paintRange,
-    linkedPerson: linkedPerson, chipLabel: chipLabel, linkedRowHtml: linkedRowHtml, inviteBoxHtml: inviteBoxHtml,
+    linkedPerson: linkedPerson, chipLabel: chipLabel, canInvite: canInvite, linkedRowHtml: linkedRowHtml, inviteMessage: inviteMessage, inviteBoxHtml: inviteBoxHtml, inviteBoxFor: inviteBoxFor, listedLinks: listedLinks,
     revealBox: revealBox, copyLink: copyLink, inviteLineHtml: inviteLineHtml, linkedListHtml: linkedListHtml,
     groupLanes: groupLanes, laneText: laneText, packLine: packLine, inviteLabel: inviteLabel, groupSwitchHtml: groupSwitchHtml,
     factsHtml: factsHtml, waitHtml: waitHtml, lockHtml: lockHtml, sampleNote: sampleNote, defaultPeople: defaultPeople, cleanPerson: cleanPerson,
     brandRowHtml: brandRowHtml, fragmentPrac: fragmentPrac, loadBrand: loadBrand,
-    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
+    dividend: dividend, sciGrowth: sciGrowth, fsKnobs: fsKnobs, fsLabel: fsLabel,
+    ex: ex, hle: hle, split: split, boundsFor: boundsFor, stageOfBio: stageOfBio, stageAtRate: stageAtRate, path3: path3, ceilingAge: ceilingAge, difficulty: difficulty, waitCost: waitCost, capability: capability, lovedRowHtml: lovedRowHtml, discSources: discSources
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

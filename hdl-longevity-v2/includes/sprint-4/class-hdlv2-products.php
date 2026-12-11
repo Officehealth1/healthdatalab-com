@@ -40,12 +40,29 @@ class HDLV2_Products {
 
     /** What each product is, two lines, on the panel a locked tab opens. Placeholder copy: Matthew's words replace it. */
     const ABOUT = array(
-        'stage1'      => array( 'Nine questions, about three minutes.', 'Your pace of ageing, straight away.' ),
-        'full_report' => array( 'Your real measurements, reviewed with your practitioner in a consultation.', 'Your personalised Trajectory Plan, as a PDF and on this page.' ),
+        'stage1'      => array( 'Nine questions, about two minutes.', 'Your pace of ageing, straight away.' ),
+        'full_report' => array( 'Your real measurements.', 'Your personalised Trajectory Plan, as a PDF and on this page.' ),
         'timeline'    => array( 'Your healthspan, year by year, as one picture.', 'It comes with your Full Report. A family pack adds seats for the people you choose.' ),
         'flight_plan' => array( 'A plan for the week, every week, after your consultation.', 'Built from your Sunday check-in.' ),
         'challenge'   => array( 'One small step a day for 30 days.', 'Free once your Stage 1 is in.' ),
     );
+
+    /** v0.48.82 (plan 3) — the Timeline as an upgrade: the tile's words and the panel's second line. */
+    const TL_UPGRADE = 'An upgrade to your Full Report';
+    const TL_OFFER   = 'Upgrade · ';
+    const TL_ABOUT   = 'An upgrade to your Full Report. A family pack adds seats for the people you choose.';
+
+    /**
+     * v0.48.96 (plan 12) — the constants above keep today's words; this names the report where they are
+     * read (hdlv2_ff_report_names). Here "Trajectory Plan" is what the paid report gives, so both read 'paid'.
+     */
+    private static function named( $text ) {
+        return str_replace(
+            array( 'Full Report', 'Trajectory Plan' ),
+            array( HDLV2_Report_Names::say( 'paid', 'Full Report' ), HDLV2_Report_Names::say( 'paid', 'Trajectory Plan' ) ),
+            $text
+        );
+    }
 
     public static function init() {
         add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
@@ -78,7 +95,10 @@ class HDLV2_Products {
         if ( ! $client_id || ! HDLV2_Compatibility::practitioner_owns_client( get_current_user_id(), $client_id ) ) {
             return new WP_Error( 'not_found', 'No such client.', array( 'status' => 404 ) );
         }
-        return rest_ensure_response( array( 'products_html' => self::render_strip( self::for_client( $client_id ), true ) ) );
+        // v0.49.00 (plan 14 A4) — the Timeline grant control under the strip (hdlv2_ff_access_gate; off = '').
+        return rest_ensure_response( array( 'products_html' => self::render_strip( self::for_client( $client_id ), true )
+            . ( class_exists( 'HDLV2_Access' ) ? HDLV2_Access::grant_control( $client_id ) : '' )
+            . ( class_exists( 'HDLV2_Flight_Cycle' ) ? HDLV2_Flight_Cycle::panel_control( $client_id ) : '' ) ) );
     }
 
     /**
@@ -141,23 +161,32 @@ class HDLV2_Products {
 
         // Full Report
         if ( $report ) {
-            $full = self::item( 'full_report', 'Full Report', 'yours',
-                'final' === $report->report_type ? 'Final' : 'Draft · consultation next', home_url( '/my-report/' ) );
+            $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'yours',
+                'final' === $report->report_type ? 'Final' : 'Ready', home_url( '/my-report/' ) );
         } elseif ( $ticket || ( $row && ( $row->stage2_completed_at || $row->stage3_completed_at ) ) ) {
-            $full = self::item( 'full_report', 'Full Report', 'in-progress',
+            $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'in-progress',
                 $row && $row->stage3_completed_at ? $who . ' is writing it'
                 : ( $row && $row->stage2_completed_at ? 'Questions under way' : 'Bought · your questions next' ) );
         } elseif ( $prac_id && HDLV2_Offer::applies_to( $prac_id ) ) {
             $o    = HDLV2_Offer::get();
-            $full = self::item( 'full_report', 'Full Report', 'not-yet', 'Today ' . HDLV2_Offer::money( $o['full_today_price'], $o ),
-                add_query_arg( 'code', rawurlencode( $o['code'] ), $o['url'] ), HDLV2_Offer::money( $o['full_today_price'], $o ) );
+            $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'not-yet', 'Today ' . HDLV2_Offer::money( $o['full_today_price'], $o ),
+                $o['url'], HDLV2_Offer::money( $o['full_today_price'], $o ) );
         } else {
-            $full = self::item( 'full_report', 'Full Report', 'not-yet', $ask );
+            $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'not-yet', $ask );
         }
 
         // Timeline: comes with the Full Report (hdlv2_ht_gate 'addon' is reserved and behaves the same).
+        // v0.48.82 (plan 3) — with hdlv2_ff_timeline_upgrade on, at the offer's practitioner, it is an
+        // upgrade for a Stripe buyer who did not take it (HDLV2_Timeline_Upgrade): priced, it sells itself.
+        $upgrade = $prac_id && class_exists( 'HDLV2_Timeline_Upgrade' ) && HDLV2_Timeline_Upgrade::enabled() && HDLV2_Offer::applies_to( $prac_id );
+        $tl_row  = $row ? (object) array_merge( (array) $row, array( 'client_email' => $email ) ) : null;
         if ( ! HDLV2_Healthspan_Timeline::enabled() ) {
             $timeline = self::item( 'timeline', 'Timeline', 'not-yet', 'Coming soon' );
+        } elseif ( $upgrade && ! ( $report && HDLV2_Timeline_Upgrade::owned( $tl_row ) ) ) {
+            $o        = $report ? HDLV2_Timeline_Upgrade::offer_for( $tl_row, time() ) : null;
+            $timeline = $o
+                ? self::item( 'timeline', 'Timeline', 'not-yet', '' !== $o['ends'] ? self::TL_OFFER . $o['price'] . ' until ' . HDLV2_Timeline_Upgrade::day( $o['ends_at'], 'j M' ) : $o['price'], $o['url'], $o['price'] )
+                : self::item( 'timeline', 'Timeline', 'not-yet', self::named( self::TL_UPGRADE ) );
         } elseif ( $report && ! empty( $row->token ) ) {
             $family   = class_exists( 'HDLV2_Timeline_Links' ) ? HDLV2_Timeline_Links::dashboard_pack( (int) $row->id ) : null;
             $pack     = $family ? $family['pack'] : null;
@@ -167,7 +196,7 @@ class HDLV2_Products {
                     : 'Family pack ended' );
             $timeline = self::item( 'timeline', 'Timeline', 'yours', $line, HDLV2_Healthspan_Timeline::report_url( $row->token ) );
         } else {
-            $timeline = self::item( 'timeline', 'Timeline', 'not-yet', 'Comes with your Full Report' );
+            $timeline = self::item( 'timeline', 'Timeline', 'not-yet', 'Comes with your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) );
         }
 
         $dashboard = home_url( '/' . trim( apply_filters( 'hdlv2_client_dashboard_slug', 'my-dashboard' ), '/' ) . '/' );
@@ -257,15 +286,23 @@ class HDLV2_Products {
      * @param bool   $read_only         v0.48.40 — the practitioner's view of the page: the two lines, no button
      */
     public static function render_locked( array $item, array $full_report_item, $practitioner_name, $read_only = false ) {
-        $seller = 'timeline' === $item['key'] ? $full_report_item : $item;
+        // v0.48.82 — a priced Timeline (the upgrade) sells itself; otherwise it borrows the Full Report's action.
+        $seller = 'timeline' === $item['key'] && null === $item['price'] ? $full_report_item : $item;
         $sells  = ! $read_only && 'not-yet' === $item['state'] && null !== $seller['price'] && '' !== $seller['url'];
-        $h      = '<div class="cdp-product-card cdp-locked">' . self::product_head( $item, ! ( $sells && 'timeline' !== $item['key'] ) );
-        foreach ( self::ABOUT[ $item['key'] ] as $line ) {
+        $h      = '<div class="cdp-product-card cdp-locked">' . self::product_head( $item, ! ( $sells && $seller === $item ) );
+        $about  = self::ABOUT[ $item['key'] ];
+        if ( 'timeline' === $item['key'] && ( null !== $item['price'] || self::named( self::TL_UPGRADE ) === $item['note'] ) ) {
+            $about[1] = self::TL_ABOUT;
+        }
+        $about = array_map( array( __CLASS__, 'named' ), $about );
+        foreach ( $about as $line ) {
             $h .= '<p class="cdp-product-about">' . esc_html( $line ) . '</p>';
         }
         if ( $sells ) {
-            $h .= '<a class="cdp-btn cdp-btn-primary" href="' . esc_url( $seller['url'] ) . '">'
-                . esc_html( 'Get the ' . $seller['label'] . ' · ' . $seller['note'] ) . '</a>';
+            $words = 0 === strpos( $seller['note'], self::TL_OFFER ) && 'timeline' === $seller['key']
+                ? 'Upgrade to the Timeline · ' . substr( $seller['note'], strlen( self::TL_OFFER ) )
+                : 'Get the ' . $seller['label'] . ' · ' . $seller['note'];
+            $h .= '<a class="cdp-btn cdp-btn-primary" href="' . esc_url( $seller['url'] ) . '">' . esc_html( $words ) . '</a>';
         } elseif ( ! $read_only && ( ( 'not-yet' === $item['state'] && 'not-yet' === $seller['state'] ) || 'open' === $item['state'] ) ) {
             $h .= '<button type="button" class="cdp-btn cdp-btn-secondary" data-open-tab="messages">'
                 . esc_html( 'Ask ' . ( '' !== (string) $practitioner_name ? $practitioner_name : 'your practitioner' ) ) . '</button>';

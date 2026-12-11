@@ -148,7 +148,10 @@ class HDLV2_Flight_Plan {
         // separate path above. Same row, same source of truth — practitioner
         // sees ticks the moment the client sets them, and vice versa.
         if ( $user_id && $client_id && (int) $user_id === (int) $client_id ) {
-            return true;
+            // v0.49.00 (plan 14 A2) — the access gate (off = nothing read): no plan yet and no final
+            // report → 403 `locked`.
+            $locked = class_exists( 'HDLV2_Access' ) ? HDLV2_Access::client_door( $client_id, 'flight_plan', $user_id ) : null;
+            return $locked ? $locked : true;
         }
 
         // Token-based client auth
@@ -179,6 +182,12 @@ class HDLV2_Flight_Plan {
         // If client_id provided, verify ownership
         if ( $client_id && (int) $progress->client_user_id !== (int) $client_id ) {
             return new WP_Error( 'forbidden', 'Access denied.', array( 'status' => 403 ) );
+        }
+
+        // v0.49.00 (plan 14 A2) — the access gate, as for the signed-in client above.
+        $locked = class_exists( 'HDLV2_Access' ) ? HDLV2_Access::client_door( (int) $progress->client_user_id, 'flight_plan', $user_id ) : null;
+        if ( $locked ) {
+            return $locked;
         }
 
         return $progress;
@@ -322,7 +331,7 @@ class HDLV2_Flight_Plan {
             }
         }
 
-        return rest_ensure_response( array(
+        $response = array(
             'plan' => array(
                 'id'                  => (int) $plan->id,
                 'week_number'         => (int) $plan->week_number,
@@ -358,7 +367,14 @@ class HDLV2_Flight_Plan {
                     'ticked'      => (bool) $t->ticked,
                 );
             }, $ticks ),
-        ) );
+        );
+        // v0.49.01 (plan 14 C3/C7) — each day's state and counts, and the plan's place in the six weeks
+        // (hdlv2_ff_flight_cycle; absent = the answer as before).
+        if ( class_exists( 'HDLV2_Flight_Cycle' ) && HDLV2_Flight_Cycle::on() ) {
+            $response['plan']['days']  = HDLV2_Flight_Cycle::day_summary( $ticks, $plan->week_start, $plan->effective_start_day ?? 'monday', HDLV2_Flight_Cycle::today() );
+            $response['plan']['cycle'] = HDLV2_Flight_Cycle::plan_view( $plan );
+        }
+        return rest_ensure_response( $response );
     }
 
     // ── REST: Generate ──
@@ -460,6 +476,14 @@ class HDLV2_Flight_Plan {
         $auth = $this->validate_client_access( $request, (int) $tick_row->client_id );
         if ( is_wp_error( $auth ) ) return $auth;
 
+        // v0.49.01 (plan 14 C3) — days close (hdlv2_ff_flight_cycle; absent = no field added, no refusal):
+        // a client's locked day answers 409 `day_closed`; yesterday is stored as late; who ticked is stored.
+        $cycle_fields = array();
+        if ( class_exists( 'HDLV2_Flight_Cycle' ) && HDLV2_Flight_Cycle::on() ) {
+            $cycle_fields = HDLV2_Flight_Cycle::tick_fields( (int) $tick_row->flight_plan_id, $tick_id, $ticked, (int) $tick_row->client_id );
+            if ( is_wp_error( $cycle_fields ) ) return $cycle_fields;
+        }
+
         $wpdb->update(
             $wpdb->prefix . 'hdlv2_flight_plan_ticks',
             // v0.35.4 — Always stamp ticked_at, not just on tick=1. The
@@ -470,7 +494,7 @@ class HDLV2_Flight_Plan {
             // last-action timestamp (whether tick or untick) means the
             // digest advances on every action. No callers depend on
             // ticked_at being NULL — verified by grep across plugin tree.
-            array( 'ticked' => $ticked ? 1 : 0, 'ticked_at' => current_time( 'mysql' ) ),
+            array_merge( array( 'ticked' => $ticked ? 1 : 0, 'ticked_at' => current_time( 'mysql' ) ), $cycle_fields ),
             array( 'id' => $tick_id )
         );
 
@@ -507,6 +531,18 @@ class HDLV2_Flight_Plan {
             $where['day'] = $day;
         }
 
+        if ( class_exists( 'HDLV2_Flight_Cycle' ) && HDLV2_Flight_Cycle::on() ) {
+            // v0.49.01 (plan 14 C3) — day by day, a client's locked days left alone (all locked → 409).
+            $per_day = HDLV2_Flight_Cycle::tick_all_fields( $plan_id, $where['day'] ?? '', $ticked, (int) $plan_client );
+            if ( is_wp_error( $per_day ) ) return $per_day;
+            foreach ( $per_day as $d => $cycle_fields ) {
+                $wpdb->update(
+                    $wpdb->prefix . 'hdlv2_flight_plan_ticks',
+                    array_merge( array( 'ticked' => $ticked ? 1 : 0, 'ticked_at' => current_time( 'mysql' ) ), $cycle_fields ),
+                    array( 'flight_plan_id' => $plan_id, 'day' => $d )
+                );
+            }
+        } else {
         $wpdb->update(
             $wpdb->prefix . 'hdlv2_flight_plan_ticks',
             // v0.35.4 — Always stamp ticked_at, not just on tick=1. The
@@ -520,6 +556,7 @@ class HDLV2_Flight_Plan {
             array( 'ticked' => $ticked ? 1 : 0, 'ticked_at' => current_time( 'mysql' ) ),
             $where
         );
+        }
 
         $this->calculate_adherence( $plan_id, true );
 
@@ -672,6 +709,12 @@ class HDLV2_Flight_Plan {
             // checkin/final-report, so this is the common path.
             return (int) $existing_id;
         }
+
+        // v0.49.01 (plan 14 C5) — the six-week block (hdlv2_ff_flight_cycle; absent = null = today's plan).
+        // Asked before the force delete below, so a block that waits never costs the client this week's plan.
+        $cycle = class_exists( 'HDLV2_Flight_Cycle' ) ? HDLV2_Flight_Cycle::before_plan( (int) $client_id, (int) $practitioner_id, $week_start, $trigger, $context ) : null;
+        if ( is_wp_error( $cycle ) ) return 'cycle_waits' === $cycle->get_error_code() ? null : $cycle; // a wait by design is a no-op, never a failure alert
+        if ( $cycle ) $context['cycle_block'] = $cycle['block'];
 
         if ( $existing_id && $force ) {
             // Practitioner explicitly clicked regenerate. Drop the existing
@@ -832,7 +875,7 @@ class HDLV2_Flight_Plan {
 
         // Store with new metadata columns
         global $wpdb;
-        $wpdb->insert( $wpdb->prefix . 'hdlv2_flight_plans', array(
+        $wpdb->insert( $wpdb->prefix . 'hdlv2_flight_plans', array_merge( array(
             'client_id'             => $client_id,
             'practitioner_id'       => $practitioner_id,
             'week_number'           => $week_num,
@@ -850,7 +893,7 @@ class HDLV2_Flight_Plan {
             'ai_model'              => $model,
             'token_usage'           => wp_json_encode( $token_usage ),
             'generation_attempts'   => $attempts,
-        ) );
+        ), $cycle ? array( 'cycle_id' => $cycle['cycle_id'], 'cycle_week' => $cycle['week'] ) : array() ) );
         $plan_id = (int) $wpdb->insert_id;
 
         // Create tick rows
@@ -2012,7 +2055,7 @@ MILESTONES:
 " . ( $context['milestones'] ? wp_json_encode( $context['milestones'] ) : '(not set)' ) . "
 
 PREVIOUS CHECK-IN SUMMARIES (most recent first, max 4):
-{$checkin_text}
+{$checkin_text}" . ( $context['cycle_block'] ?? '' ) . "
 
 PREVIOUS ADHERENCE SCORES (last 4 weeks):
 {$adherence_text}
@@ -2042,6 +2085,12 @@ TODAY: " . date( 'Y-m-d' );
     public function cron_generate_all() {
         global $wpdb;
         $today = strtolower( date( 'l' ) );
+
+        // v0.49.02 (plan 14 fix C2) — the six-week blocks whose last day has passed get their review first
+        // (hdlv2_ff_flight_cycle; absent = nothing read). It has its own test-site guard and lock.
+        if ( class_exists( 'HDLV2_Flight_Cycle' ) ) {
+            HDLV2_Flight_Cycle::roll_due();
+        }
 
         // v0.41.17 — `AND fp.deleted_at IS NULL`. Don't generate weekly
         // Flight Plans for soft-deleted clients.
@@ -2079,6 +2128,10 @@ TODAY: " . date( 'Y-m-d' );
                 $c->client_user_id, $week_start
             ) );
             if ( $existing ) continue;
+
+            // v0.49.00 (plan 14 A2) — the access gate (off = nothing read): no plan is started for a client
+            // it locks (no final report and no plan yet).
+            if ( class_exists( 'HDLV2_Access' ) && HDLV2_Access::client_door( (int) $c->client_user_id, 'flight_plan' ) ) continue;
 
             // v0.31.0 — R7: zero-engagement gating. If the client hasn't
             // ticked anything AND hasn't checked in for 14 days, generating
@@ -2185,6 +2238,7 @@ TODAY: " . date( 'Y-m-d' );
             ) );
             if ( $progress ) $client_id = (int) $progress->client_user_id;
         }
+        $by_link = (bool) $client_id; // v0.49.00 (plan 14): the client's own link, not a typed ?client_id
         // Practitioner viewing a client
         if ( ! $client_id && isset( $_GET['client_id'] ) ) {
             $client_id = absint( $_GET['client_id'] );
@@ -2199,6 +2253,19 @@ TODAY: " . date( 'Y-m-d' );
             $uid = get_current_user_id();
             if ( $uid && ! HDLV2_Compatibility::is_practitioner( $uid ) ) {
                 $client_id = (int) $uid;
+            }
+        }
+
+        // v0.49.00 (plan 14 A3) — with the access gate on, a client it locks sees the greyed card. The
+        // owning practitioner and an admin always see the plan page. Only the client sees it (their own
+        // link, or signed in as themselves): the card names their practitioner, so a typed ?client_id
+        // keeps today's empty shell (its data calls answer 403 as before).
+        $own_view = $by_link || ( $client_id && (int) get_current_user_id() === (int) $client_id );
+        if ( $client_id && $own_view && class_exists( 'HDLV2_Access' ) && HDLV2_Access::on() ) {
+            $gate_row = HDLV2_Access::client_row( $client_id );
+            if ( $gate_row && HDLV2_Access::OPEN !== HDLV2_Access::state( $gate_row, 'flight_plan', get_current_user_id() ) ) {
+                wp_enqueue_style( 'hdlv2-form', HDLV2_PLUGIN_URL . 'assets/css/hdlv2-form.css', array( 'hdlv2-loading-css' ), HDLV2_VERSION );
+                return HDLV2_Access::card( 'flight_plan', $gate_row );
             }
         }
 

@@ -14,6 +14,8 @@
   'use strict';
 
   var CFG = window.hdlv2_consult || {};
+  // v0.48.96 — a report's name: the class's (report_names, hdlv2_ff_report_names on) or today's words.
+  function rn(key, today) { var c = window.hdlv2_consult, n = c && c.report_names; return (n && n[key]) || today; }
   if (!CFG.api_base) return;
 
   var root = document.getElementById('hdlv2-consultation');
@@ -123,6 +125,10 @@
       +   renderClientBrief(data)
       + '</div>'
 
+      // v0.48.98 (plan 13) — Health analysis: the practitioner's case analysis and the client's note,
+      // only with hdlv2_ff_health_analysis on (the settings then carry health_analysis).
+      + (CFG.health_analysis ? '<div class="hdlv2-consult-section hdlv2-health" id="hdlv2-health"></div>' : '')
+
       // Consultation Notes — pre-Final only. Post-Final the AI summary in
       // the action wrap below is the canonical view; the raw textarea
       // disappears so the practitioner has a single, unambiguous source of
@@ -140,6 +146,9 @@
           + '</div>'
           + '<div id="hdlv2-notes-status" class="hdlv2-save-status"></div>'
           + '</div>'
+          // v0.49.03 (plan 14 part B) — questions to ask now, beside the notes it reads; only with
+          // hdlv2_ff_live_questions on (the settings then carry live_questions).
+          + (CFG.live_questions ? '<div class="hdlv2-consult-section hdlv2-liveq" id="hdlv2-liveq"></div>' : '')
         ))
 
       // Action wrap — pre-Final shows the textarea-stage button or the
@@ -168,6 +177,8 @@
     bindActionButton();
     bindRefreshBrief();
     bindBriefAutoSaveListeners();   // v0.33.1 — Brief is now inline-editable
+    if (CFG.health_analysis) mountHealth(data.health_analysis || {});
+    if (CFG.live_questions) mountLiveQuestions();
     bindAddendumForm();
 
     // v0.22.7 — Mount the SAME premium draft-report renderer the client
@@ -215,8 +226,9 @@
         useAsIsOnly: true,
         // v0.17.0 — uploaded files go server-side via Deepgram instead of
         // browser Whisper. Required because a 1-hour consultation recording
-        // would hit the 120s browser-Whisper timeout. Live recording
-        // (via mic) is unaffected — it still uses the browser Speech API.
+        // would hit the 120s browser-Whisper timeout. v0.49.03: live recording
+        // (via mic) also goes to our own server after each stop; the browser's
+        // speech service has been off since 2026-07-15 (Matthew's sign-off).
         asyncUpload: true,
         // v0.47.2 — clinical dictation pauses are long; auto-stop only after
         // 30s of real acoustic silence (audio-driven, never cuts off speech).
@@ -288,10 +300,10 @@
     // "Generate Final Report" button — that button hits the duplicate
     // guard in HDLV2_Final_Report::generate() and is a flat no-op.
     if (state.data && state.data.final_report) {
-      return '<p class="hdlv2-consult-hint">Trajectory Plan already generated. Use the <strong>Consultation Addenda</strong> section below to add follow-up notes and refresh the plan.</p>';
+      return '<p class="hdlv2-consult-hint">' + rn('consultation', 'Trajectory Plan') + ' already generated. Use the <strong>Consultation Addenda</strong> section below to add follow-up notes and refresh the plan.</p>';
     }
 
-    return '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">Generate Trajectory Plan</button>'
+    return '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">Generate ' + rn('consultation', 'Trajectory Plan') + '</button>'
       + '<p class="hdlv2-consult-hint">Your notes will be organised into a structured summary for the report.</p>';
   }
 
@@ -644,7 +656,7 @@
         saveNotes(raw).then(function (savedOK) {
           if (!savedOK) {
             actionBtn.disabled = false;
-            actionBtn.textContent = 'Generate Trajectory Plan';
+            actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
             setOrganiseStatus('error', 'Could not save your notes. Please try again.');
             return;
           }
@@ -666,13 +678,13 @@
               window.scrollTo({ top: document.getElementById('hdlv2-action-wrap').offsetTop - 24, behavior: 'smooth' });
             } else {
               actionBtn.disabled = false;
-              actionBtn.textContent = 'Generate Trajectory Plan';
+              actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
               setOrganiseStatus('error', (res && res.message) || 'Something went wrong. Please try again.');
             }
           })
           .catch(function () {
             actionBtn.disabled = false;
-            actionBtn.textContent = 'Generate Trajectory Plan';
+            actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
             setOrganiseStatus('error', 'Connection error. Please try again.');
           });
         });
@@ -1175,6 +1187,237 @@
     });
   }
 
+  // ── QUESTIONS TO ASK NOW (v0.49.03, plan 14 part B; hdlv2_ff_live_questions) ──
+  //   One press sends the notes box as it is (what was typed and every recording already stopped) and
+  //   gets up to five questions back, each with why, a red flag first. No speech or microphone code
+  //   here: the recorder above is the only listener. Nothing is stored; the questions shown in this
+  //   visit go back as `asked` so none repeats.
+  var liveAsked = [];
+  var liveBusyTimer = null;
+
+  function liveCard() {
+    return '<h4>Questions to ask now</h4>'
+      + '<div class="hdlv2-health-actions"><button type="button" id="hdlv2-liveq-ask" class="hdlv2-btn-secondary">Suggest questions</button></div>'
+      + '<p class="hdlv2-consult-hint">Uses your notes and every recording you have stopped.</p>'
+      + '<p id="hdlv2-liveq-busy" class="hdlv2-consult-hint" role="status" hidden>Stop the recording to include what was just said.</p>'
+      + '<p id="hdlv2-liveq-error" class="hdlv2-health-error" role="alert"></p>'
+      + '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div>';
+  }
+
+  function mountLiveQuestions() {
+    var box = document.getElementById('hdlv2-liveq');
+    if (!box || !document.getElementById('hdlv2-consult-notes')) return;
+    box.innerHTML = liveCard();
+    document.getElementById('hdlv2-liveq-ask').addEventListener('click', askLiveQuestions);
+    if (liveBusyTimer) clearTimeout(liveBusyTimer); // one check at a time, even after a redraw
+    liveBusy();
+  }
+
+  // The second line shows only while the recorder records or a stopped take is still being turned into text.
+  // Checked each second; the check stops itself once the card is gone (no interval left running).
+  function liveBusy() {
+    var hint = document.getElementById('hdlv2-liveq-busy');
+    if (!hint) { liveBusyTimer = null; return; }
+    hint.hidden = !(state.consultAudio && typeof state.consultAudio.isBusy === 'function' && state.consultAudio.isBusy());
+    liveBusyTimer = setTimeout(liveBusy, 1000);
+  }
+
+  // The answer as text: the red flag first, then each question with its why.
+  function liveList(res) {
+    var html = res.red_flag ? '<p class="hdlv2-liveq-flag"><strong>Red flag:</strong> ' + esc(res.red_flag) + '</p>' : '';
+    if (res.questions.length) {
+      html += '<ol class="hdlv2-liveq-list">' + res.questions.map(function (q) {
+        return '<li><span class="hdlv2-liveq-q">' + esc(q.question) + '</span>'
+          + (q.why ? '<span class="hdlv2-liveq-why">Why: ' + esc(q.why) + '</span>' : '') + '</li>';
+      }).join('') + '</ol>';
+    } else if (!res.red_flag) {
+      html += '<p class="hdlv2-consult-hint">Nothing to add yet.</p>';
+    }
+    return html;
+  }
+
+  function askLiveQuestions() {
+    var btn = document.getElementById('hdlv2-liveq-ask');
+    var body = document.getElementById('hdlv2-liveq-body');
+    var err = document.getElementById('hdlv2-liveq-error');
+    var notes = document.getElementById('hdlv2-consult-notes');
+    var before = body.innerHTML;
+    btn.disabled = true;
+    err.textContent = '';
+    body.innerHTML = HDLV2Loading.skeleton('brief');
+    var key = (window.hdlv2RateLimit && window.hdlv2RateLimit.idempotencyKey)
+      ? window.hdlv2RateLimit.idempotencyKey()
+      : 'lq-' + state.progressId + '-' + Date.now();
+    fetch(CFG.api_base + '/live-questions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key },
+      body: JSON.stringify({ progress_id: state.progressId, heard: notes ? notes.value : '', asked: liveAsked })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !Array.isArray(res.questions)) throw res;
+        body.innerHTML = liveList(res);
+        res.questions.forEach(function (q) { liveAsked.push(q.question); });
+        btn.disabled = false;
+      })
+      .catch(function () {
+        body.innerHTML = before;
+        btn.disabled = false;
+        err.textContent = 'Could not get questions. Try again.';
+      });
+  }
+  // ── END QUESTIONS TO ASK NOW ──
+
+  // ── HEALTH ANALYSIS (v0.48.98, plan 13; hdlv2_ff_health_analysis) ──
+  //   One press writes both texts with Matthew's two prompts: a case analysis for the practitioner
+  //   (never shown to the client) and a short note for the client's report. The note prints only once
+  //   approved here; typing after approval changes the status line at once, and the approved text is
+  //   what prints until the new one is approved. Nothing saves while typing.
+  var health = null;  // the server's block: { analysis_html, written, note, approved }
+
+  function healthStatus(h, typed) {
+    if (!h.approved) return 'Not approved. It will not print in the report.';
+    if (typed !== h.note) return 'Changed. Approve it again to print the new text.';
+    return 'Approved ' + h.approved + '. It prints in the next report you generate.';
+  }
+
+  function healthPanel(h) {
+    var text = h.analysis_html
+      ? '<div class="hdlv2-organised-body hdlv2-rich-text">' + h.analysis_html + '</div>'
+        + '<p class="hdlv2-consult-hint">Written ' + esc(h.written) + '</p>'
+      : '';
+    var note = (h.analysis_html || h.note)
+      ? '<label for="hdlv2-health-note" class="hdlv2-health-label">Note for the client\'s report</label>'
+        + '<div class="hdlv2-consult-notes-bar"><textarea id="hdlv2-health-note" class="hdlv2-consult-notes-input hdlv2-health-note" rows="8" maxlength="4000">' + esc(h.note) + '</textarea></div>'
+        + '<p id="hdlv2-health-status" class="hdlv2-health-status" role="status">' + esc(healthStatus(h, h.note)) + '</p>'
+        + '<div class="hdlv2-health-actions">'
+        +   '<button type="button" id="hdlv2-health-approve" class="hdlv2-consult-organise-btn">Approve for the report</button>'
+        +   (h.approved ? '<button type="button" id="hdlv2-health-withdraw" class="hdlv2-btn-secondary">Take out of the report</button>' : '')
+        + '</div>'
+      : '';
+    return '<h4>Health analysis</h4>'
+      + '<p class="hdlv2-consult-hint">For you only. The client never sees this part.</p>'
+      + '<div id="hdlv2-health-body" class="hdlv2-health-body">' + text + '</div>'
+      + '<p id="hdlv2-health-error" class="hdlv2-health-error" role="alert"></p>'
+      + '<div id="hdlv2-health-ask" class="hdlv2-health-actions">'
+      +   '<button type="button" id="hdlv2-health-write" class="hdlv2-btn-secondary">' + (h.analysis_html ? 'Write again' : 'Write health analysis') + '</button>'
+      + '</div>'
+      + note;
+  }
+
+  function mountHealth(h) {
+    health = h;
+    var box = document.getElementById('hdlv2-health');
+    if (!box) return;
+    box.innerHTML = healthPanel(h);
+    document.getElementById('hdlv2-health-write').addEventListener('click', function () {
+      if (health.approved) askWriteAgain(); else writeHealth();
+    });
+    var ta = document.getElementById('hdlv2-health-note');
+    if (!ta) return;
+    ta.addEventListener('input', function () {
+      document.getElementById('hdlv2-health-status').textContent = healthStatus(health, ta.value);
+    });
+    document.getElementById('hdlv2-health-approve').addEventListener('click', function () { saveHealthNote(true); });
+    var out = document.getElementById('hdlv2-health-withdraw');
+    if (out) out.addEventListener('click', function () { saveHealthNote(false); });
+  }
+
+  // Redrawing the panel drops the keyboard's place; put it back on the control that was used.
+  function focusHealth(id) {
+    var el = document.getElementById(id);
+    if (el) el.focus();
+  }
+
+  // Writing again would replace an approved note: ask first, in the page, in two steps.
+  function askWriteAgain() {
+    var ask = document.getElementById('hdlv2-health-ask');
+    ask.innerHTML = '<span class="hdlv2-health-question">This replaces the approved note. Write again?</span>'
+      + '<button type="button" id="hdlv2-health-yes" class="hdlv2-btn-secondary">Write again</button>'
+      + '<button type="button" id="hdlv2-health-no" class="hdlv2-btn-secondary">Cancel</button>';
+    document.getElementById('hdlv2-health-yes').addEventListener('click', function () { mountHealth(health); writeHealth(); });
+    document.getElementById('hdlv2-health-no').addEventListener('click', function () {
+      mountHealth(health);
+      document.getElementById('hdlv2-health-write').focus();
+    });
+    document.getElementById('hdlv2-health-yes').focus();
+  }
+
+  function writeHealth() {
+    var body = document.getElementById('hdlv2-health-body');
+    var btn = document.getElementById('hdlv2-health-write');
+    var err = document.getElementById('hdlv2-health-error');
+    var before = body.innerHTML;
+    // The note cannot be approved while it is being rewritten.
+    var locked = ['hdlv2-health-write', 'hdlv2-health-note', 'hdlv2-health-approve', 'hdlv2-health-withdraw']
+      .map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    locked.forEach(function (el) { el.disabled = true; });
+    err.textContent = '';
+    body.innerHTML = HDLV2Loading.skeleton('brief') + '<p id="hdlv2-health-wait" class="hdlv2-consult-hint" role="status" tabindex="-1">Writing. This can take a minute.</p>';
+    focusHealth('hdlv2-health-wait');
+    var key = (window.hdlv2RateLimit && window.hdlv2RateLimit.idempotencyKey)
+      ? window.hdlv2RateLimit.idempotencyKey()
+      : 'ha-' + state.progressId + '-' + Date.now();
+    fetch(CFG.api_base + '/health-analysis', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key },
+      body: JSON.stringify({ progress_id: state.progressId })
+    })
+      // No answer, or an answer that is not WordPress's JSON (a proxy's timeout page): the server may still
+      // have finished, so read back what it saved. WordPress's own JSON errors keep the line below.
+      .then(function (r) { return r.json().catch(function () { return { dropped: true }; }); }, function () { return { dropped: true }; })
+      .then(function (res) {
+        if (res && res.dropped) return readBackHealth();
+        if (!res || !res.analysis_html) throw res;
+        mountHealth(res);
+        focusHealth('hdlv2-health-write');
+        if (res.note_written === false) {
+          document.getElementById('hdlv2-health-error').textContent = 'The analysis is ready. The client\'s note could not be written. Please try again.';
+        }
+      })
+      .catch(function () {
+        body.innerHTML = before;
+        locked.forEach(function (el) { el.disabled = false; });
+        focusHealth('hdlv2-health-write');
+        err.textContent = 'The analysis could not be written. Nothing was changed. Please try again.';
+      });
+  }
+
+  // The connection dropped (a proxy timeout, a lost network): the server may have finished, so show what it
+  // saved rather than claim nothing changed.
+  function readBackHealth() {
+    return fetch(CFG.api_base + '/' + state.progressId, { headers: { 'X-WP-Nonce': CFG.nonce } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        mountHealth((data && data.health_analysis) || health);
+        focusHealth('hdlv2-health-write');
+        document.getElementById('hdlv2-health-error').textContent = 'The connection dropped while it was writing. What you see is what was saved.';
+      }, function () {
+        mountHealth(health);
+        focusHealth('hdlv2-health-write');
+        document.getElementById('hdlv2-health-error').textContent = 'The connection dropped while it was writing. Reload the page to see what was saved.';
+      });
+  }
+
+  function saveHealthNote(approve) {
+    var ta = document.getElementById('hdlv2-health-note');
+    var status = document.getElementById('hdlv2-health-status');
+    fetch(CFG.api_base + '/health-note', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+      body: JSON.stringify({ progress_id: state.progressId, note: ta.value, approve: approve })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || typeof res.note !== 'string') throw res;
+        mountHealth({ analysis_html: health.analysis_html, written: health.written, note: res.note, approved: res.approved });
+        focusHealth('hdlv2-health-approve');
+      })
+      .catch(function (res) {
+        status.textContent = (res && res.message) || 'The note could not be saved. Please try again.';
+      });
+  }
+
   function renderReportSection(cls, title, content) {
     return '<div class="hdlv2-report-section ' + cls + '">'
       + '<h3>' + title + '</h3>'
@@ -1287,7 +1530,7 @@
     if (hasAnyBackground || /* always show the group so the practitioner sees the empty state too */ true) {
       h += '<div class="hdlv2-field-group hdlv2-background-group">';
       h +=   '<h5 class="hdlv2-field-group-title">Health Background</h5>';
-      h +=   '<p class="hdlv2-background-helper">Captured in the Full Report form \u2014 short notes the client typed; expand during your consultation.</p>';
+      h +=   '<p class="hdlv2-background-helper">Captured in the ' + rn('paid', 'Full Report') + ' form \u2014 short notes the client typed; expand during your consultation.</p>';
       bgFields.forEach(function (f) {
         var v = s3[f.key];
         var hasVal = typeof v === 'string' && v.trim() !== '';
@@ -1565,7 +1808,7 @@
     }
     function restoreButton() {
       btn.disabled = false;
-      btn.textContent = 'Generate Trajectory Plan';
+      btn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
     }
 
     btn.addEventListener('click', function () {
@@ -1573,16 +1816,16 @@
       var clientName = state.data.client_name || 'this client';
       var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
         ? window.HDLV2UI.confirm({
-            title: 'Generate the Trajectory Plan for ' + clientName + '?',
-            body: 'This will replace the Draft.',
-            confirmLabel: 'Generate Trajectory Plan',
+            title: 'Generate the ' + rn('consultation', 'Trajectory Plan') + ' for ' + clientName + '?',
+            body: 'This will replace the ' + rn('paid', 'Full Report') + '.',
+            confirmLabel: 'Generate ' + rn('consultation', 'Trajectory Plan'),
             cancelLabel: 'Cancel'
           })
-        : Promise.resolve(window.confirm('Generate the Trajectory Plan for ' + clientName + '? This will replace the Draft.'));
+        : Promise.resolve(window.confirm('Generate the ' + rn('consultation', 'Trajectory Plan') + ' for ' + clientName + '? This will replace the ' + rn('paid', 'Full Report') + '.'));
       ask.then(function (confirmed) {
         if (!confirmed) return;
         btn.disabled = true;
-        showBusyLabel('Generating Trajectory Plan…');
+        showBusyLabel('Generating ' + rn('consultation', 'Trajectory Plan') + '…');
 
         // After 8s, swap to a softer "still working" message so the practitioner
         // knows the request hasn't hung. Cleared on response.
@@ -1638,9 +1881,9 @@
     var reportUrl = token ? (window.location.origin + '/longevity-draft-report/?t=' + encodeURIComponent(token)) : '';
     root.innerHTML = '<div style="max-width:620px;margin:48px auto;padding:0 20px;text-align:center;font-family:Inter,-apple-system,sans-serif;">'
       + '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:28px 24px;">'
-      +   '<div style="font-family:Poppins,Inter,sans-serif;font-size:18px;font-weight:600;color:#065f46;margin:0 0 6px;">Final report generated</div>'
+      +   '<div style="font-family:Poppins,Inter,sans-serif;font-size:18px;font-weight:600;color:#065f46;margin:0 0 6px;">' + rn('consultation', 'Final report') + ' generated</div>'
       +   '<div style="color:#047857;font-size:13px;margin:0 0 18px;">The client and PDF have been delivered via email.</div>'
-      +   (reportUrl ? '<a href="' + esc(reportUrl) + '" style="display:inline-block;background:#10b981;color:#fff;padding:10px 22px;border-radius:48px;font-size:14px;font-weight:600;text-decoration:none;font-family:Poppins,Inter,sans-serif;">View the final report \u2192</a>' : 'Refresh this page to view the final layout.')
+      +   (reportUrl ? '<a href="' + esc(reportUrl) + '" style="display:inline-block;background:#10b981;color:#fff;padding:10px 22px;border-radius:48px;font-size:14px;font-weight:600;text-decoration:none;font-family:Poppins,Inter,sans-serif;">View the ' + rn('consultation', 'final report') + ' \u2192</a>' : 'Refresh this page to view the final layout.')
       + '</div>'
       + '</div>';
   }
@@ -1686,13 +1929,13 @@
 
   // Replace the whole consultation panel with an honest "preparing" card.
   function showReportPreparing(kind) {
-    var title = (kind === 'regen') ? 'Updating the Trajectory Plan…' : 'Preparing the final report…';
+    var title = (kind === 'regen') ? 'Updating the ' + rn('consultation', 'Trajectory Plan') + '…' : 'Preparing the ' + rn('consultation', 'final report') + '…';
     root.innerHTML =
       '<div class="hdlv2-report-preparing" style="max-width:680px;margin:40px auto;padding:0 20px;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;">'
       + '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:26px 24px;text-align:center;">'
       +   '<h3 style="font-family:Poppins,Inter,sans-serif;font-size:18px;font-weight:600;color:#1e3a5f;margin:0 0 10px;">' + esc(title) + '</h3>'
       +   '<p style="color:#2c3e50;font-size:14px;line-height:1.55;margin:0 0 8px;">This usually takes a minute or two. You can stay on this page &mdash; <strong>the report will appear here automatically</strong> when it&rsquo;s ready. You don&rsquo;t need to refresh.</p>'
-      +   '<p style="color:#5b6b7b;font-size:13px;line-height:1.5;margin:0;">It is also saved to the client&rsquo;s Trajectory Plan, so it is safe to leave this page and come back later.</p>'
+      +   '<p style="color:#5b6b7b;font-size:13px;line-height:1.5;margin:0;">It is also saved to the client&rsquo;s ' + rn('consultation', 'Trajectory Plan') + ', so it is safe to leave this page and come back later.</p>'
       +   '<p class="hdlv2-rp-status" id="hdlv2-rp-status" role="status" aria-live="polite" style="color:#3b82f6;font-size:13px;font-weight:600;margin:16px 0 0;">' + esc(REPORT_PREP_MESSAGES[0]) + '</p>'
       + '</div>'
       + '<div aria-hidden="true" style="margin-top:18px;opacity:0.65;">' + HDLV2Loading.skeleton('consultation') + '</div>'
@@ -1710,7 +1953,7 @@
   var REPORT_PREP_MESSAGES = [
     'Reviewing the consultation notes…',
     'Preparing the health summary…',
-    'Drafting the recommendations…',
+    'Writing the recommendations…',
     'Shaping the long-term milestones…',
     'Putting the report together…',
     'Still working — this can take a minute or two.'
@@ -1818,8 +2061,8 @@
       '<div style="max-width:620px;margin:48px auto;padding:0 20px;text-align:center;font-family:Inter,-apple-system,sans-serif;">'
       + '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:26px 24px;">'
       +   '<div style="font-family:Poppins,Inter,sans-serif;font-size:17px;font-weight:600;color:#92400e;margin:0 0 6px;">Still preparing&hellip;</div>'
-      +   '<div style="color:#b45309;font-size:13px;line-height:1.5;margin:0 0 18px;">This is taking a little longer than usual. It will appear on the client&rsquo;s Trajectory Plan when it&rsquo;s ready &mdash; please check back shortly.</div>'
-      +   (reportUrl ? '<a href="' + esc(reportUrl) + '" style="display:inline-block;background:#d97706;color:#fff;padding:10px 22px;border-radius:48px;font-size:14px;font-weight:600;text-decoration:none;font-family:Poppins,Inter,sans-serif;margin:0 8px 8px 0;">View the Trajectory Plan →</a>' : '')
+      +   '<div style="color:#b45309;font-size:13px;line-height:1.5;margin:0 0 18px;">This is taking a little longer than usual. It will appear on the client&rsquo;s ' + rn('consultation', 'Trajectory Plan') + ' when it&rsquo;s ready &mdash; please check back shortly.</div>'
+      +   (reportUrl ? '<a href="' + esc(reportUrl) + '" style="display:inline-block;background:#d97706;color:#fff;padding:10px 22px;border-radius:48px;font-size:14px;font-weight:600;text-decoration:none;font-family:Poppins,Inter,sans-serif;margin:0 8px 8px 0;">View the ' + rn('consultation', 'Trajectory Plan') + ' →</a>' : '')
       +   '<button id="hdlv2-report-refresh" type="button" style="background:#fff;color:#92400e;border:1px solid #fde68a;padding:10px 22px;border-radius:48px;font-size:14px;font-weight:600;cursor:pointer;font-family:Poppins,Inter,sans-serif;">Refresh</button>'
       + '</div>'
       + '</div>';
@@ -2154,7 +2397,7 @@
         +     '<line x1="12" y1="16" x2="12.01" y2="16"></line>'
         +   '</svg>'
         +   '<div class="hdlv2-phase-n-banner__body">'
-        +     '<strong>Trajectory Plan was recovered.</strong> '
+        +     '<strong>' + rn('consultation', 'Trajectory Plan') + ' was recovered.</strong> '
         +     'A corrupted state was repaired on ' + esc(recoveredDate) + '. '
         +     'The displayed report content reflects an earlier version. '
         +     'Click <strong>Save &amp; Update Plan</strong> once to publish the latest content to your client.'
@@ -2168,7 +2411,7 @@
     // entry stays open; older entries collapse so the timeline is scannable.
     var timelineHtml = addenda.length
       ? addenda.map(function (a, i) { return renderAddendumCard(a, i === 0); }).join('')
-      : '<p class="hdlv2-addenda-empty">No addenda yet. Add the first one below — anything that has changed since the Trajectory Plan was generated.</p>';
+      : '<p class="hdlv2-addenda-empty">No addenda yet. Add the first one below — anything that has changed since the ' + rn('consultation', 'Trajectory Plan') + ' was generated.</p>';
 
     var defaultDate = formatDateTimeLocalNow();
 
@@ -2177,7 +2420,7 @@
       +   '<h4>Consultation Addenda</h4>'
       +   '<span class="hdlv2-addenda-count">' + addenda.length + ' ' + (addenda.length === 1 ? 'entry' : 'entries') + '</span>'
       + '</div>'
-      + '<p class="hdlv2-consult-hint">Add timestamped observations after the Trajectory Plan has been generated. Past addenda are read-only — Matthew\'s rule: never change past information, only add to it.</p>'
+      + '<p class="hdlv2-consult-hint">Add timestamped observations after the ' + rn('consultation', 'Trajectory Plan') + ' has been generated. Past addenda are read-only — Matthew\'s rule: never change past information, only add to it.</p>'
 
       + '<div class="hdlv2-addenda-timeline">' + timelineHtml + '</div>'
 
@@ -2201,7 +2444,7 @@
 
       +   '<label class="hdlv2-addendum-label" style="margin-top:4px;">Note</label>'
       +   '<div class="hdlv2-consult-notes-bar">'
-      +     '<textarea id="hdlv2-addendum-text" class="hdlv2-consult-notes-input" rows="6" placeholder="What has changed since the Trajectory Plan? Observations, allergies, lifestyle changes, lab results."></textarea>'
+      +     '<textarea id="hdlv2-addendum-text" class="hdlv2-consult-notes-input" rows="6" placeholder="What has changed since the ' + rn('consultation', 'Trajectory Plan') + '? Observations, allergies, lifestyle changes, lab results."></textarea>'
       +     '<div class="hdlv2-consult-notes-iconbar" id="hdlv2-addendum-audio"></div>'
       +   '</div>'
 
@@ -2412,13 +2655,13 @@
     var modalOpts = hasAddendum
       ? {
           title: 'Save addendum and re-issue the plan?',
-          body: 'This will:\n• Save your addendum (timestamped, never deleted)\n• Re-run the AI with the original consultation + every addendum\n• Generate a new Trajectory Plan and Flight Plan\n• Send a fresh email + PDF to your client (they will receive a second email)',
+          body: 'This will:\n• Save your addendum (timestamped, never deleted)\n• Re-run the AI with the original consultation + every addendum\n• Generate a new ' + rn('consultation', 'Trajectory Plan') + ' and Flight Plan\n• Send a fresh email + PDF to your client (they will receive a second email)',
           confirmLabel: 'Yes, save and update',
           cancelLabel: 'Cancel'
         }
       : {
           title: 'Re-issue the plan now?',
-          body: 'No new addendum to save — your AI summary edits above are already auto-saved. Continuing will:\n• Re-run the AI with the existing consultation + addenda\n• Generate a new Trajectory Plan and Flight Plan\n• Send a fresh email + PDF to your client (they will receive a second email)',
+          body: 'No new addendum to save — your AI summary edits above are already auto-saved. Continuing will:\n• Re-run the AI with the existing consultation + addenda\n• Generate a new ' + rn('consultation', 'Trajectory Plan') + ' and Flight Plan\n• Send a fresh email + PDF to your client (they will receive a second email)',
           confirmLabel: 'Yes, re-issue plan',
           cancelLabel: 'Cancel'
         };
@@ -2621,13 +2864,13 @@
     wrap.innerHTML = ''
       + '<div class="hdlv2-update-success">'
       +   '<div class="hdlv2-update-success-icon">✓</div>'
-      +   '<h4>Trajectory Plan regenerated</h4>'
+      +   '<h4>' + rn('consultation', 'Trajectory Plan') + ' regenerated</h4>'
       +   '<p class="hdlv2-update-success-meta">Generated <strong>' + esc(generatedAt) + '</strong> · client + practitioner emails on the way.</p>'
       // v0.34.3 — explicit hint that the report opens in a new tab so the
       // consultation page stays open with all in-progress state preserved
       // (audio component, brief autosave, etc.).
       +   '<p class="hdlv2-update-success-hint">Opens in a new tab — this consultation stays open so you can keep adding addenda below.</p>'
-      +   (reportUrl ? '<a class="hdlv2-update-success-link" href="' + esc(reportUrl) + '" target="_blank" rel="noopener">View the new Trajectory Plan →</a>' : '')
+      +   (reportUrl ? '<a class="hdlv2-update-success-link" href="' + esc(reportUrl) + '" target="_blank" rel="noopener">View the new ' + rn('consultation', 'Trajectory Plan') + ' →</a>' : '')
       // v0.34.3 — renamed from "Refresh to add another addendum" (sounded
       // like a cache-bust). Implementation stays as window.location.reload
       // — soft re-render would touch DOM, audio component lifecycle, and

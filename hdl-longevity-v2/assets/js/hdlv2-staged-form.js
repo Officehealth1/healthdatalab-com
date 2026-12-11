@@ -17,6 +17,8 @@
   'use strict';
 
   var CFG = window.hdlv2_form || {};
+  // v0.48.96 — a report's name: the class's (report_names, hdlv2_ff_report_names on) or today's words.
+  function rn(key, today) { var c = window.hdlv2_form, n = c && c.report_names; return (n && n[key]) || today; }
 
   // Stage 1 question icon mapping. Files served from
   // /wp-content/plugins/hdl-longevity-v2/assets/images/stage1-icons/.
@@ -435,19 +437,27 @@
   var TAP_MOTION = {
     sitToStand: { file: 't-chair-stands.svg', caption: 'Chair stands' },
     balance: { file: 't-balance.svg', caption: 'One leg' },
-    skinElasticity: { file: 't-skin-pinch.svg', caption: 'Pinch, release' },
-    waist: { file: 'g-waist-hip.svg', caption: 'Waist · Hip', still: true }
+    // v0.48.93 (hdlv2_ff_form_focus) — the pinch from Gemini's four key frames; switch off, the live picture.
+    skinElasticity: { file: CFG.form_focus ? 't-skin-pinch-2.svg' : 't-skin-pinch.svg', caption: 'Pinch, release' },
+    waist: { file: 'g-waist-hip.svg', caption: 'Waist · Hip', still: true },
+    // v0.48.78 (M36; hdlv2_ff_form_clarity) — the pair under "Who are you staying strong for?".
+    sittingOut: { file: 'p-sitting-out.svg', caption: 'Sitting out', still: true },
+    joiningIn: { file: 'p-joining-in.svg', caption: 'Joining in', still: true },
+    // v0.48.92 (plan 8, K20; hdlv2_ff_form_focus) — four glasses beside the alcohol question.
+    alcoholConsumption: { file: 'g-drinks.svg', caption: 'A usual week', still: true }
   };
+  // v0.48.92 (plan 8, K23; hdlv2_ff_form_focus) — the finish screen's own picture: no caption, so it speaks its alt.
+  var FINISH_PICTURE = { file: 'f-finished.svg', alt: 'You have finished' };
 
   // A picture and its caption. A moving one is a <picture> whose reduced-motion source is
   // file.svg#still on its own address (&still=1): an SVG inside <img> does not see the page's
   // motion setting, and a browser holding the moving picture would reuse it for a bare #still.
   function motionFigure(cls, m) {
     var url = esc(S1_IMG_BASE.replace('silhouettes/', 'motion/') + m.file + '?ver=' + encodeURIComponent(CFG.asset_ver || ''));
-    var img = '<img src="' + url + '" alt="" width="96" height="96" loading="eager" decoding="async">';
+    var img = '<img src="' + url + '" alt="' + esc(m.alt || '') + '" width="96" height="96" loading="eager" decoding="async">';
     return '<figure class="' + cls + '">'
       + (m.still ? img : '<picture><source srcset="' + url + '&amp;still=1#still" media="(prefers-reduced-motion: reduce)">' + img + '</picture>')
-      + '<figcaption>' + esc(m.caption) + '</figcaption></figure>';
+      + (m.caption ? '<figcaption>' + esc(m.caption) + '</figcaption>' : '') + '</figure>';
   }
 
   // Reason line when the person's choices need the ability a question measures.
@@ -487,6 +497,7 @@
     fetch(CFG.api_base + '/load?token=' + encodeURIComponent(token), { headers: { 'X-WP-Nonce': CFG.nonce } })
       .then(function (r) { return r.json(); })
       .then(function (data) {
+        if (data.code === 'browser_key_ended') { showKeyEnded(data); return; }
         if (data.code === 'invalid_token') { showError('Assessment not found', 'This link may have expired. Contact your practitioner.'); return; }
         serverData = data;
         currentStage = data.current_stage || 1;
@@ -504,6 +515,13 @@
   // ── LOADING / ERROR ──
   function showLoading() {
     root.innerHTML = HDLV2Loading.skeleton('form');
+  }
+
+  // v0.48.87 (plan 2k, G4) — this browser's one-day key to the form ended (its day is over, or the
+  // owner signed in): the server's words, on load and at a refused save.
+  function showKeyEnded(res) {
+    if (saveTimer) clearTimeout(saveTimer);
+    showError((res.data && res.data.title) || '', res.message || '');
   }
 
   function showError(title, message) {
@@ -539,11 +557,13 @@
   // ── AUTO-SAVE ──
   function onFieldChange(e) {
     var imp = e.target.getAttribute('data-imp');
-    if (imp) { writeImperial(imp); e.target.classList.remove('error'); if (saveTimer) clearTimeout(saveTimer); saveTimer = setTimeout(function(){ autoSave(currentStage); }, 2000); return; }
+    if (imp) { e.target.classList.remove('error'); writeImperial(imp); checkBox(imp); if (saveTimer) clearTimeout(saveTimer); saveTimer = setTimeout(function(){ autoSave(currentStage); }, 2000); return; }
     var name = e.target.getAttribute('data-field');
     if (!name) return;
-    formData[name] = e.target.value.trim();
+    var v = e.target.value.trim();
     e.target.classList.remove('error');
+    formData[name] = name === 'height' ? keepHeight(v, [e.target]) : v;
+    checkBox(name);
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(function(){ autoSave(currentStage); }, 2000);
   }
@@ -557,7 +577,7 @@
       headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
       body: JSON.stringify({ token: token, stage: stage, data: formData })
     }).then(function(r){ return r.json(); })
-      .then(function(res){ saving=false; if(res.success){setSaveStatus('saved','Saved');setTimeout(function(){setSaveStatus('','');},3000);}else{setSaveStatus('error','Save failed');}})
+      .then(function(res){ saving=false; if(res && res.code === 'browser_key_ended'){ showKeyEnded(res); return; } if(res.success){setSaveStatus('saved','Saved');setTimeout(function(){setSaveStatus('','');},3000);}else{setSaveStatus('error','Save failed');}})
       .catch(function(){ saving=false; setSaveStatus('error','Connection error'); });
   }
 
@@ -702,7 +722,7 @@
     // Stage 1 wrapper — .hdlv2-s1 animates in on every re-render via CSS keyframes.
     // Counter sits above the bar; body lives inside so the fade+slide covers it too.
     var html = '<div class="hdlv2-card">' + progressBar(1)
-      + '<div class="hdlv2-header"><h2>Quick Health Insight</h2><p>10 quick questions, takes about 60 seconds</p></div>'
+      + '<div class="hdlv2-header"><h2>Quick Health Insight</h2><p>10 quick questions, takes about two minutes</p></div>'
       + '<div class="hdlv2-s1">'
       +   '<div class="hdlv2-s1-header">'
       +     backBtn
@@ -771,7 +791,7 @@
     body.innerHTML = ''
       + '<h3 class="hdlv2-s1-title">Age &amp; Sex</h3>'
       + '<p class="hdlv2-s1-prompt">Used to calibrate your results to population norms.</p>'
-      + fieldInput('q1_age','Age','number',d.q1_age || 50,'Your age in years')
+      + fieldInput('q1_age','Age','number',d.q1_age || (CFG.input_checks ? '' : 50),'Your age in years')
       + '<div class="hdlv2-field"><label>Sex</label>'
       +   '<div class="hdlv2-s1-sex">'
       +     '<button type="button" class="hdlv2-s1-sex-btn'+(d.q1_sex==='male'?' selected':'')+'" data-sex="male">Male</button>'
@@ -790,6 +810,8 @@
     body.querySelector('#hdlv2-s1-next').addEventListener('click', function(){
       var ageEl = body.querySelector('[data-field="q1_age"]');
       var age = parseInt(ageEl ? ageEl.value : '', 10);
+      // v0.48.97 (plan 11, I5; hdlv2_ff_input_checks) — an age from 1 to 120, typed, never assumed. DRAFT COPY for the owner.
+      if (CFG.input_checks && ageEl && fieldLine([ageEl], 'hdlv2-check-q1_age', age >= 1 && age <= 120 ? '' : 'Please type your age.', true)) return;
       if (!age || age < 1) { if(ageEl) ageEl.classList.add('error'); return; }
       if (!formData.q1_sex) { setSaveStatus('error','Please select Male or Female'); return; }
       formData.q1_age = age;
@@ -1065,10 +1087,10 @@
               ? '<p class="hdlv2-s1-lede">Your gauge is a snapshot. One questionnaire turns it into a plan.</p>'
               +   '<ol class="hdlv2-s1-next-list">'
               +     '<li><strong>One questionnaire.</strong> What matters to you, then your health details. About 15 minutes.</li>'
-              : '<p class="hdlv2-s1-lede">Your gauge is a snapshot. The Full Report turns it into a plan.</p>'
+              : '<p class="hdlv2-s1-lede">Your gauge is a snapshot. The ' + rn('paid', 'Full Report') + ' turns it into a plan.</p>'
               +   '<ol class="hdlv2-s1-next-list">'
-              +     '<li><strong>The Full Report.</strong> What matters most to you, then your real measurements: the full picture, reviewed by your practitioner.</li>' )
-      +         '<li><strong>Your Trajectory Plan arrives.</strong> Reviewed by your practitioner, with your weekly Flight Plan to follow.</li>'
+              +     '<li><strong>The ' + rn('paid', 'Full Report') + '.</strong> What matters most to you, then your real measurements: the full picture, reviewed by your practitioner.</li>' )
+      +         '<li><strong>Your ' + rn('consultation', 'Trajectory Plan') + ' arrives.</strong> Reviewed by your practitioner, with your weekly Flight Plan to follow.</li>'
       +       '</ol>'
       // Phase 17 (v0.22.26) two CTAs preserved.
       //   Primary: continue the assessment in-line (Stage 2).
@@ -1076,7 +1098,7 @@
       //     (`practitioner_cta_link` from /form/load) only rendered when
       //     a link is configured, otherwise the button is hidden.
       +       '<div class="hdlv2-s1-buttons">'
-      +         '<button id="hdlv2-goto-s2" class="hdlv2-s1-btn hdlv2-s1-btn-primary" type="button">' + (singleForm ? 'Continue your assessment \u2192' : 'Continue to your Full Report \u2192') + '</button>'
+      +         '<button id="hdlv2-goto-s2" class="hdlv2-s1-btn hdlv2-s1-btn-primary" type="button">' + (singleForm ? 'Continue your assessment \u2192' : 'Continue to your ' + rn('paid', 'Full Report') + ' \u2192') + '</button>'
       +         '<p class="hdlv2-s1-email-note">We\u2019ve also sent this link to your email.</p>'
       +         ( pracCtaLink
               ? '<a id="hdlv2-book-session" class="hdlv2-s1-btn hdlv2-s1-btn-secondary" href="' + esc(pracCtaLink) + '" target="_blank" rel="noopener">' + esc(pracCtaText) + '</a>'
@@ -1155,7 +1177,7 @@
     box.innerHTML =
         '<p>Your pace-of-ageing snapshot has been calculated from your 9 answers. '
       + 'A more detailed personalised read will be available shortly \u2014 if it doesn\u2019t appear, refresh this page.</p>'
-      + '<p>This isn\u2019t a verdict \u2014 it\u2019s a starting picture. Most of these levers are within your control. The Full Report captures what matters to you, then turns your real measurements into your plan.</p>';
+      + '<p>This isn\u2019t a verdict \u2014 it\u2019s a starting picture. Most of these levers are within your control. The ' + rn('paid', 'Full Report') + ' captures what matters to you, then turns your real measurements into your plan.</p>';
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -1353,7 +1375,7 @@
 
     root.innerHTML = '<div class="hdlv2-card hdlv2-ty-card">'
       + thankYouHeader(pracName, pracLogo)
-      + '<div class="hdlv2-ty-banner"><h1>Full&nbsp;Report&nbsp;·&nbsp;Your&nbsp;WHY</h1></div>'
+      + '<div class="hdlv2-ty-banner"><h1>' + rn('paid', 'Full Report').replace(/ /g, '&nbsp;') + '&nbsp;·&nbsp;Your&nbsp;WHY</h1></div>'
       + '<div class="hdlv2-ty-body">'
       +   '<h2 class="hdlv2-ty-h1">Thank you for sharing, ' + esc(firstName) + '.</h2>'
       +   '<p class="hdlv2-ty-lead">' + leadLine + '</p>'
@@ -1623,7 +1645,9 @@
       + '<div class="hdlv2-form-body">'
       +   '<div class="hdlv2-why-groups">' + columns + '</div>'
       +   '<p id="hdlv2-picks-count" class="hdlv2-picks-count" aria-live="polite"></p>'
-      +   '<section class="hdlv2-why-needs" id="hdlv2-why-needs"' + (rows.length ? '' : ' hidden') + '>'
+      // v0.48.78 (M35; hdlv2_ff_form_clarity) — a result in the middle of the form confused people; the
+      // report page already shows it ("What your choices need, and where you are"). Not drawn when on.
+      +   (CFG.form_clarity ? '' : '<section class="hdlv2-why-needs" id="hdlv2-why-needs"' + (rows.length ? '' : ' hidden') + '>'
       +     '<h3>What your picks need from your body</h3>'
       +     '<p>For the life you picked, these are the abilities to keep in surplus today. Everyone ages; the surplus is what you build now.</p>'
       +     '<div class="hdlv2-why-needs-body">'
@@ -1631,9 +1655,11 @@
       +       '<div class="hdlv2-why-radar"><div id="hdlv2-why-radar">' + radarChart(radarData(rows, names), 440) + '</div>'
       +       '<p class="hdlv2-why-caption">5 is the most a life can ask of one ability. Your answers on the next pages show where you stand today on each one.</p></div>'
       +     '</div>'
-      +   '</section>'
-      +   whoForHtml(peopleFromData(d))
-      +   picksTextarea('own_words', 'Anything else? (optional)', d.own_words, '', 600)
+      +   '</section>')
+      // Switch off: today's call, unchanged (tests/who-for reads it).
+      +   (CFG.form_clarity ? whoForHtml(peopleFromData(d), true) : whoForHtml(peopleFromData(d)))
+      +   (CFG.form_focus ? picksTextarea('own_words', OWN_WORDS_ASK.label, d.own_words, '', 600, OWN_WORDS_ASK.help)
+          : picksTextarea('own_words', 'Anything else? (optional)', d.own_words, '', 600))
       +   '<button type="button" id="hdlv2-picks-next" class="hdlv2-btn">Next &#8594;</button>'
       + '</div>' + saveIndicator(true) + footer() + '</div>';
 
@@ -1738,10 +1764,18 @@
     redrawRadar();
   }
 
-  function picksTextarea(name, label, value, placeholder, maxlength) {
+  // v0.48.92 (plan 8, K13; hdlv2_ff_form_focus) — Matthew's question for the own-words box (call of 2026-11-21,
+  // 28:47). DRAFT COPY for the owner: one place to change after his walk. The key own_words stays.
+  var OWN_WORDS_ASK = {
+    label: 'Is there anything else that is important to you about your vitality and what you can do in the years ahead? (optional)',
+    help: 'A sentence is enough.'
+  };
+
+  function picksTextarea(name, label, value, placeholder, maxlength, help) {
     var v = value || '';
     return '<div class="hdlv2-field"><label for="hdlv2-f-' + name + '">' + label + '</label>'
-      + '<textarea id="hdlv2-f-' + name + '" data-field="' + name + '" rows="2" maxlength="' + maxlength + '" placeholder="' + esc(placeholder) + '">' + esc(v) + '</textarea>'
+      + (help ? '<p class="hdlv2-field-hint" id="hdlv2-help-' + name + '">' + esc(help) + '</p>' : '')
+      + '<textarea id="hdlv2-f-' + name + '" data-field="' + name + '"' + (help ? ' aria-describedby="hdlv2-help-' + name + '"' : '') + ' rows="2" maxlength="' + maxlength + '" placeholder="' + esc(placeholder) + '">' + esc(v) + '</textarea>'
       + '<div class="hdlv2-field-foot"><span></span><div class="hdlv2-char-count" id="hdlv2-charcount-' + name + '">' + v.length + ' / ' + maxlength + '</div></div></div>';
   }
 
@@ -1770,12 +1804,18 @@
       + '</div>';
   }
 
-  function whoForHtml(people) {
+  // v0.48.78 (M36; hdlv2_ff_form_clarity, passed as clear) \u2014 why we ask, two still pictures, and no
+  // timeline promise (the Timeline is an upgrade a buyer may not have). Without the pictures: drop one line.
+  function whoForHtml(people, clear) {
     var rows = people.slice(0, WHO_MAX);
     while (rows.length < WHO_MIN_ROWS) rows.push({ name: '', rel: '' });
     return '<fieldset class="hdlv2-field hdlv2-who-for" id="hdlv2-who-for">'
       + '<legend>Who are you staying strong for?</legend>'
-      + '<p class="hdlv2-who-help">Name them. We\u2019ll remember them for your timeline.</p>'
+      + (clear
+        ? '<p class="hdlv2-who-help">How you age affects the people who matter to you.</p>'
+          + (S1_IMG_BASE ? '<div class="hdlv2-who-pics">' + motionFigure('hdlv2-who-pic', TAP_MOTION.sittingOut) + motionFigure('hdlv2-who-pic', TAP_MOTION.joiningIn) + '</div>' : '')
+          + '<p class="hdlv2-who-help">To personalise your ' + rn('paid', 'Full Report') + ', feel free to share who is important to you.</p>'
+        : '<p class="hdlv2-who-help">Name them. We\u2019ll remember them for your timeline.</p>')
       + '<div class="hdlv2-who-rows">' + rows.map(function (p, i) { return whoForRow(i, p); }).join('') + '</div>'
       + '<button type="button" class="hdlv2-who-add"' + (rows.length >= WHO_MAX ? ' hidden' : '') + '>+ Add another</button>'
       + '</fieldset>';
@@ -1933,7 +1973,7 @@
     //   - Title now reads "More Health Details \u2014 Stage 3" (was "Full Health Detail").
     //   - Skip helper line standardised: same phrasing on every section.
     root.innerHTML = '<div class="hdlv2-card">'
-      + brandBar(serverData) + '<div class="hdlv2-header"><h2>' + 'Your Full Report' + '</h2><p>' + esc(sec.title) + '</p></div>'
+      + brandBar(serverData) + '<div class="hdlv2-header"><h2>' + 'Your ' + rn('paid', 'Full Report') + '</h2><p>' + esc(sec.title) + '</p></div>'
       + dots
       + (isFirst ? '<div class="hdlv2-wizard-info">Don\u2019t worry if you don\u2019t know the details. Just do your best. Your practitioner or the report can still be generated if you haven\u2019t got all these details.</div>' : '')
       + '<div class="hdlv2-form-body">' + content
@@ -2151,6 +2191,8 @@
 
   // Leaving a screen saves once: the whole formData, as the wizard's Next does.
   function tapGo(data, delta) {
+    // v0.48.97 (plan 11, I4 and P2) — forward from the measurements waits for its numbers (switch on only).
+    if (delta > 0 && tapStep === TAP_STEPS - 2 && numbersHold()) return;
     tapLeave();
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     saveWhenFree(3);
@@ -2177,10 +2219,21 @@
     var tm = field && CFG.question_motion && S1_IMG_BASE && TAP_MOTION[field];
     var screen;
     if (tapStep === 0) {
+      var first = tapFirstValues(s1d, d);
       screen = tapHeading('Here is what you told us')
-        + '<p class="hdlv2-s1-prompt">We filled in what we could from your first answers. Pick any row marked Unknown, and tap Change if one is not right.</p>'
-        + '<p class="hdlv2-s1-prompt">Your answers here build your draft longevity report.</p>'
-        + '<div id="hdlv2-tap-rows" class="hdlv2-tap-rows">' + tapFirstRows(tapFirstValues(s1d, d)) + '</div>'
+        // v0.48.78 (M37; hdlv2_ff_form_clarity) — say what a row with no answer wants, without "Unknown";
+        // back from step 2 every row is answered, so the middle sentence is left out.
+        // v0.48.92 — the focus switch draws "Choose one" rows, so it takes the clarity line too (never "Unknown"),
+        // and its middle sentence drops "no answer yet" (K15). DRAFT COPY for the owner.
+        + '<p class="hdlv2-s1-prompt">' + (CFG.form_clarity || CFG.form_focus
+          ? 'We filled in what we could from your first answers. '
+            + (TAP_FIRST.some(function (f) { return !first[f]; })
+              ? (CFG.form_focus ? 'Choose one for each empty row. ' : 'Some rows have no answer yet: choose one for each. ')
+              : '')
+            + 'If an answer is not right, tap Change.'
+          : 'We filled in what we could from your first answers. Pick any row marked Unknown, and tap Change if one is not right.') + '</p>'
+        + '<p class="hdlv2-s1-prompt">Your answers here build your ' + rn('paid', 'full longevity report') + '.</p>'
+        + '<div id="hdlv2-tap-rows" class="hdlv2-tap-rows">' + tapFirstRows(first) + '</div>'
         + '<button type="button" id="hdlv2-tap-next" class="hdlv2-btn hdlv2-s1-next">Looks right, carry on</button>';
     } else if (field) {
       var q = TAP_TITLES[field];
@@ -2188,6 +2241,8 @@
         + (q.hint ? '<p class="hdlv2-s1-prompt">' + esc(q.hint) + '</p>' : '')
         + '<p class="hdlv2-tap-reason">' + tapReason(field, data.second_form_ties) + '</p>'
         + (q.how ? (tm ? motionFigure('hdlv2-tap-motion', tm) : '') + '<p class="hdlv2-tap-how"><strong>How to do it:</strong> ' + esc(q.how) + '</p>' : '')
+        // v0.48.92 (plan 8, K20; hdlv2_ff_form_focus) — a question with a picture and no how-to text.
+        + (!q.how && tm && CFG.form_focus ? motionFigure('hdlv2-tap-motion', tm) : '')
         + '<div class="hdlv2-s1-options" role="radiogroup" aria-labelledby="hdlv2-tap-title">' + tapCards(field, d[field]) + '</div>'
         + '<button type="button" id="hdlv2-tap-skip" class="hdlv2-tap-skip">Skip this one</button>'
         + '<p class="hdlv2-s1-kbd-hint">Press <kbd>A</kbd>–<kbd>F</kbd> to choose</p>';
@@ -2202,8 +2257,9 @@
         + '<button id="hdlv2-complete-s3" class="hdlv2-btn hdlv2-s1-next">Complete Assessment &#10003;</button>';
     }
 
-    root.innerHTML = '<div class="hdlv2-card">'
-      + brandBar(serverData) + '<div class="hdlv2-header"><h2>Your Full Report</h2></div>'
+    // v0.48.92 (plan 8; hdlv2_ff_form_focus) — hdlv2-focus carries the larger question, labels and pictures.
+    root.innerHTML = '<div class="hdlv2-card' + (CFG.form_focus ? ' hdlv2-focus' : '') + '">'
+      + brandBar(serverData) + '<div class="hdlv2-header"><h2>Your ' + rn('paid', 'Full Report') + '</h2></div>'
       + '<div class="hdlv2-s1">'
       +   '<div class="hdlv2-s1-header">'
       +     (tapStep > 0 ? '<button type="button" id="hdlv2-tap-back" class="hdlv2-nav-back hdlv2-s1-back-btn" aria-label="Go back to the previous step">&#8592; Previous</button>' : '')
@@ -2230,6 +2286,7 @@
 
   // Screen 1 rows: label, current answer, Change. An unanswered row's cards
   // are open from the start; otherwise one row is open at a time.
+  // v0.48.92 (plan 8, K15; hdlv2_ff_form_focus) — an empty row says only "Choose one".
   function tapFirstRows(vals) {
     return TAP_FIRST.map(function (f) {
       var opt = S3_OPTIONS[f].filter(function (o) { return o.v !== '' && o.v === vals[f]; })[0];
@@ -2239,7 +2296,7 @@
         +   '<span class="hdlv2-tap-row-label" id="hdlv2-tap-label-' + f + '">'
         +     (CFG.question_motion ? '<svg class="hdlv2-tap-row-icon" aria-hidden="true" viewBox="0 0 256 256">' + ROW_ICONS[f] + '</svg>' : '')
         +     esc(TAP_FIRST_LABELS[f]) + '</span>'
-        +   '<span class="hdlv2-tap-row-value' + (opt ? '' : ' is-empty') + '">' + esc(opt ? opt.l : 'Unknown — please select') + '</span>'
+        +   '<span class="hdlv2-tap-row-value' + (opt ? '' : ' is-empty') + '">' + esc(opt ? opt.l : (CFG.form_focus ? 'Choose one' : CFG.form_clarity ? 'No answer yet. Choose one below.' : 'Unknown — please select')) + '</span>'
         +   (opt ? '<button type="button" class="hdlv2-tap-change" id="hdlv2-tap-change-' + f + '" data-row="' + f + '" aria-expanded="' + open + '" aria-controls="hdlv2-tap-opts-' + f + '">Change</button>' : '')
         + '</div>'
         + '<div class="hdlv2-s1-options" id="hdlv2-tap-opts-' + f + '" role="radiogroup" aria-labelledby="hdlv2-tap-label-' + f + '" data-row="' + f + '"' + (open ? '' : ' hidden') + '>'
@@ -2256,7 +2313,9 @@
     var empty = TAP_FIRST.filter(function (f) { return !vals[f]; });
     if (!empty.length) { tapGo(data, 1); return; }
     if (!document.querySelector('.hdlv2-tap-wait')) {
-      document.getElementById('hdlv2-tap-next').insertAdjacentHTML('afterend', '<p class="hdlv2-tap-wait" role="status">Please answer the rows marked Unknown.</p>');
+      // v0.48.78 (M37; hdlv2_ff_form_clarity). Read guarded: tests/second-form-copy runs this function without CFG.
+      var wait = typeof CFG !== 'undefined' && (CFG.form_clarity || CFG.form_focus) ? 'Please choose an answer for each row that has none yet.' : 'Please answer the rows marked Unknown.';
+      document.getElementById('hdlv2-tap-next').insertAdjacentHTML('afterend', '<p class="hdlv2-tap-wait" role="status">' + wait + '</p>');
     }
     var first = document.querySelector('#hdlv2-tap-opts-' + empty[0] + ' .hdlv2-s1-opt');
     if (first) first.focus();
@@ -2328,6 +2387,51 @@
     document.addEventListener('keydown', tapKeyHandler);
   }
 
+  // v0.48.97 (plan 11, I3; hdlv2_ff_input_checks) — before the last finish, once per form: the scored
+  // answers still empty, named by the words of the server's one map (HDLV2_Staged_Form::input_checks()).
+  // The four body measures are named by their boxes; heart rate and blood pressure by their scores.
+  var gapsAsked = false;
+
+  // Pure over formData: the empty ones in the order the form asks them, each with the step that asks it.
+  function emptyAnswers() {
+    var L = CFG.input_checks.labels, out = [], m = TAP_STEPS - 2;
+    var none = function (f) { return !isFinite(parseFloat(formData[f])); };
+    var noNumber = function (f) { return !(parseFloat(formData[f]) > 0); };
+    TAP_FIRST.concat(tapOrder).forEach(function (f, i) {
+      if (L[f] && none(f)) out.push({ label: L[f], step: i < TAP_FIRST.length ? 0 : i - TAP_FIRST.length + 1 });
+    });
+    [['height', 'Height'], ['weight', 'Weight'], ['waist', 'Waist'], ['hip', 'Hip']].forEach(function (p) {
+      if (noNumber(p[0])) out.push({ label: p[1], step: m, box: p[0] });
+    });
+    if (noNumber('restingHeartRate')) out.push({ label: L.heartRateScore, step: m, box: 'restingHeartRate' });
+    if (noNumber('bpSystolic') && noNumber('bpDiastolic')) out.push({ label: L.bloodPressureScore, step: m, box: 'bpSystolic' });
+    return out;
+  }
+
+  // True when the card is shown instead of finishing. DRAFT COPY for the owner: the heading, line and buttons.
+  function askGapsOnce(data, done) {
+    if (!CFG.input_checks || gapsAsked) return false;
+    gapsAsked = true;
+    var gaps = emptyAnswers();
+    if (!gaps.length) return false;
+    done.insertAdjacentHTML('beforebegin', '<section class="hdlv2-gap-card" id="hdlv2-gap-card" aria-labelledby="hdlv2-gap-title">'
+      + '<h4 class="hdlv2-gap-title" id="hdlv2-gap-title" tabindex="-1" aria-describedby="hdlv2-gap-line">Before you finish</h4>'
+      + '<p class="hdlv2-gap-line" id="hdlv2-gap-line">You left these empty: ' + esc(gaps.map(function (g) { return g.label; }).join(', ')) + '. Your report will use the answers you gave.</p>'
+      + '<div class="hdlv2-gap-actions"><button type="button" class="hdlv2-btn" id="hdlv2-gap-add">Add them now</button>'
+      + '<button type="button" class="hdlv2-btn hdlv2-gap-finish" id="hdlv2-gap-finish">Finish without them</button></div></section>');
+    document.getElementById('hdlv2-gap-add').addEventListener('click', function () {
+      tapGo(data, gaps[0].step - tapStep);
+      var box = gaps[0].box && numberBoxes(gaps[0].box)[0];
+      if (box) box.focus();
+    });
+    document.getElementById('hdlv2-gap-finish').addEventListener('click', function () {
+      document.getElementById('hdlv2-gap-card').remove();
+      done.click();
+    });
+    document.getElementById('hdlv2-gap-title').focus();
+    return true;
+  }
+
   // Complete waits for a save in flight, so an older one cannot land after
   // it, and never completes while one is still going: after
   // TAP_COMPLETE_WAIT_MS the button comes back with a message instead.
@@ -2352,6 +2456,8 @@
     }
     done.addEventListener('click', function () {
       if (done.disabled) return;
+      // Read guarded: tests/second-form runs this function without CFG.
+      if (typeof CFG !== 'undefined' && CFG.input_checks && askGapsOnce(data, done)) return;
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       // completeStage3 sends the whole formData itself; a queued save must
       // not land after it.
@@ -2406,7 +2512,11 @@
             keepalive: true
           }).catch(function(){ /* swallow — server-side fire-and-forget is primary */ });
 
-          renderThankYou(data || serverData);
+          // v0.48.82 (plan 3) — the answer says whether to offer the Timeline upgrade on the card.
+          var shown = data || serverData || {};
+          shown.timeline_offer = res.timeline_offer;
+          shown.timeline_owned = res.timeline_owned;
+          renderThankYou(shown);
         } else {
           btn.disabled=false; btn.textContent='Complete Assessment \u2713';
           setSaveStatus('error', res.message||'Please try again');
@@ -2443,22 +2553,82 @@
         + esc(pracEmail) + '" class="hdlv2-ty-link">' + esc(pracEmail) + '</a>.'
       : 'If you don’t see the email within 1 hour, check your spam folder.';
 
+    // v0.48.92 (plan 8, K23; hdlv2_ff_form_focus) — "it has to stand out but feel separate": card one says
+    // they have finished, with a picture; the Timeline offer (or the owner's line) is a second card below.
+    // DRAFT COPY for the owner: the congratulations, the e-mail line and the upgrade heading.
+    if (CFG.form_focus) {
+      var extra = s1.timeline_owned === true
+        ? '<p class="hdlv2-ty-lead">Your Healthspan Timeline is yours. It opens when your ' + rn('paid', 'Full Report') + ' lands.</p>'
+        : timelineBlockHtml(s1.timeline_offer);
+      root.innerHTML = '<div class="hdlv2-card hdlv2-ty-card">'
+        + thankYouHeader(pracName, pracLogo)
+        + '<div class="hdlv2-ty-banner"><h1>' + rn('paid', 'Full Report').replace(/ /g, '&nbsp;') + '&nbsp;complete</h1></div>'
+        + '<div class="hdlv2-ty-body">'
+        +   (S1_IMG_BASE ? motionFigure('hdlv2-ty-finished', FINISH_PICTURE) : '')
+        // deriveFirstName() gives 'there' when no usable name is known: then no name at all.
+        +   '<h2 class="hdlv2-ty-h1">Congratulations' + (firstName === 'there' ? '' : ', ' + esc(firstName)) + '. Your ' + rn('paid', 'Full Report') + ' is filled in.</h2>'
+        +   '<p class="hdlv2-ty-lead">Your results are on their way to your email and should arrive within a few minutes.</p>'
+        +   '<p class="hdlv2-ty-subhead">What happens next</p>'
+        +   '<ol class="hdlv2-ty-list">'
+        +     '<li>Check your inbox for your ' + rn('paid', 'Full Report') + '.</li>'
+        +   '</ol>'
+        +   '<p class="hdlv2-ty-note">' + noteLine + '</p>'
+        + '</div>'
+        + thankYouFooter()
+        + '</div>'
+        + (extra ? '<div class="hdlv2-card hdlv2-ty-card hdlv2-ty-upgrade">'
+          + '<h2 class="hdlv2-ty-upgrade-title">An upgrade for your ' + rn('paid', 'Full Report') + '</h2>' + extra + '</div>' : '');
+      return;
+    }
+
     root.innerHTML = '<div class="hdlv2-card hdlv2-ty-card">'
       + thankYouHeader(pracName, pracLogo)
-      + '<div class="hdlv2-ty-banner"><h1>Full&nbsp;Report&nbsp;complete</h1></div>'
+      + '<div class="hdlv2-ty-banner"><h1>' + rn('paid', 'Full Report').replace(/ /g, '&nbsp;') + '&nbsp;complete</h1></div>'
       + '<div class="hdlv2-ty-body">'
       +   '<h2 class="hdlv2-ty-h1">Thanks, ' + esc(firstName) + ' — your assessment is in.</h2>'
-      +   '<p class="hdlv2-ty-lead">From what you’ve told us we’ve built your draft longevity report. It’s on its way to your email and should arrive within a few minutes.</p>'
+      +   '<p class="hdlv2-ty-lead">From what you’ve told us we’ve built your ' + rn('paid', 'full longevity report') + '. It’s on its way to your email and should arrive within a few minutes.</p>'
       +   '<p class="hdlv2-ty-subhead">What happens next</p>'
       +   '<ol class="hdlv2-ty-list">'
-      +     '<li>Check your inbox for your Draft Report.</li>'
-      +     '<li>If you haven’t already done so, please book your consultation with your practitioner.</li>'
-      +     '<li>Your final personalised report follows after that consultation.</li>'
+      +     '<li>Check your inbox for your ' + rn('paid', 'Full Report') + '.</li>'
       +   '</ol>'
+      +   (s1.timeline_owned === true ? '<p class="hdlv2-ty-lead">Your Healthspan Timeline is yours. It opens when your ' + rn('paid', 'Full Report') + ' lands.</p>' : '')
       +   '<p class="hdlv2-ty-note">' + noteLine + '</p>'
       + '</div>'
+      + timelineBlockHtml(s1.timeline_offer)
       + thankYouFooter()
       + '</div>';
+  }
+
+  // v0.48.82 (plan 3) — the Timeline upgrade under the thank-you, for a buyer who did not take it
+  // (the server sends timeline_offer only with hdlv2_ff_timeline_upgrade on). The server sends the
+  // prices, the date and the addresses; the words live here with the rest of the card's copy.
+  // DRAFT COPY for the owner (opening O1 until he picks one).
+  function timelineBlockHtml(o) {
+    if (!o || typeof o !== 'object' || !/^https:\/\//i.test(o.url || '')) return '';
+    var dated = !!o.ends;
+    return '<div class="hdlv2-ty-timeline">'
+      + timelineVideoHtml(o.video_url)
+      + '<p class="hdlv2-ty-subhead">Who are you staying strong for?</p>'
+      + '<p class="hdlv2-ty-timeline-line">Your Healthspan Timeline puts your years beside theirs, on one picture.</p>'
+      + '<p class="hdlv2-ty-timeline-line">' + (dated
+          ? 'Upgrade for ' + esc(o.price) + ' until ' + esc(o.ends) + '. On its own it is ' + esc(o.worth) + '.'
+          : 'Your Healthspan Timeline is ' + esc(o.price) + '.') + '</p>'
+      + '<a class="hdlv2-btn hdlv2-ty-timeline-btn" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">'
+      +   (dated ? 'Yes, upgrade me to the Timeline · ' : 'Yes, give me my Healthspan Timeline · ') + esc(o.price) + '</a>'
+      + '<p class="hdlv2-ty-timeline-small">Estimates, not predictions.</p>'
+      + '</div>';
+  }
+
+  // The Timeline film: a YouTube link or id only. The same check as bandVideoHtml() in
+  // widget/hdl-lead-magnet.js (a separate file partner sites load; the two share no code).
+  function timelineVideoHtml(url) {
+    url = typeof url === 'string' ? url : '';
+    var m = /^https?:\/\/(?:www\.)?youtu\.be\/([A-Za-z0-9_-]{11})(?:[?#]|$)/.exec(url)
+      || /^https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=([A-Za-z0-9_-]{11})(?:[&#]|$)/.exec(url)
+      || /^([A-Za-z0-9_-]{11})$/.exec(url);
+    if (!m) return '';
+    return '<div class="hdlv2-ty-timeline-video"><iframe src="https://www.youtube-nocookie.com/embed/' + m[1] + '" title="Your Healthspan Timeline" loading="lazy" '
+      + 'allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
   }
 
   // v0.46.29 — Thank-you card header now carries the practitioner attribution
@@ -2600,6 +2770,100 @@
     }
     var m = toMetric(v)[{ height: 'height_cm', weight: 'weight_kg', waist: 'waist_cm', hip: 'hip_cm' }[name]];
     formData[name] = m != null && isFinite(m) ? String(m) : '';
+    if (name === 'height') formData.height = keepHeight(formData.height, [document.getElementById('hdlv2-f-height-ft'), document.getElementById('hdlv2-f-height-in')]);
+  }
+  // F32 (plan 5, 2026-11-19): a height outside what the practitioner's edit accepts (50 to 250 cm,
+  // class-hdlv2-consultation.php) is not kept, in either unit; the box turns red and one line says so.
+  var HEIGHT_CM = [50, 250];
+  function keepHeight(cm, boxes) {
+    var n = parseFloat(cm), bad = cm !== '' && !(n >= HEIGHT_CM[0] && n <= HEIGHT_CM[1]);
+    var field = boxes[0] && boxes[0].closest ? boxes[0].closest('.hdlv2-field') : null;
+    var hint = field ? field.querySelector('.hdlv2-height-hint') : null;
+    boxes.forEach(function (b) {
+      if (!b) return;
+      b.classList.toggle('error', bad);
+      if (bad) b.setAttribute('aria-invalid', 'true'); else b.removeAttribute('aria-invalid');
+    });
+    // v0.48.97 — with hdlv2_ff_input_checks the box's line comes from checkBox(), so there is one line only.
+    if (bad && field && !hint && !(typeof CFG !== 'undefined' && CFG.input_checks)) field.insertAdjacentHTML('beforeend', '<p class="hdlv2-field-hint hdlv2-height-hint" role="alert">Please check your height.</p>');
+    if (!bad && hint) hint.remove();
+    return bad ? '' : cm;
+  }
+
+  // v0.48.97 (plan 11, I4 and P2; hdlv2_ff_input_checks) — the seven measure boxes, checked when one is left
+  // and on the measurements step's Next. None of it changes a score: a number the calculator cannot use is
+  // refused, an unusual one is asked about once and kept as typed if the person says so. The limits and
+  // ranges come from HDLV2_Staged_Form::input_checks(). DRAFT COPY for the owner: both lines and the button.
+  var NUMBER_UNITS = { height: 'cm', weight: 'kg', waist: 'cm', hip: 'cm', restingHeartRate: 'bpm', bpSystolic: 'mmHg', bpDiastolic: 'mmHg' };
+  var oddKept = {};
+
+  // Pure: 'hard' (never scored: 0 and below, at or above a limit handed over, a height outside the form's own
+  // 50-250 cm), 'odd' (outside the usual range and not kept yet) or null. An empty box is always allowed.
+  function numberKind(name, metric) {
+    var ic = CFG.input_checks, s = String(metric == null ? '' : metric).trim();
+    if (!ic || s === '') return null;
+    var n = Number(s), cap = ic.hard[name], usual = ic.usual[name];
+    if (!(n > 0) || (cap && n >= cap) || (name === 'height' && (n < HEIGHT_CM[0] || n > HEIGHT_CM[1]))) return 'hard';
+    return usual && (n < usual[0] || n > usual[1]) && oddKept[name] !== s ? 'odd' : null;
+  }
+
+  // The box or boxes of one measure on screen: the metric one, or the imperial one(s).
+  function numberBoxes(name) {
+    var ids = document.getElementById('hdlv2-f-' + name) ? ['hdlv2-f-' + name]
+      : name === 'height' ? ['hdlv2-f-height-ft', 'hdlv2-f-height-in'] : ['hdlv2-f-' + name + '-imp'];
+    return ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  }
+
+  // What is typed in one measure: the metric value to check, and the number and unit to show it back.
+  // Imperial boxes are checked after conversion: writeImperial() has put the metric value in formData; empty
+  // there with figures in the boxes means it was refused, which counts as 0 (never scored).
+  function numberTyped(name) {
+    var b = numberBoxes(name), v = b.map(function (x) { return String(x.value).trim(); });
+    if (!v.join('')) return { metric: '', num: '', unit: '' };
+    if (b[0].id === 'hdlv2-f-' + name) return { metric: v[0], num: v[0], unit: NUMBER_UNITS[name] };
+    return { metric: formData[name] ? String(formData[name]) : '0',
+      num: name === 'height' ? (v[0] || '0') + ' ft ' + (v[1] || '0') + ' in' : v[0], unit: name === 'height' ? '' : name === 'weight' ? 'lb' : 'in' };
+  }
+
+  // One line under a field, tied to its box(es) for screen readers; html '' takes it away. The same line is
+  // not drawn twice, so it is announced once. Returns the line.
+  function fieldLine(boxes, id, html, hard) {
+    var old = document.getElementById(id), field = boxes[0] && boxes[0].closest('.hdlv2-field');
+    if (old && html && old.innerHTML === html) return old;
+    if (old) old.remove();
+    boxes.forEach(function (b) {
+      if (html) b.setAttribute('aria-describedby', id); else b.removeAttribute('aria-describedby');
+      b.classList.toggle('error', !!(html && hard));
+      if (html && hard) b.setAttribute('aria-invalid', 'true'); else b.removeAttribute('aria-invalid');
+    });
+    if (html && field) field.insertAdjacentHTML('beforeend', '<p class="hdlv2-field-hint hdlv2-check-line' + (hard ? ' is-hard' : '') + '" id="' + id + '" role="alert">' + html + '</p>');
+    return document.getElementById(id);
+  }
+
+  function checkBox(name) {
+    if (!CFG.input_checks || !NUMBER_UNITS[name]) return null;
+    var t = numberTyped(name), kind = numberKind(name, t.metric), boxes = numberBoxes(name);
+    if (kind === 'hard') formData[name] = '';
+    var line = fieldLine(boxes, 'hdlv2-check-' + name, kind === 'hard'
+      ? 'We cannot use ' + esc(t.num) + ' here. Please check it, or leave the box empty.'
+      : kind === 'odd' ? 'Is ' + esc(t.num + (t.unit ? ' ' + t.unit : '')) + ' right? <button type="button" class="hdlv2-tap-change hdlv2-check-keep">Yes, keep it</button>' : '', kind === 'hard');
+    var keep = line && line.querySelector('.hdlv2-check-keep');
+    if (keep) keep.onclick = function () {
+      oddKept[name] = t.metric;
+      fieldLine(boxes, 'hdlv2-check-' + name, '');
+      boxes[0].focus();
+    };
+    return kind;
+  }
+
+  // The measurements step's Next: every box checked; the first that needs the person gets focus.
+  function numbersHold() {
+    if (!CFG.input_checks) return false;
+    var first = Object.keys(NUMBER_UNITS).filter(function (n) { return checkBox(n); })[0];
+    if (!first) return false;
+    var keep = document.querySelector('#hdlv2-check-' + first + ' .hdlv2-check-keep');
+    (keep || numberBoxes(first)[0]).focus();
+    return true;
   }
   // The switch redraws the screen; the box being left has already written its value (blur).
   function bindUnits(rerender) {

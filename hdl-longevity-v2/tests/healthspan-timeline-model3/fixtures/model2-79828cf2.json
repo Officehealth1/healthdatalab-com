@@ -1,0 +1,143 @@
+{
+  "source": "dd9f689:hdl-longevity-v2/assets/js/hdlv2-healthspan-timeline.js",
+  "md5": "79828cf2d87f35ed4f9b9740414a0139",
+  "now": "2026-12-04 12:00 local",
+  "grid": {
+    "ages": [
+      0,
+      35,
+      50,
+      58,
+      70,
+      85,
+      95,
+      100
+    ],
+    "sexes": [
+      "F",
+      "M",
+      ""
+    ],
+    "bioShift": [
+      null,
+      -6,
+      6
+    ],
+    "own": [
+      0.6,
+      0.85,
+      1,
+      1.1,
+      1.3,
+      1.6
+    ],
+    "chosen": [
+      0.6,
+      0.7,
+      0.85,
+      1,
+      1.25,
+      1.6
+    ],
+    "science": [
+      0,
+      50,
+      100
+    ],
+    "waits": [
+      0,
+      1,
+      5,
+      10
+    ]
+  },
+  "weeks_slice": {
+    "bioShift": [
+      null
+    ],
+    "own": [
+      1,
+      1.1,
+      1.3
+    ],
+    "chosen": [
+      0.7,
+      0.85,
+      1.25
+    ],
+    "science": [
+      0,
+      100
+    ]
+  },
+  "counts": {
+    "yearsByStage": 7776,
+    "bioAtRate": 7776,
+    "boundsFor": 7776,
+    "stageAtRate": 7776,
+    "capability": 7776,
+    "weeksTogether": 432
+  },
+  "digests": {
+    "yearsByStage": {
+      "0": "0c3e48ebd6a3305a76c9adf02c82cd01b75031e0701a0d1e2e39a9c400b08c53",
+      "35": "1ba38904fd61d51b91d11201c4c6c7e82983f3deba51aed7e27bbf482ba0dff5",
+      "50": "93968c30fb0ac47061ddc87a6f83814ac93f06bc781b4635547a030a98543b9e",
+      "58": "a036cf3aada2f6fa6c23668456e20fac4a3a7c4b70ecb92f29fcb8d0b251ccd5",
+      "70": "9d5960d027e44fd2d600c07e09b93c30784faa702567e599d3ac42e810ad36e3",
+      "85": "202ac4fa206df8816464a9323572e7c27f8527513b8c5a368d2437cbcaa440f9",
+      "95": "60a8ec83d7d0a87b2b6dd5c5514c6a27e710b48f772256b3676c1221eda524b2",
+      "100": "8560b13c7aaa7e0c65e4fa5e1bfef6da84a98f861a42ee44c8a4ee115abd8712"
+    },
+    "bioAtRate": {
+      "0": "a36df01e6a65551bae20fc7a24d1a3c7ca5a45e6acac4ec26ee736145bb406b2",
+      "35": "af823f889092b7f55c9c0d8c4fdb0febbb41c6a17b1ea39c20640b1c44e910d1",
+      "50": "fd0846b4993b25286822e57fa2c45a24fd72b8ddf84342def37e931866095eb1",
+      "58": "32b7da1f4b6c65fe1399e754db1f7e1fd6a55aca9d94abc0283ab410a02d5af6",
+      "70": "a8f6e2e42e07bc4d667d80ecdff816b8d2fabe9195e3a501e96ed1822957907f",
+      "85": "8ecaa2c67d3bfa0564ab86d23f0663bc409628b7f4f3a1d71d7190b2b2b1beca",
+      "95": "d3495e0ebe385cf173e7c337d5e9eb1c869bccd47470bdfe550891366b794218",
+      "100": "af0bc433228dea911f49c54acbbb5cb159c3b368369f68241966d4aff263ebd2"
+    },
+    "boundsFor": {
+      "0": "a4a5201342814c2c048c6ae2d6f9e914522a301b1605aeafa518ba4623aad56d",
+      "35": "3b5887e17bc059edde7cc95813829eb9410290f98c1c2115ead14102e77ba4e7",
+      "50": "bd04f52c4730b335f99771d9da0ff33a91e5decb5b8c61452043b89d5a259850",
+      "58": "4ace20909cbd7f5b012a0c0d97338f527bf3530c4ff6b502cdb0b9049b8a3810",
+      "70": "13892f2d0136cafa89d01ffee0104b56540497313923ef71deb74a2bbccc92cb",
+      "85": "f7de088c9c9a21ec6a82ba00eeabbe92409981a2bb781f03607ec6048989c60a",
+      "95": "eff32d5213f1fcebb1749a9491bc0ac4ce8765fdc568b774abeb681ee436bb92",
+      "100": "cb9e9e0a762a6972fddf36c86fb20bcc2638d0573bfe191fb27f14cc3e7a210c"
+    },
+    "stageAtRate": {
+      "0": "1c25c31db747f8ac2431f2e60791e56c0e57922a2c32ed132ea22148908b1e39",
+      "35": "fc074b54eacf756846bc15c041189a7dcb5dd99379c0c0ea45e5063a218f13fa",
+      "50": "7d7cfb88f1765e869a098ff4166ba80360d92cb5f80421428a4739ae962ec24a",
+      "58": "d14e3ef9c39ef797a22d5c6f08b8c4776bc8efc6e0024a0929df12b4b2fec9dd",
+      "70": "393bbb5ff25551172ad4adc40ca5675362f097a0b9b2887ac3aa75c67e9f965d",
+      "85": "865cd1f3acb88a7452e7ff810eda3993b60c184a6c9dac3c99a6c3ca33b473a9",
+      "95": "aabd064fcbe9b3c096e5f4ad944dd6fe96f3f8694b70b995ca7c29ba149059be",
+      "100": "359e4fd1321a63c601a2d831cadf29e04e9383b2dd82d14ceb046a026ad2b4ac"
+    },
+    "capability": {
+      "0": "cc32ceef68c86c878b3af03ec44af5f8463a969112e5726d2bb94203d8054e16",
+      "35": "c0dbd049316c31d4780b2989302cc1b10944a11ca5cf93cc3ac3d042ff292fd9",
+      "50": "bb0ca3903d443e4113699bb9616cf9d296866f42e04866796e1a8d9892503eb3",
+      "58": "cae325fc21688315f37376f988eefc71fc1d28e66d53be7b5a2d8c43ba06da8a",
+      "70": "239d05cd4d3cb448aa50c0fad9331cfd39fe49551f961a2da1c5d6353bc4a11d",
+      "85": "8581d64226371e9a752d391696017c959892b021716ff19d8e261988448715a6",
+      "95": "5a2d01c041f1cb5c361fcebd6269d8f188825f4002e445f37a4cebaa21df4d7c",
+      "100": "de109059d8043c28c7c7c20089f4a97b64af7d7d387183db59c43ae2a8289dfc"
+    },
+    "weeksTogether": {
+      "0": "d48d51f2ebd16b1bc9e0008e225104cf3c61347c360aef254dba4615dd32f4c3",
+      "35": "c0e97e402bb142488a304d30be8e4594dbd63e5a0fc2d6f6a01a5b140f923524",
+      "50": "a6a6ff97b8855f68b2930f9668a30b411bd277065b5e5f54fef0cb0365665e54",
+      "58": "d3839cc5d467ecf53b480f43397de89da7442ef5e015b909ca95789b64bc154d",
+      "70": "f5e10697740bef56a55ac45a2d969f6ba206a709daa021b481fd96ae20969475",
+      "85": "db4f4fb592d488edff854ac33d74971a925357fbcad03cd2cecbe375c64d3c36",
+      "95": "cbd9dc03ea60b8d05c0f7a9548a0b301404e4be10c47741cd41068603bc07007",
+      "100": "fb78a6f220ce67fc2d42cdd303525d26f50e4404b48c4597337f67b8e1492bcc"
+    }
+  }
+}

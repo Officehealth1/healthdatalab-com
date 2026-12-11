@@ -143,7 +143,15 @@ class HDLV2_Staged_Form {
 
         $progress = $this->get_progress_by_token( $token );
         if ( ! $progress ) {
-            return new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
+            // v0.48.87 (plan 2k, G4 step 7) — an ended browser key gets its own words.
+            $ended = class_exists( 'HDL_Stage1_Ticket' ) ? HDL_Stage1_Ticket::ended_error( $token ) : null;
+            return $ended ?: new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
+        }
+        // v0.48.87 (plan 2k, G4; review 3 finding 3) — the page opened with the row's own token, which travels
+        // only by e-mail, is the owner arriving, signed in or not: any browser key on the account ends. Only
+        // here: Make's callback and the server's own calls use the real token on the other routes.
+        if ( class_exists( 'HDL_Stage1_Ticket' ) && ! HDL_Stage1_Ticket::is_browser_token( $token ) ) {
+            HDL_Stage1_Ticket::end_browser_key( (int) $progress->client_user_id );
         }
 
         // Phase 17 (v0.22.26) — fetch practitioner CTA + name + logo so the
@@ -220,6 +228,11 @@ class HDLV2_Staged_Form {
             $response['second_form_ties'] = HDLV2_Why_Picks::second_form_ties( $s2['why_picks'] ?? array(), $s2['why_pick_labels'] ?? array() );
         }
 
+        // v0.48.82 (plan 3) — the card after the form: the Timeline upgrade's offer, or that it is theirs (switch on only).
+        if ( class_exists( 'HDLV2_Timeline_Upgrade' ) ) {
+            $response += HDLV2_Timeline_Upgrade::card_fields( $progress, time() );
+        }
+
         return rest_ensure_response( $response );
     }
 
@@ -238,7 +251,9 @@ class HDLV2_Staged_Form {
 
         $progress = $this->get_progress_by_token( $token );
         if ( ! $progress ) {
-            return new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
+            // v0.48.87 (plan 2k, G4 step 7) — an ended browser key gets its own words.
+            $ended = class_exists( 'HDL_Stage1_Ticket' ) ? HDL_Stage1_Ticket::ended_error( $token ) : null;
+            return $ended ?: new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
         }
 
         $stage = (int) ( $params['stage'] ?? 0 );
@@ -862,6 +877,11 @@ class HDLV2_Staged_Form {
             $response['result'] = $result_data;
         }
 
+        // v0.48.82 (plan 3) — the card drawn right after the send carries the Timeline block.
+        if ( 3 === $stage && class_exists( 'HDLV2_Timeline_Upgrade' ) ) {
+            $response += HDLV2_Timeline_Upgrade::card_fields( $progress, time() );
+        }
+
         // Include WHY data in Stage 2 response for on-screen display
         if ( $stage === 2 ) {
             $response['why_data'] = array(
@@ -895,7 +915,7 @@ class HDLV2_Staged_Form {
             return new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
         }
         if ( empty( $progress->stage3_completed_at ) ) {
-            return new WP_Error( 'stage3_incomplete', 'The Full Report measurements must be completed first.', array( 'status' => 400 ) );
+            return new WP_Error( 'stage3_incomplete', 'The ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' measurements must be completed first.', array( 'status' => 400 ) );
         }
 
         // v0.46.x (prod-readiness CL-02) — move the 3 Claude calls OFF the
@@ -1294,7 +1314,7 @@ class HDLV2_Staged_Form {
             HDLV2_VERSION
         );
 
-        wp_localize_script( 'hdlv2-staged-form', 'hdlv2_form', array(
+        wp_localize_script( 'hdlv2-staged-form', 'hdlv2_form', HDLV2_Report_Names::config( array(
             'api_base'   => rest_url( 'hdl-v2/v1/form' ),
             'nonce'      => wp_create_nonce( 'wp_rest' ),
             'plugin_url' => HDLV2_PLUGIN_URL,
@@ -1305,9 +1325,42 @@ class HDLV2_Staged_Form {
             'need_scale_v2'   => (bool) get_option( 'hdlv2_ff_need_scale_v2', false ),
             // v0.48.50 (W33-W40) — the research note's test wording, sun and water answers (absent = off).
             'second_form_wording_v2' => (bool) get_option( 'hdlv2_ff_second_form_wording_v2', false ),
-        ) );
+            // v0.48.78 (M35-M37) — no picks panel, the people block's words and pictures, step 1's lines (absent = off).
+            'form_clarity'    => (bool) get_option( 'hdlv2_ff_form_clarity', false ),
+            // v0.48.92 (plan 8) — larger question and labels, "Choose one", the drinks picture, Matthew's
+            // own-words question and the two-card finish screen (absent = off).
+            'form_focus'      => (bool) get_option( 'hdlv2_ff_form_focus', false ),
+        ) + ( get_option( 'hdlv2_ff_input_checks', false ) ? array( 'input_checks' => self::input_checks() ) : array() ) ) ); // v0.48.97 (plan 11) — absent or off, no new key
 
         return '<div id="hdlv2-assessment" class="hdlv2-assessment-root"></div>';
+    }
+
+    /**
+     * v0.48.97 (plan 11) — what the Full Report form checks before it moves on. None of it changes a score.
+     *   hard:   a number at or above is never scored: get_systolic_score() and get_diastolic_score() drop it
+     *           without a word (tests/input-checks/scenario-limits.php proves they agree at 249/250, 149/150).
+     *   usual:  metric; outside it the form asks "is this right?" and keeps the number if the person says so.
+     *           DRAFT values for the owner (plan 11 § 5).
+     *   labels: the 21 scored answers by their words, from the one map, for the card before finishing.
+     */
+    public static function input_checks() {
+        $labels = array();
+        foreach ( array_keys( HDLV2_Rate_Calculator::FULL_WEIGHTS ) as $key ) {
+            $labels[ $key ] = HDLV2_Email_Templates::score_key_to_label( $key );
+        }
+        return array(
+            'hard'   => array( 'bpSystolic' => 250, 'bpDiastolic' => 150 ),
+            'usual'  => array(
+                'height'           => array( 120, 220 ),
+                'weight'           => array( 35, 250 ),
+                'waist'            => array( 50, 180 ),
+                'hip'              => array( 60, 180 ),
+                'restingHeartRate' => array( 35, 130 ),
+                'bpSystolic'       => array( 80, 200 ),
+                'bpDiastolic'      => array( 50, 120 ),
+            ),
+            'labels' => $labels,
+        );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1573,7 +1626,7 @@ class HDLV2_Staged_Form {
         $vision      = trim( (string) ( $stage2_data['vision_text'] ?? '' ) );
 
         if ( strlen( $vision ) < 10 ) {
-            return new WP_Error( 'no_vision', 'No WHY text found for this token. Complete the first part of your Full Report first.', array( 'status' => 400 ) );
+            return new WP_Error( 'no_vision', 'No WHY text found for this token. Complete the first part of your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' first.', array( 'status' => 400 ) );
         }
 
         $client_name = $progress->client_name ?: ( $stage2_data['name'] ?? '' );
@@ -1719,7 +1772,7 @@ class HDLV2_Staged_Form {
             return new WP_Error( 'invalid_token', 'Assessment not found.', array( 'status' => 404 ) );
         }
         if ( empty( $progress->stage3_completed_at ) ) {
-            return new WP_Error( 'stage3_incomplete', 'The Full Report measurements must be completed first.', array( 'status' => 400 ) );
+            return new WP_Error( 'stage3_incomplete', 'The ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' measurements must be completed first.', array( 'status' => 400 ) );
         }
 
         $stage3_data = json_decode( $progress->stage3_data, true ) ?: array();
@@ -1807,9 +1860,9 @@ class HDLV2_Staged_Form {
                                         : 'faster than the average pace' );
 
         return sprintf(
-            '<p><strong>%syour Full Report measurements put your rate of ageing at %s× — %s.</strong> Biological age estimate: %s years against your real age of %d.</p>'
+            '<p><strong>%syour ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' measurements put your rate of ageing at %s× — %s.</strong> Biological age estimate: %s years against your real age of %d.</p>'
             . '<p>The 21-metric panel gives your practitioner the detail they need to build a precise plan with you.</p>'
-            . '<p>Your Draft Report is being generated now. Your practitioner will review it, then walk you through it in your consultation.</p>',
+            . '<p>Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is being made now.</p>',
             $name,
             number_format( $rate, 2 ),
             esc_html( $verdict ),
@@ -1968,7 +2021,7 @@ class HDLV2_Staged_Form {
                     'practitioner_id' => $progress->practitioner_user_id ?? null,
                     'draft_url'       => $draft_url,
                 ) );
-                wp_mail( $client_email, 'Your Draft Report is Ready', $html,
+                wp_mail( $client_email, 'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is Ready', $html,
                     array( 'Content-Type: text/html; charset=UTF-8' ) );
             }
 
@@ -1983,7 +2036,7 @@ class HDLV2_Staged_Form {
                     'trajectory_chart_url' => $trajectory_chart_url,
                     'practitioner_id'      => $progress->practitioner_user_id ?? null,
                 ) ),
-                sprintf( 'Draft Trajectory Plan Ready: %s', $client_name ?: $client_email )
+                sprintf( HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' Ready: %s', $client_name ?: $client_email )
             );
         }
     }
@@ -2059,6 +2112,9 @@ class HDLV2_Staged_Form {
      *                     untouched (template renders the value below the
      *                     image). Practitioner panel sets this so the
      *                     centred numeric reads inside the dial.
+     *   bool  scale       v0.48.94 — the scale printed on the curve: the low and
+     *                     high ends under the two ends, the middle of the average
+     *                     band just outside it. The Full Report PDF only.
      * }
      */
     public static function build_gauge_url( $rate, $opts = array() ) {
@@ -2135,7 +2191,38 @@ class HDLV2_Staged_Form {
             ),
         );
 
-        return 'https://quickchart.io/chart?w=380&h=340&bkg=white&c=' . urlencode( wp_json_encode( $cfg ) );
+        if ( empty( $opts['scale'] ) ) {
+            return 'https://quickchart.io/chart?w=380&h=340&bkg=white&c=' . urlencode( wp_json_encode( $cfg ) );
+        }
+
+        // As HDLV2_Widget_Config::stage1_report_gauge_url() does it: a part of no width under each end,
+        // whose value datalabels prints. The middle of the average band is printed from the average part
+        // itself: a part of no width there would cut that band in two and draw a seam. The coloured
+        // parts, their borders and the needle draw as before (pixel-equal with the labels off, 2026-11-23).
+        $ds    = &$cfg['data']['datasets'][0];
+        $clear = 'rgba(0,0,0,0)';
+        list( $green, $amber, $red ) = $ds['backgroundColor'];
+        $ds['data']            = array( $minValue, $slower_edge, $average_edge, $maxValue, $maxValue );
+        $ds['backgroundColor'] = array( $clear, $green, $amber, $red, $clear );
+        $ds['borderWidth']     = array( 0, 1, 1, 1, 0 );
+        $ds['datalabels']      = array(
+            'display'   => array( true, false, true, false, true ),
+            'anchor'    => array( 'center', 'end', 'end', 'end', 'center' ),
+            'align'     => array( 'bottom', 'end', 'end', 'end', 'bottom' ),
+            'offset'    => 2,
+            'color'     => '#2c3e50',
+            'font'      => array( 'size' => 22, 'weight' => 'bold' ), // a family list makes QuickChart drop the bold
+            'formatter' => 'HDLV2_SCALE_TEXT',
+        );
+        unset( $ds );
+        $cfg['options']['plugins'] = array( 'datalabels' => array( 'display' => true ) );
+
+        // JSON prints 1.0 as "1": one decimal needs datalabels' formatter, a function, which QuickChart
+        // takes in a GET config (its documented label examples do the same). The texts are numbers this
+        // method formats; nothing from outside reaches the function.
+        $texts = array( number_format( $minValue, 1 ), '', number_format( ( $slower_edge + $average_edge ) / 2, 1 ), '', number_format( $maxValue, 1 ) );
+        $json  = str_replace( '"HDLV2_SCALE_TEXT"', '(v,c)=>' . wp_json_encode( $texts ) . '[c.dataIndex]', wp_json_encode( $cfg ) );
+        return 'https://quickchart.io/chart?w=380&h=340&bkg=white&c=' . urlencode( $json );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -2387,6 +2474,18 @@ class HDLV2_Staged_Form {
             'existing_conditions' => (string) ( $s3_data_for_payload['existing_conditions'] ?? '' ),
         );
 
+        // v0.48.94 (plan 10, K26 and K42) — hdlv2_ff_report_gauge_scale: the Full Report PDF's gauge
+        // prints its scale. Off, the payload is byte for byte the one above.
+        if ( get_option( 'hdlv2_ff_report_gauge_scale', false ) ) {
+            $payload['gauge_url'] = self::build_gauge_url( $rate_num, array( 'stage3' => true, 'scale' => true ) );
+        }
+
+        // v0.48.96 (plan 12) — hdlv2_ff_report_names: the report's name for Make's e-mail and the PDF.
+        // Off, no key is added.
+        if ( HDLV2_Report_Names::on() ) {
+            $payload['report_name'] = HDLV2_Report_Names::say( 'paid', '' );
+        }
+
         // D-2 — report-PDF callback fields (Make downloads the PDF, then POSTs
         // pdf_url back to /reports/pdf-callback). report_id is re-queried here so
         // every draft-fire path (incl. self-heal) carries it. URL + secret hold no
@@ -2401,6 +2500,11 @@ class HDLV2_Staged_Form {
 
         // v0.48.10 — what a choices-page client chose, for the draft PDF (all '' otherwise).
         $payload += HDLV2_Why_Picks::payload_fields( $progress, $scores );
+
+        // v0.48.82 (plan 3) — the report e-mail's Timeline offer (Make module 63): five strings, always present.
+        if ( class_exists( 'HDLV2_Timeline_Upgrade' ) ) {
+            $payload += HDLV2_Timeline_Upgrade::payload_fields( $progress, time() );
+        }
 
         // v0.27.2 — Sanitise text fields for Make.com raw JSON template.
         // See class-hdlv2-final-report.php fire_webhook for full rationale.
@@ -2595,6 +2699,10 @@ class HDLV2_Staged_Form {
         );
         // v0.48.8 — single-form fields (fire_single_stage2_pdf); none otherwise.
         $payload = array_merge( $payload, $extra );
+        // v0.48.96 (plan 12) — the WHY e-mails name the $27 report; no key with the switch off.
+        if ( HDLV2_Report_Names::on() ) {
+            $payload['report_name'] = HDLV2_Report_Names::say( 'paid', '' );
+        }
 
         HDLV2_Webhook_Monitor::fire(
             $webhook_url,
@@ -3065,6 +3173,12 @@ class HDLV2_Staged_Form {
         // authed clients with expired tokens will start getting 403s here and
         // on the checkin/timeline/flight-plan/audio/job-queue token gates —
         // add a bypass like draft-view's then.
+        //
+        // v0.48.87 (plan 2k, G4) — a browser key (a result-page buyer's browser) reads and saves this one
+        // form as its row's own token. Its holder is never signed in and is never told that token.
+        if ( class_exists( 'HDL_Stage1_Ticket' ) ) {
+            $token = HDL_Stage1_Ticket::form_token( $token );
+        }
         return $wpdb->get_row( $wpdb->prepare(
             "SELECT * FROM {$wpdb->prefix}hdlv2_form_progress WHERE token = %s AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP() LIMIT 1",
             $token

@@ -181,7 +181,7 @@ class HDLV2_Email_Templates {
                 This is a preliminary estimate based on 6 data points.
                 <strong>It would be a lot more accurate if we knew a little bit more about you.</strong>
             </p>"
-            . self::cta_button( $url, 'Continue to your Full Report' );
+            . self::cta_button( $url, 'Continue to your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) );
 
         return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your Stage 1 Result' );
     }
@@ -224,15 +224,15 @@ class HDLV2_Email_Templates {
         // charts live in the draft report behind the CTA, not inlined here.
         // $data['rate']/['bio_age']/['age']/['radar_chart_url']/['trajectory_chart_url'] unused.
         $content = "
-            <h2 style='margin:0 0 8px;color:" . self::DARK . ";'>Full Report form completed</h2>
-            <p style='color:" . self::MUTED . ";margin:0 0 24px;line-height:1.5;'>Draft Trajectory Plan is ready. Your client <strong>{$cname}</strong> has completed all three stages. Please review before the consultation.</p>
+            <h2 style='margin:0 0 8px;color:" . self::DARK . ";'>" . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " form completed</h2>
+            <p style='color:" . self::MUTED . ";margin:0 0 24px;line-height:1.5;'>" . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " is ready. Your client <strong>{$cname}</strong> has completed all three stages. Please review before the consultation.</p>
 
             <p style='color:#444;line-height:1.6;margin:0 0 24px;'>
-                Remember this report is a draft and requires you to adjust and check the data provided by your client during the consultation in order to generate the final report that will be based on their data, your edits where needed and your consultation information.
+                Review it before you finalise; you can adjust anything.
             </p>"
-            . self::cta_button( $url, 'Review Draft Trajectory Plan' );
+            . self::cta_button( $url, 'Review ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) );
 
-        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Draft Trajectory Plan — Review Required' );
+        return self::base_layout( $content, $data['practitioner_id'] ?? null, HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' — Review Required' );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -244,9 +244,8 @@ class HDLV2_Email_Templates {
         $draft_url = esc_url( $data['draft_url'] ?? '' );
 
         $cta_block = $draft_url
-            ? "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 20px;'>Your draft report is ready for a first look. It includes your trajectory chart, your 21-metric health profile, and a first pass of what your data is telling us.</p>"
-              . self::cta_button( $draft_url, 'View your draft report' )
-              . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.6;margin:20px 0 0;'>This is a <strong>draft</strong> &mdash; your practitioner will fine-tune it with you during your consultation, then send you the final plan.</p>"
+            ? "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 20px;'>Your " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " is ready. It includes your trajectory chart, your 21-metric health profile, and a first pass of what your data is telling us.</p>"
+              . self::cta_button( $draft_url, 'View your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) )
             : "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0;'>Your practitioner is now reviewing your results and will send you your personalised report soon.</p>";
 
         $content = "
@@ -255,7 +254,7 @@ class HDLV2_Email_Templates {
             {$cta_block}"
             . self::dashboard_button();
 
-        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your Draft Report' );
+        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -523,17 +522,17 @@ class HDLV2_Email_Templates {
         $url     = esc_url( $data['dashboard_url'] ?: home_url( '/' . trim( apply_filters( 'hdlv2_practitioner_dashboard_slug', 'clients' ), '/' ) . '/' ) );
 
         $content = "
-            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:20px;font-weight:700;'>Ready to open the Full Report form for your client</h2>
-            <p style='color:" . self::MUTED . ";margin:0 0 20px;font-size:14px;line-height:1.6;'>Your client <strong>{$cname}</strong> has submitted their Full Report WHY. Review and release the gate to open the Full Report form.</p>
+            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:20px;font-weight:700;'>Ready to open the " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " form for your client</h2>
+            <p style='color:" . self::MUTED . ";margin:0 0 20px;font-size:14px;line-height:1.6;'>Your client <strong>{$cname}</strong> has submitted their " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " WHY. Review and release the gate to open the " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " form.</p>
 
             <p style='font-size:13px;color:#444;line-height:1.6;margin:0 0 24px;'>
                 Clicking below opens your dashboard with this client highlighted &mdash; you can review the full WHY, add
-                a note, and release the gate with one click. The client will be emailed the link to the Full Report form.
+                a note, and release the gate with one click. The client will be emailed the link to the " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " form.
             </p>"
-            . self::cta_button( $url, 'Review and open the Full Report form' )
+            . self::cta_button( $url, 'Review and open the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form' )
             . "<p style='font-size:11px;color:" . self::MUTED . ";line-height:1.5;margin:18px 0 0;text-align:center;'>{$cemail}</p>";
 
-        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Full Report · WHY — ready to review' );
+        return self::base_layout( $content, $data['practitioner_id'] ?? null, HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' · WHY — ready to review' );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -586,10 +585,10 @@ class HDLV2_Email_Templates {
         </table>";
 
         $content = "<p style='font-size:16px;color:" . self::DARK_TEXT . ";line-height:1.7;margin:0 0 18px;'>Dear " . esc_html( $first ) . ",</p>"
-            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 18px;'>I've reviewed the answers you shared in your Full Report (your Why). Your measurements are the next piece &mdash; they collect detailed health measurements that, combined with everything you've already shared, will form the basis of your personalised Trajectory Plan.</p>"
+            . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 18px;'>I've reviewed the answers you shared in your " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " (your Why). Your measurements are the next piece &mdash; they collect detailed health measurements that, combined with everything you've already shared, will form the basis of your personalised " . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . ".</p>"
             . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 18px;'>It takes around <strong>10&ndash;15 minutes</strong>. A few of the questions involve simple physical checks (a sit-to-stand test, a breath hold, a balance test) and a tape measure for waist and hip. If anything isn't possible right now, leave it blank &mdash; we'll cover it in your first consultation. Best to do your honest best rather than guess.</p>"
             . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:0 0 8px;'>When you're ready:</p>"
-            . self::cta_button( $form_url, 'Continue your Full Report' )
+            . self::cta_button( $form_url, 'Continue your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) )
             . $help_line
             . "<p style='font-size:15px;color:#2c3e50;line-height:1.7;margin:24px 0 4px;'>Warm regards,</p>"
             . "<p style='font-size:15px;color:" . self::DARK_TEAL . ";font-weight:600;line-height:1.7;margin:0 0 22px;'>" . esc_html( $prac_first ) . "</p>"
@@ -600,17 +599,17 @@ class HDLV2_Email_Templates {
         // (current_time respects the WP site timezone; safe across STBY + LIVE)
         $subject_name = $client_name !== '' ? $client_name : 'your client';
         $subject      = sprintf(
-            'Your Full Report is open — %s — %s',
+            'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is open — %s — %s',
             $subject_name,
             current_time( 'd/m/Y H:i' )
         );
 
-        $preheader = "Your practitioner has reviewed your WHY. Your Full Report continues.";
+        $preheader = "Your practitioner has reviewed your WHY. Your " . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . " continues.";
 
         $html = self::base_layout(
             $content,
             $data['practitioner_id'] ?? null,
-            'Your Full Report is open',
+            'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is open',
             $preheader
         );
 
@@ -770,36 +769,78 @@ class HDLV2_Email_Templates {
         // Nothing to say → send nothing (notify() already guards; belt-and-braces).
         if ( ! $crisis && empty( $findings ) ) { return; }
         $first = esc_html( self::derive_first_name( $data['client_name'] ?? '', $email ) );
+        // v0.48.66 — HDLV2_Safety_Content::email_context() when hdlv2_ff_safety_notice_v2 is on:
+        // the notice the visitor saw, in their country's numbers. Null = the email as before.
+        $notice = ( isset( $data['notice'] ) && is_array( $data['notice'] ) ) ? $data['notice'] : null;
+        $words  = $notice ? HDLV2_Safety_Content::notices( 'en' ) : null;
+        $paras  = function ( $lines, $style ) use ( $notice ) {
+            $out = '';
+            foreach ( $lines as $line ) {
+                $out .= "<p style='{$style}'>" . HDLV2_Safety_Content::tokens_html( $line, $notice['row'] ) . '</p>';
+            }
+            return $out;
+        };
+        $gp = $notice ? $notice['row']['gp'] : 'GP'; // v0.48.67 — sheet 10.4: "doctor" outside the UK
 
         $content = '';
 
         if ( $crisis ) {
+            $uk_list  = array(
+                '999'        => "<li>If you feel unsafe right now: call <a href='tel:999' style='color:" . self::TEAL . ";'><strong>999</strong></a> or go to A&amp;E.</li>",
+                'nhs111'     => "<li><a href='https://111.nhs.uk' style='color:" . self::TEAL . ";'><strong>NHS 111</strong></a> &mdash; select the mental health option, 24/7.</li>",
+                'samaritans' => "<li><a href='https://www.samaritans.org' style='color:" . self::TEAL . ";'><strong>Samaritans</strong></a> &mdash; call <a href='tel:116123' style='color:" . self::TEAL . ";'><strong>116 123</strong></a>, any time.</li>",
+                'shout'      => "<li><a href='https://giveusashout.org' style='color:" . self::TEAL . ";'><strong>Shout</strong></a> &mdash; text <strong>SHOUT</strong> to <strong>85258</strong> if you'd rather text than talk.</li>",
+                'papyrus'    => "<li><a href='https://www.papyrus-uk.org/papyrus-hopeline247/' style='color:" . self::TEAL . ";'><strong>Papyrus HOPELINE247</strong></a> (for people under 35) &mdash; call <a href='tel:08000684141' style='color:" . self::TEAL . ";'><strong>0800 068 4141</strong></a> or text <strong>88247</strong>.</li>",
+            );
+            $uk_block = function ( $list ) {
+                return "<p style='font-size:14px;line-height:1.7;color:#2c3e50;margin:0 0 12px;'>What you shared about how you've been feeling matters, and it's not something to face on your own. These lines are free, confidential, and open right now:</p>"
+                    . "<ul style='font-size:14px;line-height:1.9;color:#2c3e50;margin:0;padding-left:20px;'>" . implode( '', $list ) . '</ul>';
+            };
+            $uk_lines = $uk_block( $uk_list );
+            // The support notice (C) in the visitor's numbers. Under it the UK keeps today's
+            // lines, less 999 and Samaritans, which the notice already names (sheet 10.7).
+            if ( $notice ) {
+                unset( $uk_list['999'], $uk_list['samaritans'] );
+                $uk_lines = $paras( $words['c']['body'], 'font-size:14px;line-height:1.7;color:#2c3e50;margin:0 0 12px;' )
+                    . ( 'GB' === $notice['row']['code'] ? $uk_block( $uk_list ) : '' );
+            }
             $content .= "<h2 style='font-family:Poppins,Inter,sans-serif;font-size:21px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;line-height:1.3;'>Hi {$first}, thank you for being honest</h2>"
                 . "<p style='font-size:15px;line-height:1.7;color:#2c3e50;margin:0 0 22px;'>Thank you for completing your assessment &mdash; your results are on their way. A couple of things you shared are worth acting on, starting with the most important.</p>"
                 . "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:0 0 26px;'><tr><td style='background:#f1f6f7;border:1px solid #cfe0e3;border-left:4px solid " . self::DARK_TEAL . ";border-radius:0 10px 10px 0;padding:18px 20px;'>"
                 . "<div style='font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:" . self::DARK_TEAL . ";font-weight:700;margin-bottom:8px;'>If you're struggling right now</div>"
-                . "<p style='font-size:14px;line-height:1.7;color:#2c3e50;margin:0 0 12px;'>What you shared about how you've been feeling matters, and it's not something to face on your own. These lines are free, confidential, and open right now:</p>"
-                . "<ul style='font-size:14px;line-height:1.9;color:#2c3e50;margin:0;padding-left:20px;'>"
-                . "<li>If you feel unsafe right now: call <a href='tel:999' style='color:" . self::TEAL . ";'><strong>999</strong></a> or go to A&amp;E.</li>"
-                . "<li><a href='https://111.nhs.uk' style='color:" . self::TEAL . ";'><strong>NHS 111</strong></a> &mdash; select the mental health option, 24/7.</li>"
-                . "<li><a href='https://www.samaritans.org' style='color:" . self::TEAL . ";'><strong>Samaritans</strong></a> &mdash; call <a href='tel:116123' style='color:" . self::TEAL . ";'><strong>116 123</strong></a>, any time.</li>"
-                . "<li><a href='https://giveusashout.org' style='color:" . self::TEAL . ";'><strong>Shout</strong></a> &mdash; text <strong>SHOUT</strong> to <strong>85258</strong> if you'd rather text than talk.</li>"
-                . "<li><a href='https://www.papyrus-uk.org/papyrus-hopeline247/' style='color:" . self::TEAL . ";'><strong>Papyrus HOPELINE247</strong></a> (for people under 35) &mdash; call <a href='tel:08000684141' style='color:" . self::TEAL . ";'><strong>0800 068 4141</strong></a> or text <strong>88247</strong>.</li>"
-                . "</ul></td></tr></table>";
+                . $uk_lines
+                . "</td></tr></table>";
             if ( ! empty( $findings ) ) {
-                $content .= "<h3 style='font-family:Poppins,Inter,sans-serif;font-size:16px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;'>Also worth a word with your GP</h3>";
+                $content .= "<h3 style='font-family:Poppins,Inter,sans-serif;font-size:16px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;'>" . self::gp_word( 'Also worth a word with your GP', $gp ) . '</h3>';
             }
         } else {
             $content .= "<h2 style='font-family:Poppins,Inter,sans-serif;font-size:21px;font-weight:700;color:" . self::DARK . ";margin:0 0 14px;line-height:1.3;'>Hi {$first}, a couple of things worth following up</h2>"
                 . "<p style='font-size:15px;line-height:1.7;color:#2c3e50;margin:0 0 24px;'>Thank you for completing your assessment &mdash; your results are on their way. A few of your answers stood out as worth a proper look. Here's what we noticed, and why:</p>";
         }
 
+        // The act-now (A) or this-week (B) notice, as on the screen, above the cards.
+        $kind = $notice ? $notice['shown']['notice'] : '';
+        if ( '' !== $kind ) {
+            $lines = $words[ $kind ]['body'];
+            if ( 'a' === $kind && $notice['shown']['also'] ) {
+                $lines[] = $words['also'];
+            }
+            $content .= "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:0 0 20px;'><tr><td style='background:" . self::SOFT_FILL . ";border:1px solid " . self::BORDER . ";border-radius:10px;padding:18px 20px 6px;'>"
+                . $paras( $lines, 'font-size:14px;line-height:1.7;color:#2c3e50;margin:0 0 12px;' )
+                . '</td></tr></table>';
+        }
+
         foreach ( $findings as $f ) {
-            $content .= self::safety_finding_card( $f );
+            $content .= self::safety_finding_card( $f, $gp );
         }
 
         $closing_margin = empty( $findings ) ? '0' : '4px 0 0';
         $content .= "<p style='font-size:13px;line-height:1.7;color:#666;margin:{$closing_margin};'>This isn't a diagnosis and it isn't medical advice &mdash; we're simply flagging what we noticed so you can mention it to a professional. HealthDataLab is not a medical or crisis service.</p>";
+        if ( $notice ) {
+            foreach ( $words['email_end'] as $line ) {
+                $content .= "<p style='font-size:13px;line-height:1.7;color:#666;margin:10px 0 0;'>" . esc_html( $line ) . '</p>';
+            }
+        }
 
         $banner  = $crisis ? "You don't have to face this alone" : 'A note about your assessment';
         $subject = $crisis ? 'Support is available — HealthDataLab' : 'A note about your HealthDataLab assessment';
@@ -816,7 +857,7 @@ class HDLV2_Email_Templates {
      * client_facing_wording (the caring next step). Degrades gracefully when a
      * flag (e.g. an AI-scan flag) lacks a clean label.
      */
-    private static function safety_finding_card( $flag ) {
+    private static function safety_finding_card( $flag, $gp = 'GP' ) {
         if ( ! is_array( $flag ) ) { return ''; }
 
         $label = '';
@@ -846,18 +887,23 @@ class HDLV2_Email_Templates {
         }
 
         $out  = "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:0 0 16px;'><tr><td style='background:#ffffff;border:1px solid " . self::BORDER . ";border-left:3px solid {$accent};border-radius:0 12px 12px 0;padding:18px 20px;'>";
-        $out .= "<span style='display:inline-block;background:{$cb};color:{$ct};border:1px solid {$cd};border-radius:999px;padding:3px 11px;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;'>" . esc_html( $chip ) . "</span>";
+        $out .= "<span style='display:inline-block;background:{$cb};color:{$ct};border:1px solid {$cd};border-radius:999px;padding:3px 11px;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;'>" . esc_html( self::gp_word( $chip, $gp ) ) . "</span>";
         if ( $label !== '' ) {
             $out .= "<h3 style='font-family:Poppins,Inter,sans-serif;font-size:17px;font-weight:700;color:" . self::DARK . ";margin:12px 0 8px;line-height:1.35;'>" . esc_html( $label ) . "</h3>";
         }
         if ( $concern !== '' ) {
-            $out .= "<p style='font-size:14px;line-height:1.65;color:#444;margin:0 0 8px;'><strong style='color:#2c3e50;'>Why we flagged this:</strong> " . esc_html( rtrim( $concern, '.' ) ) . ".</p>";
+            $out .= "<p style='font-size:14px;line-height:1.65;color:#444;margin:0 0 8px;'><strong style='color:#2c3e50;'>Why we flagged this:</strong> " . esc_html( rtrim( self::gp_word( $concern, $gp ), '.' ) ) . ".</p>";
         }
         if ( $action !== '' ) {
-            $out .= "<p style='font-size:14px;line-height:1.65;color:#2c3e50;margin:0;'>" . esc_html( $action ) . "</p>";
+            $out .= "<p style='font-size:14px;line-height:1.65;color:#2c3e50;margin:0;'>" . esc_html( self::gp_word( $action, $gp ) ) . "</p>";
         }
         $out .= "</td></tr></table>";
         return $out;
+    }
+
+    /** v0.48.67 — sheet 10.4: outside the UK the safety email says "doctor" where it says "GP". 'GP' = unchanged. */
+    private static function gp_word( $text, $gp ) {
+        return 'GP' === $gp ? $text : preg_replace( '/\bGP\b/', $gp, $text );
     }
 
     /**
@@ -874,10 +920,36 @@ class HDLV2_Email_Templates {
         $rows   = $data['flags_html'] ?? '';
         $url    = $data['dashboard_url'] ?? '#';
 
+        // v0.48.66 — with the new notice on: what the person was shown, whose numbers, whether they pressed.
+        $seen   = '';
+        $notice = ( isset( $data['notice'] ) && is_array( $data['notice'] ) ) ? $data['notice'] : null;
+        if ( $notice ) {
+            $names = array( 'a' => 'Notice A, "Act now"', 'b' => 'Notice B, "This week"', 'c' => 'Notice C, "Support"' );
+            $shown = array();
+            if ( $notice['shown']['crisis'] ) {
+                $shown[] = $names['c'];
+            }
+            if ( '' !== $notice['shown']['notice'] ) {
+                $shown[] = $names[ $notice['shown']['notice'] ];
+            }
+            // v0.48.67 — the press line names the notice whose button ended the run (sheet 10.6
+            // for C), and there is no press line at all when no notice was on screen.
+            $last    = HDLV2_Safety_Content::last_notice( $notice['shown'] );
+            $ack     = ( $notice['ack']['notice'] ?? '' ) === $last ? $notice['ack'] : null;
+            $pressed = $ack ? 'Yes, ' . gmdate( 'j M Y, H:i', strtotime( $ack['at'] . ' UTC' ) ) . ' UTC' : 'No';
+            $line    = "<p style='margin:0 0 4px;font-size:13px;color:#2c3e50;line-height:1.6;'><strong>%s</strong> %s</p>";
+            $seen    = "<div style='margin:0 0 18px;'>"
+                . sprintf( $line, 'What they were shown:', esc_html( $shown ? implode( ', then ', $shown ) : 'No notice on screen' ) )
+                . sprintf( $line, 'Numbers shown for:', esc_html( $notice['row']['name'] ) )
+                . ( '' === $last ? '' : sprintf( $line, 'c' === $last ? 'Went on to the result after the support notice:' : 'Pressed &ldquo;I have read this&rdquo;:', esc_html( $pressed ) ) )
+                . '</div>';
+        }
+
         $content = "<div style='background:#fef2f2;border:1px solid #fecaca;border-left:3px solid #dc2626;border-radius:0 6px 6px 0;padding:14px 16px;margin:0 0 18px;'>"
             . "<p style='margin:0;font-family:Poppins,Inter,sans-serif;font-size:15px;font-weight:700;color:#dc2626;'>{$client} flagged something on the safety check</p>"
             . "<p style='margin:6px 0 0;font-size:13px;color:#7f1d1d;line-height:1.6;'>Self-reported tick-box answers from the Stage 1 safety check &mdash; <strong>not a diagnosis</strong>.</p>"
             . "</div>"
+            . $seen
             . "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:0 0 22px;'>{$rows}</table>"
             . self::cta_button( $url, "Open {$first}'s record" );
 
@@ -945,9 +1017,10 @@ class HDLV2_Email_Templates {
     //  physicalActivity…). Raw keys in a practitioner-facing email look
     //  unfinished. This map is the single source of truth for the human
     //  label we show in emails; unknown keys de-camelise as a safety net.
+    //  v0.48.79 — public: the report page's "Not provided" line reads it too.
     // ──────────────────────────────────────────────────────────────
 
-    private static function score_key_to_label( $key ) {
+    public static function score_key_to_label( $key ) {
         static $map = array(
             // v0.23.1 — overallHealthScore removed (Matthew 2026-04-28).
             'bmiScore'           => 'BMI',
@@ -1030,13 +1103,13 @@ class HDLV2_Email_Templates {
         // lists live in the final report behind the CTA (and the client's PDF),
         // not inlined here. $data rate/bio_age/age/positives/negatives unused.
         $content = "
-            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>Final report delivered to {$cname}</h2>
+            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>" . HDLV2_Report_Names::say( 'consultation', 'Final report' ) . " delivered to {$cname}</h2>
             <p style='color:" . self::MUTED . ";margin:0 0 24px;font-size:14px;line-height:1.6;'>You&rsquo;ve finalised the report. A branded PDF has been emailed to your client, and their Week 1 Flight Plan is being prepared.</p>
-            <p style='color:#444;line-height:1.7;margin:0 0 8px;font-size:14px;'>Open the final report to preview exactly what {$cname} sees:</p>"
-            . self::cta_button( $url, 'Open Trajectory Plan' )
+            <p style='color:#444;line-height:1.7;margin:0 0 8px;font-size:14px;'>Open the " . HDLV2_Report_Names::say( 'consultation', 'final report' ) . " to preview exactly what {$cname} sees:</p>"
+            . self::cta_button( $url, 'Open ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) )
             . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>Delivered to {$email} &middot; Flight Plan follows shortly</p>";
 
-        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Trajectory Plan Delivered' );
+        return self::base_layout( $content, $data['practitioner_id'] ?? null, HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . ' Delivered' );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1055,13 +1128,13 @@ class HDLV2_Email_Templates {
         // inlined in the email body. $data['rate']/['bio_age'] intentionally
         // unused now.
         $content = "
-            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>Hi " . esc_html( $first ) . ", your Trajectory Plan is ready</h2>
-            <p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>Your personalised longevity report has been finalised by your practitioner. Your PDF copy will arrive in a separate email shortly &mdash; or review your full report online now:</p>"
-            . self::cta_button( $url, 'View Your Trajectory Plan' )
+            <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>Hi " . esc_html( $first ) . ", your " . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . " is ready</h2>
+            <p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>Your personalised longevity report has been finalised by your practitioner. Your PDF copy will arrive in a separate email shortly &mdash; or review your " . HDLV2_Report_Names::say( 'paid', 'full report' ) . " online now:</p>"
+            . self::cta_button( $url, 'View Your ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) )
             . self::dashboard_button()
             . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>Questions? Just reply to this email — your practitioner will see it.</p>";
 
-        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your Trajectory Plan' );
+        return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1077,7 +1150,7 @@ class HDLV2_Email_Templates {
         $content = "
             <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>" . esc_html( $data['label'] . ' shared their pace of ageing with you' ) . "</h2>
             <p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>Their lane on your timeline now uses the numbers from their own free check. Open your timeline to see your years side by side.</p>"
-            . ( empty( $data['seat_used'] ) ? '' : "<p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>" . esc_html( $data['label'] . ' now has their Full Report through your family pack.' ) . '</p>' )
+            . ( empty( $data['seat_used'] ) ? '' : "<p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>" . esc_html( $data['label'] . ' now has their ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' through your family pack.' ) . '</p>' )
             . self::cta_button( $data['page_url'], 'Open your timeline' );
         return self::base_layout( $content, null, 'Your healthspan timeline' );
     }
@@ -1091,7 +1164,7 @@ class HDLV2_Email_Templates {
         $content = "
             <h2 style='margin:0 0 12px;color:" . self::DARK . ";font-family:Poppins,Inter,sans-serif;font-size:22px;font-weight:700;'>" . esc_html( sprintf( "You're on %s's timeline as %s", $data['owner_first'], $data['label'] ) ) . "</h2>
             <p style='color:#2c3e50;line-height:1.7;margin:0 0 12px;font-size:15px;'>" . esc_html( sprintf( 'We shared three numbers with %s: your pace of ageing, age and sex. Nothing else from your answers is shared.', $data['owner_first'] ) ) . "</p>"
-            . ( empty( $data['report_url'] ) ? '' : "<p style='color:#2c3e50;line-height:1.7;margin:0 0 12px;font-size:15px;'>" . ( 'existing' === ( $data['report_kind'] ?? '' ) ? 'You already have a Full Report; open it any time.' : 'Your Full Report is unlocked. This link is yours alone: it signs you in.' ) . '</p>' . self::cta_button( $data['report_url'], 'Open my Full Report' ) ) . "
+            . ( empty( $data['report_url'] ) ? '' : "<p style='color:#2c3e50;line-height:1.7;margin:0 0 12px;font-size:15px;'>" . ( 'existing' === ( $data['report_kind'] ?? '' ) ? 'You already have a ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . '; open it any time.' : 'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is unlocked. This link is yours alone: it signs you in.' ) . '</p>' . self::cta_button( $data['report_url'], 'Open my ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) ) ) . "
             <p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>You can withdraw at any time. Your numbers come off their timeline straight away.<br>
                 <a href='" . esc_url( $data['withdraw'] ) . "' style='display:inline-block;padding:10px 0;color:" . self::DARK_TEAL . ";text-decoration:underline;font-size:15px;font-weight:600;'>Withdraw my numbers</a></p>";
         return self::base_layout( $content, null, 'Your healthspan timeline' );

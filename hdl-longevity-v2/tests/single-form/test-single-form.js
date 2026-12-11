@@ -20,7 +20,16 @@ const crypto = require('crypto');
 let PASS = 0, FAIL = 0;
 function ok(cond, label) { (cond ? PASS++ : FAIL++); console.log((cond ? 'PASS  ' : 'FAIL  ') + label); }
 
-const src = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'js', 'hdlv2-staged-form.js'), 'utf8');
+// v0.48.96 (plan 12): a report name is the switch-off value of rn( key, today ); read each call back
+// as the words it prints with hdlv2_ff_report_names off, so these checks still read today's source.
+const asToday = (s) => s
+  .replace(/(['"]) \+ rn\('[a-z]+', '([^']+)'\)\.replace\(\/ \/g, '&nbsp;'\) \+ \1/g, (m, q, w) => w.replace(/ /g, '&nbsp;'))
+  .replace(/\$\{rn\('[a-z]+', '([^']+)'\)\}/g, '$1')
+  .replace(/(['"]) \+ rn\('[a-z]+', '([^']+)'\) \+ \1/g, '$2')
+  .replace(/rn\('[a-z]+', '([^']+)'\) \+ (['"])/g, '$2$1')
+  .replace(/(['"]) \+ rn\('[a-z]+', '([^']+)'\)/g, '$2$1')
+  .replace(/\brn\('[a-z]+', '([^']+)'\)/g, "'$1'");
+const src = asToday(fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'js', 'hdlv2-staged-form.js'), 'utf8'));
 
 function body(name) {
   const m = src.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'));
@@ -256,6 +265,21 @@ ok(/class="hdlv2-why-radar"[\s\S]*class="hdlv2-why-caption"/.test(html), 'the ca
 // v0.48.50 (W29): the people box became name + role rows (tests/who-for has the rows themselves).
 ok(html.indexOf('<legend>Who are you staying strong for?</legend>') !== -1 && html.indexOf('placeholder="First name"') !== -1, 'people question and placeholder, as written (v0.48.50)');
 ok(html.indexOf('Anything else? (optional)') !== -1, 'own-words label, as written');
+// v0.48.92 (plan 8, K13; hdlv2_ff_form_focus): Matthew's question and one help line, the key and limit unchanged.
+const OWN_ASK = (src.match(/  var OWN_WORDS_ASK = \{[\s\S]*?\n  \};\n/) || [''])[0];
+let focusHtml = '';
+try {
+  const fctx = Object.assign({}, pageCtx, { CFG: { form_focus: true }, root: Object.assign(fakeEl(), { querySelectorAll: function () { return []; } }) });
+  vm.runInNewContext(ICON_SRC + '\n' + (src.match(/  var TICK = [\s\S]*?;\n/) || [''])[0] + (src.match(/  var radarShown = [^\n]*\n/) || [''])[0] + WHO_VARS + OWN_ASK
+    + PAGE_FNS.map(body).join('\n') + '\nrenderWhyPicks(serverData);', fctx);
+  focusHtml = fctx.root.innerHTML;
+} catch (e) { console.log('      renderWhyPicks (focus) threw: ' + e.message); }
+const ASK = 'Is there anything else that is important to you about your vitality and what you can do in the years ahead? (optional)';
+ok(OWN_ASK !== '' && focusHtml.indexOf('<label for="hdlv2-f-own_words">' + ASK + '</label>') !== -1 && focusHtml.indexOf('Anything else?') === -1, 'focus on: the own-words box asks Matthew\'s question');
+ok(focusHtml.indexOf('<p class="hdlv2-field-hint" id="hdlv2-help-own_words">A sentence is enough.</p>') !== -1
+  && /<textarea id="hdlv2-f-own_words" data-field="own_words" aria-describedby="hdlv2-help-own_words" rows="2" maxlength="600"/.test(focusHtml),
+  'focus on: one help line under it, read out with the box; key own_words and limit 600 unchanged');
+ok(html.indexOf('hdlv2-help-own_words') === -1 && html.indexOf(ASK) === -1, 'focus off: no help line and today\'s label');
 ok(/>Next</.test(html) || />Next &#8594;</.test(html), 'Next button');
 ok(/role="img"[^>]*aria-label="Nothing picked yet\."/.test(html), 'the chart is on the page from the start, empty, with its spoken label');
 ok((html.match(/<svg[^>]*aria-hidden="true"/g) || []).length >= 9, 'every picture is decoration (aria-hidden): 3 group + 6 ability pictures');
@@ -264,7 +288,7 @@ ok(/aria-live="polite"/.test(page), 'the counter is announced (aria-live)');
 ok(!/\b(alert|confirm|prompt)\(/.test(src), 'the shipped file has no alert( / confirm( / prompt(');
 ok(src.indexOf('Tap the parts of life you care about') === -1 && src.indexOf('Start with one or two that matter to you.') === -1
   && src.indexOf('What your choices ask of your body') === -1, 'the old long copy is gone');
-const cle = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'js', 'hdlv2-client-list-enhance.js'), 'utf8');
+const cle = asToday(fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'js', 'hdlv2-client-list-enhance.js'), 'utf8'));
 ok(cle.indexOf("'<div class=\"hdlv2-consult-caption\">Need is out of 5: 5 means every choice leans on the ability fully. Scores are out of 5, averaged from the answers listed. They are not a test of the ability itself. Stage 1 answers run 1 to 5, Full Report form answers 0 to 5. The projection to 90 uses published average losses for each ability, age and sex (about 5 to 34% a decade): an estimate.'") !== -1
   && /\(s2\.choices\.stage3_done \? '' : ' Full Report form not finished: based on Stage 1 answers only\.'\)/.test(cle),
   'practitioner caption (v0.48.11: says what need means; v0.48.13: per-ability rates; v0.48.21: Full Report form)');

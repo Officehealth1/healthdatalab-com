@@ -1907,6 +1907,137 @@ class HDLV2_Activator {
             error_log( '[HDLV2] Phase AN (v3.33) migration: hdlv2_timeline_packs + timeline_links.pack_id, seat_invite_id verified.' );
         }
 
+        // Phase AO (DB v3.34) — the Timeline upgrade (v0.48.82, plan 3): widget_invites gains
+        // timeline_paid_ref, the Stripe reference that paid for the Timeline or 'included'. Every Full
+        // Report ticket already on file came with the Timeline, so it is stamped 'included' once the
+        // column is verified. Additive; the version bumps only after both.
+        if ( version_compare( $current_db_version, '3.34', '<' ) ) {
+            $invites_table = $p . 'hdlv2_widget_invites';
+            $has_stamp     = function () use ( $wpdb, $invites_table ) {
+                return (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'timeline_paid_ref'",
+                    $invites_table
+                ) ) > 0;
+            };
+            if ( ! $has_stamp() ) {
+                $wpdb->query( "ALTER TABLE `$invites_table` ADD COLUMN timeline_paid_ref VARCHAR(128) DEFAULT NULL AFTER external_ref" );
+                if ( $wpdb->last_error || ! $has_stamp() ) {
+                    error_log( '[HDLV2] Phase AO (v3.34) FAILED: ADD timeline_paid_ref — ' . $wpdb->last_error . ' — will retry next boot.' );
+                    return false;
+                }
+            }
+            $stamped = $wpdb->query(
+                "UPDATE `$invites_table` SET timeline_paid_ref = 'included'
+                 WHERE source = 'full_report' AND (timeline_paid_ref IS NULL OR timeline_paid_ref = '')"
+            );
+            if ( false === $stamped ) {
+                error_log( '[HDLV2] Phase AO (v3.34) FAILED: stamping the old Full Report tickets — ' . $wpdb->last_error . ' — will retry next boot.' );
+                return false;
+            }
+            error_log( '[HDLV2] Phase AO (v3.34) migration: widget_invites.timeline_paid_ref verified; ' . (int) $stamped . ' Full Report tickets stamped included.' );
+        }
+
+        // Phase AP (DB v3.35) — the health analysis (v0.48.98, plan 13): consultation_notes gains the
+        // practitioner's analysis and its time, the client's note, and who approved the note and when.
+        // Five nullable columns, each added and verified; no old row is written. Additive.
+        if ( version_compare( $current_db_version, '3.35', '<' ) ) {
+            $consult_table = $p . 'hdlv2_consultation_notes';
+            $has_col       = function ( $col ) use ( $wpdb, $consult_table ) {
+                return (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+                    $consult_table, $col
+                ) ) > 0;
+            };
+            $columns = array(
+                'health_analysis'         => 'LONGTEXT DEFAULT NULL',
+                'health_analysis_at'      => 'DATETIME DEFAULT NULL',
+                'health_note'             => 'LONGTEXT DEFAULT NULL',
+                'health_note_approved_at' => 'DATETIME DEFAULT NULL',
+                'health_note_approved_by' => 'BIGINT(20) UNSIGNED DEFAULT NULL',
+            );
+            foreach ( $columns as $col => $definition ) {
+                if ( ! $has_col( $col ) ) {
+                    $wpdb->query( "ALTER TABLE `$consult_table` ADD COLUMN $col $definition" );
+                    if ( $wpdb->last_error || ! $has_col( $col ) ) {
+                        error_log( "[HDLV2] Phase AP (v3.35) FAILED: ADD $col — " . $wpdb->last_error . ' — will retry next boot.' );
+                        return false;
+                    }
+                }
+            }
+            error_log( '[HDLV2] Phase AP (v3.35) migration: consultation_notes health analysis columns verified.' );
+        }
+
+        // Phase AQ (DB v3.36) — the Timeline grant (v0.49.00, plan 14 A4): form_progress gains who gave the
+        // Timeline without the $10, when, and when it was taken back. Three nullable columns, each added and
+        // verified; no old row is written. Additive.
+        if ( version_compare( $current_db_version, '3.36', '<' ) ) {
+            $fp_table = $p . 'hdlv2_form_progress';
+            $has_col  = function ( $col ) use ( $wpdb, $fp_table ) {
+                return (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+                    $fp_table, $col
+                ) ) > 0;
+            };
+            $columns = array(
+                'timeline_granted_by'       => 'BIGINT(20) UNSIGNED DEFAULT NULL',
+                'timeline_granted_at'       => 'DATETIME DEFAULT NULL',
+                'timeline_grant_revoked_at' => 'DATETIME DEFAULT NULL',
+            );
+            foreach ( $columns as $col => $definition ) {
+                if ( ! $has_col( $col ) ) {
+                    $wpdb->query( "ALTER TABLE `$fp_table` ADD COLUMN $col $definition" );
+                    if ( $wpdb->last_error || ! $has_col( $col ) ) {
+                        error_log( "[HDLV2] Phase AQ (v3.36) FAILED: ADD $col — " . $wpdb->last_error . ' — will retry next boot.' );
+                        return false;
+                    }
+                }
+            }
+            error_log( '[HDLV2] Phase AQ (v3.36) migration: form_progress Timeline grant columns verified.' );
+        }
+
+        // Phase AR (DB v3.37) — the six-week Flight Plan (v0.49.01, plan 14 C2): hdlv2_flight_cycles, made by
+        // create_tables() just before, must be there; flight_plans gains cycle_id and cycle_week, the ticks
+        // gain ticked_late and ticked_by. Four nullable columns, each added and verified; nothing deleted,
+        // renamed or written. Additive.
+        if ( version_compare( $current_db_version, '3.37', '<' ) ) {
+            $cycles_table = $p . 'hdlv2_flight_cycles';
+            if ( ! (int) $wpdb->get_var( $wpdb->prepare(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s",
+                $cycles_table
+            ) ) ) {
+                error_log( '[HDLV2] Phase AR (v3.37) FAILED: ' . $cycles_table . ' missing — will retry next boot.' );
+                return false;
+            }
+            $has_col = function ( $table, $col ) use ( $wpdb ) {
+                return (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+                    $table, $col
+                ) ) > 0;
+            };
+            $columns = array(
+                array( $p . 'hdlv2_flight_plans', 'cycle_id', 'BIGINT(20) UNSIGNED DEFAULT NULL' ),
+                array( $p . 'hdlv2_flight_plans', 'cycle_week', 'TINYINT UNSIGNED DEFAULT NULL' ),
+                array( $p . 'hdlv2_flight_plan_ticks', 'ticked_late', 'TINYINT(1) DEFAULT NULL' ),
+                array( $p . 'hdlv2_flight_plan_ticks', 'ticked_by', 'BIGINT(20) UNSIGNED DEFAULT NULL' ),
+            );
+            foreach ( $columns as $c ) {
+                list( $table, $col, $definition ) = $c;
+                if ( ! $has_col( $table, $col ) ) {
+                    $wpdb->query( "ALTER TABLE `$table` ADD COLUMN $col $definition" );
+                    if ( $wpdb->last_error || ! $has_col( $table, $col ) ) {
+                        error_log( "[HDLV2] Phase AR (v3.37) FAILED: ADD $table.$col — " . $wpdb->last_error . ' — will retry next boot.' );
+                        return false;
+                    }
+                }
+            }
+            error_log( '[HDLV2] Phase AR (v3.37) migration: hdlv2_flight_cycles + plan cycle columns + tick late/by columns verified.' );
+        }
+
         return true;
     }
 
@@ -2022,6 +2153,7 @@ class HDLV2_Activator {
             prefill_stage1 JSON DEFAULT NULL,
             source ENUM('practitioner','automation','paid_stage1','full_report','challenge','timeline_link') NOT NULL DEFAULT 'practitioner',
             external_ref VARCHAR(128) DEFAULT NULL,
+            timeline_paid_ref VARCHAR(128) DEFAULT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             UNIQUE KEY token (token),
@@ -2065,6 +2197,9 @@ class HDLV2_Activator {
             flags_scanned_at DATETIME DEFAULT NULL,
             flags_scan_status VARCHAR(20) DEFAULT NULL,
             source ENUM('practitioner','automation') NOT NULL DEFAULT 'practitioner',
+            timeline_granted_by BIGINT(20) UNSIGNED DEFAULT NULL,
+            timeline_granted_at DATETIME DEFAULT NULL,
+            timeline_grant_revoked_at DATETIME DEFAULT NULL,
             PRIMARY KEY (id),
             UNIQUE KEY token (token),
             KEY client_user_id (client_user_id),
@@ -2145,6 +2280,11 @@ class HDLV2_Activator {
             raw_audio_url VARCHAR(500) DEFAULT NULL,
             ai_organised_notes LONGTEXT DEFAULT NULL,
             staged_milestones LONGTEXT DEFAULT NULL,
+            health_analysis LONGTEXT DEFAULT NULL,
+            health_analysis_at DATETIME DEFAULT NULL,
+            health_note LONGTEXT DEFAULT NULL,
+            health_note_approved_at DATETIME DEFAULT NULL,
+            health_note_approved_by BIGINT(20) UNSIGNED DEFAULT NULL,
             practitioner_approved TINYINT(1) DEFAULT 0,
             approved_at DATETIME DEFAULT NULL,
             started_at DATETIME DEFAULT NULL,
@@ -2248,6 +2388,8 @@ class HDLV2_Activator {
             ai_model VARCHAR(50) DEFAULT NULL,
             token_usage JSON DEFAULT NULL,
             generation_attempts TINYINT UNSIGNED DEFAULT 1,
+            cycle_id BIGINT(20) UNSIGNED DEFAULT NULL,
+            cycle_week TINYINT UNSIGNED DEFAULT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             delivered_at DATETIME DEFAULT NULL,
             deleted_at DATETIME DEFAULT NULL,
@@ -2271,12 +2413,36 @@ class HDLV2_Activator {
             action_index INT UNSIGNED DEFAULT 0,
             ticked BOOLEAN DEFAULT FALSE,
             ticked_at DATETIME DEFAULT NULL,
+            ticked_late TINYINT(1) DEFAULT NULL,
+            ticked_by BIGINT(20) UNSIGNED DEFAULT NULL,
             deleted_at DATETIME DEFAULT NULL,
             deleted_by BIGINT(20) UNSIGNED DEFAULT NULL,
             PRIMARY KEY (id),
             KEY idx_plan (flight_plan_id),
             KEY idx_client (client_id),
             KEY idx_deleted_at (deleted_at)
+        ) $charset_collate;";
+
+        // v0.49.01 (plan 14 C2, Phase AR) — the six-week Flight Plan: one row per block of six weeks.
+        $table_cycles = $wpdb->prefix . 'hdlv2_flight_cycles';
+        $sql_cycles = "CREATE TABLE $table_cycles (
+            id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+            client_id BIGINT(20) UNSIGNED NOT NULL,
+            practitioner_id BIGINT(20) UNSIGNED NOT NULL,
+            form_progress_id BIGINT(20) UNSIGNED NOT NULL,
+            cycle_number SMALLINT UNSIGNED NOT NULL,
+            start_week DATE NOT NULL,
+            end_date DATE NOT NULL,
+            outline TEXT DEFAULT NULL,
+            outline_at DATETIME DEFAULT NULL,
+            review TEXT DEFAULT NULL,
+            review_at DATETIME DEFAULT NULL,
+            status ENUM('active','review_due','paused','closed') NOT NULL DEFAULT 'active',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            closed_at DATETIME DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY client_cycle (client_id, cycle_number),
+            KEY form_progress_id (form_progress_id)
         ) $charset_collate;";
 
         // Sprint 1 (verification flow): Pending leads — submissions awaiting email confirmation.
@@ -2615,5 +2781,6 @@ class HDLV2_Activator {
         dbDelta( $sql_challenge );
         dbDelta( $sql_links );
         dbDelta( $sql_packs );
+        dbDelta( $sql_cycles );
     }
 }
