@@ -2830,7 +2830,7 @@
     // v0.24.0 — journey-order routing. Stage 1/2/3/Final share one cached
     // /dashboard/client-record/{progress_id} fetch, so switching between
     // them is instant after first hit.
-    if (tab === 'progress')      return loadProgress(c, box);
+    if (tab === 'progress')      return CFG.record_journey ? loadProgressAll(c, box) : loadProgress(c, box);
     if (tab === 'stage1')        return loadStage1(c, box);
     if (tab === 'paid')          return loadPaid(c, box);
     if (tab === 'stage2')        return loadStage2(c, box);
@@ -2854,6 +2854,24 @@
     form.innerHTML = HDLV2Loading.skeleton('tab');
     loadStage2(c, why);
     loadStage3(c, form);
+  }
+
+  // v0.49.24 (plan 82, Addendum 1 A2) — the client's check-ins had no tab since v0.24.0 (loadCheckins was left
+  // unrouted): with the switch on they sit under Progress, drawn by their own loader.
+  function loadProgressAll(c, target) {
+    target.innerHTML = '';
+    var prog = document.createElement('div');
+    var checkins = document.createElement('div');
+    checkins.className = 'hdlv2-paid-form-block';
+    target.appendChild(prog);
+    target.appendChild(checkins);
+    prog.innerHTML = HDLV2Loading.skeleton('tab');
+    checkins.innerHTML = '<h4 class="hdlv2-progress-card-title">Check-ins</h4>';
+    var list = document.createElement('div');
+    checkins.appendChild(list);
+    list.innerHTML = HDLV2Loading.skeleton('inline');
+    loadProgress(c, prog);
+    loadCheckins(c, list);
   }
 
   // v0.24.0 — single cached fetcher for the four journey-stage tabs. Each
@@ -3518,7 +3536,10 @@
     // (Rule-0). v1 = launch-link only (embedded capture is Phase 2).
     var iris = irisConsultationHtml(c);
     var html;
-    if (!c.progress_id) {
+    // v0.49.24 (plan 82, A2) — switch on: before the form is done there is nothing to record yet; say what comes first.
+    if (CFG.record_journey && c.progress_id && !c.has_final_report && deriveJourneyState(c)[2] !== 'done') {
+      html = '<div class="hdlv2-detail-empty">No consultation yet. It comes after the client’s ' + rn('paid', 'Full Report') + ' form.</div>';
+    } else if (!c.progress_id) {
       html = '<div class="hdlv2-detail-empty">No consultation record yet. The client needs to complete the ' + rn('paid', 'Full Report') + ' form first.</div>';
     } else {
       var url = CFG.consultation_url + '?progress_id=' + c.progress_id;
