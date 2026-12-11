@@ -2221,6 +2221,10 @@
     btn.disabled = true;
     var line = btn.parentNode && btn.parentNode.querySelector('.hdlv2-fn-status');
     if (line) line.textContent = '';
+    // v0.49.24 (plan 82 walk, step 6) — the wait is noted before the first answer, so a practitioner who leaves
+    // the tab and comes back while it is on its way sees "Preparing PDF…", and the answer lands on that button.
+    _fnJobs[c.user_id] = { startedAt: Date.now(), btn: btn };
+    var cur = function () { var j = _fnJobs[c.user_id]; return (j && j.btn) || btn; };
     fetch(CFG.api_base + '/flight-notes/pdf?client_id=' + encodeURIComponent(c.user_id), {
       headers: { 'X-WP-Nonce': CFG.nonce },
       credentials: 'same-origin',
@@ -2228,16 +2232,18 @@
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }, function () { return { ok: r.ok, j: null }; }); })
       .then(function (res) {
-        if (!res.j) { fnError(btn, 'Could not prepare the flight notes PDF.'); return; }
-        if (res.ok && res.j.pdf_url) { fnTriggerDownload(res.j); fnReset(btn); return; } // instant cache hit
-        if (res.ok && res.j.queued && res.j.job_id) {
+        var b = cur();
+        if (res.ok && res.j && res.j.queued && res.j.job_id) {
           _fnJobs[c.user_id] = { jobId: res.j.job_id, startedAt: Date.now() };
-          fnPollJob(c, btn, res.j.job_id, Date.now());
+          fnPollJob(c, b, res.j.job_id, Date.now());
           return;
         }
-        fnError(btn, res.j.message || 'Could not prepare the flight notes PDF.');
+        delete _fnJobs[c.user_id];
+        if (!res.j) { fnError(b, 'Could not prepare the flight notes PDF.'); return; }
+        if (res.ok && res.j.pdf_url) { fnTriggerDownload(res.j); fnReset(b); return; } // instant cache hit
+        fnError(b, res.j.message || 'Could not prepare the flight notes PDF.');
       })
-      .catch(function () { fnError(btn, 'Network error preparing the PDF.'); });
+      .catch(function () { var b = cur(); delete _fnJobs[c.user_id]; fnError(b, 'Network error preparing the PDF.'); });
   }
 
   // v0.49.24 (plan 82, Story 1) — back on the tab while its job is still being made: the new button shows
@@ -2247,6 +2253,7 @@
     if (!job) return;
     btn.classList.add('is-loading');
     btn.disabled = true;
+    if (!job.jobId) { job.btn = btn; return; } // the first answer is still on its way: it lands on this button
     fnPollJob(c, btn, job.jobId, job.startedAt);
   }
 
