@@ -867,9 +867,11 @@
 
   // beforeunload guard — install once at module load.
   // v0.33.1 — also guards against losing in-flight Brief edits.
+  // v0.49.23 (plan 86) — and consultation notes the server does not hold yet, and an unsent addendum.
   window.addEventListener('beforeunload', function (e) {
     if (autoSaveInflight || autoSavePending || autoSaveTimer
-        || briefAutoSaveInflight || briefAutoSavePending || briefAutoSaveTimer) {
+        || briefAutoSaveInflight || briefAutoSavePending || briefAutoSaveTimer
+        || notesUnsaved() || addendumUnsent()) {
       e.preventDefault();
       e.returnValue = '';
       return '';
@@ -1638,18 +1640,85 @@
   }
 
   // ── NOTES AUTO-SAVE ──
+  // v0.49.23 (plan 86) — dictated words were lost: the save waited for 30 s without a change,
+  // every piece a microphone writes is a change, and nothing blurs the box while it writes.
+  // Now a save goes a few seconds after the last change, at most two minutes behind while
+  // changes keep coming, one at a time with the newest words following, and one last save when
+  // the page is hidden or left. /save-notes shares the write tier's 60 an hour with the page's
+  // other writes, so timed saves stay two minutes apart: 30 or fewer an hour.
+  var NOTES_QUIET_MS = 5000;
+  var NOTES_GAP_MS = 120000;
+  var notesSaved = null;        // the words the server holds; null until the box is bound
+  var notesFirstChange = null;  // the first change the server does not hold yet
+  var notesLastChange = 0;
+  var notesLastSave = -Infinity;
+  var notesInflight = false;
+  var notesPending = false;
+
+  function notesUnsaved() {
+    var ta = document.getElementById('hdlv2-consult-notes');
+    return !!ta && notesSaved !== null && ta.value.trim() !== notesSaved.trim();
+  }
+
+  // The addendum box has no draft save (its button sends it and re-issues the plan): leaving warns while it holds words.
+  function addendumUnsent() {
+    var ta = document.getElementById('hdlv2-addendum-text');
+    return !!ta && ta.value.trim() !== '';
+  }
+
+  function setNotesStatus(kind) {
+    var el = document.getElementById('hdlv2-notes-status');
+    if (!el) return;
+    el.className = 'hdlv2-save-status' + (kind === 'saving' ? ' saving' : kind === 'saved' ? ' saved' : kind === 'failed' ? ' error' : '');
+    el.textContent = kind === 'saving' ? 'Saving...' : kind === 'saved' ? 'Saved' : 'Not saved yet';
+  }
+
   function bindNotesAutoSave() {
     var ta = document.getElementById('hdlv2-consult-notes');
     if (!ta) return;
+    notesSaved = ta.value;
     ta.addEventListener('input', function () {
-      if (state.notesSaveTimer) clearTimeout(state.notesSaveTimer);
-      state.notesSaveTimer = setTimeout(function () { saveNotes(ta.value); }, 30000);
+      if (!notesUnsaved()) { if (!notesInflight) setNotesStatus('saved'); return; }
+      var now = Date.now();
+      if (notesFirstChange === null) notesFirstChange = now;
+      notesLastChange = now;
+      setNotesStatus('unsaved');
+      scheduleNotesSave();
     });
-    ta.addEventListener('blur', function () {
-      if (state.notesSaveTimer) clearTimeout(state.notesSaveTimer);
-      saveNotes(ta.value);
+    ta.addEventListener('blur', flushNotes);
+  }
+
+  function scheduleNotesSave() {
+    if (state.notesSaveTimer) clearTimeout(state.notesSaveTimer);
+    var due = Math.max(
+      Math.min(notesLastChange + NOTES_QUIET_MS, notesFirstChange + NOTES_GAP_MS),
+      notesLastSave + NOTES_GAP_MS
+    );
+    state.notesSaveTimer = setTimeout(flushNotes, Math.max(0, due - Date.now()));
+  }
+
+  function flushNotes() {
+    if (state.notesSaveTimer) { clearTimeout(state.notesSaveTimer); state.notesSaveTimer = null; }
+    if (!notesUnsaved()) return;
+    if (notesInflight) { notesPending = true; return; }
+    notesInflight = true;
+    notesFirstChange = null;
+    notesLastSave = Date.now();
+    saveNotes(document.getElementById('hdlv2-consult-notes').value).then(function () {
+      notesInflight = false;
+      if (notesPending) { notesPending = false; flushNotes(); return; }
+      if (!notesUnsaved()) return;
+      // Refused or failed with no change since: try again after the gap, inside the budget.
+      if (notesFirstChange === null) notesFirstChange = notesLastSave;
+      scheduleNotesSave();
     });
   }
+
+  // The last words when the page is hidden or left (saveNotes keeps the request alive).
+  window.addEventListener('pagehide', flushNotes);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushNotes();
+  });
 
   function saveNotes(text) {
     // v0.27.0 — fix #11 (/ultrareview): now returns a Promise resolved to a
@@ -1659,20 +1728,27 @@
     // Resolves false rather than rejecting so the click handler can branch
     // cleanly without a separate .catch. Existing input-debounce + blur
     // callers ignore the return value so they're unaffected.
-    var statusEl = document.getElementById('hdlv2-notes-status');
-    if (statusEl) { statusEl.className = 'hdlv2-save-status saving'; statusEl.textContent = 'Saving...'; }
+    // v0.49.23 (plan 86): a success records the words the server holds (notesSaved); "Saved"
+    // shows only when the server said so, and a refused save says "Not saved yet".
+    setNotesStatus('saving');
+    var body = JSON.stringify({ consultation_id: state.consultId, typed_notes: text });
     return fetch(CFG.api_base + '/save-notes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
-      body: JSON.stringify({ consultation_id: state.consultId, typed_notes: text })
+      body: body,
+      // The browser finishes the save even if the page closes meanwhile; it refuses
+      // keep-alive bodies over 64 KB, so a longer one goes as a plain save.
+      keepalive: new Blob([body]).size < 60000
     })
     .then(function (r) { return r.json(); })
     .then(function (res) {
-      if (statusEl) { statusEl.className = 'hdlv2-save-status saved'; statusEl.textContent = 'Saved'; setTimeout(function () { statusEl.textContent = ''; statusEl.className = 'hdlv2-save-status'; }, 3000); }
-      return !!(res && res.success);
+      var saved = !!(res && res.success);
+      if (saved) notesSaved = text;
+      setNotesStatus(!saved ? 'failed' : notesUnsaved() ? 'unsaved' : 'saved');
+      return saved;
     })
     .catch(function () {
-      if (statusEl) { statusEl.className = 'hdlv2-save-status error'; statusEl.textContent = 'Save failed'; }
+      setNotesStatus('failed');
       return false;
     });
   }
