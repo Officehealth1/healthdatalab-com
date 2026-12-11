@@ -1,0 +1,278 @@
+// Plan 82: the practitioner's record works and reads right (hdlv2-client-list-enhance.js, hdlv2-flight-plan.js).
+// Runs the real functions taken out of the files, with a small fake page; names the files do not hold
+// resolve to stubs. Switch-off output is compared with the same functions at d92ddb8 (LIVE's file).
+//   node tests/record-journey/test-record-journey.mjs
+process.env.TZ = 'Asia/Manila'; // the viewer's clock: eight hours ahead of a site on UTC (Story 6)
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ENH = 'hdl-longevity-v2/assets/js/hdlv2-client-list-enhance.js';
+const FP = 'hdl-longevity-v2/assets/js/hdlv2-flight-plan.js';
+const BASE = 'd92ddb8';
+const now = fs.readFileSync(path.join(here, '../../../', ENH), 'utf8');
+const old = execFileSync('git', ['-C', here, 'show', BASE + ':' + ENH], { encoding: 'utf8' });
+const fpNow = fs.readFileSync(path.join(here, '../../../', FP), 'utf8');
+const fpOld = execFileSync('git', ['-C', here, 'show', BASE + ':' + FP], { encoding: 'utf8' });
+let pass = 0, fail = 0;
+const check = (label, ok) => { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + label); };
+
+function take(src, name) {
+  const at = src.indexOf('function ' + name + '(');
+  if (at < 0) return '';
+  let i = src.indexOf('{', at), depth = 0;
+  for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
+  return src.slice(at, i + 1);
+}
+// The named functions in one scope; any other free name is looked up in `scope`, then the real globals,
+// then a stub that returns ''.
+function load(src, names, scope) {
+  const have = names.filter((n) => take(src, n));
+  const body = have.map((n) => take(src, n)).join('\n');
+  const f = new Function('scope', 'with (scope) {\n' + body + '\nreturn { ' + have.join(', ') + ' };\n}');
+  return f(new Proxy(scope, {
+    has: (t, k) => typeof k === 'string' && (k in t || !(k in globalThis)),
+    get: (t, k) => (k in t ? t[k] : (k === Symbol.unscopables ? undefined : (k in globalThis ? globalThis[k] : () => ''))),
+    set: (t, k, v) => { t[k] = v; return true; },
+  }));
+}
+const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r)); };
+function later() { let res; const p = new Promise((r) => { res = r; }); p.resolve = res; return p; }
+
+// ── A small fake page: innerHTML strings, appended children, and a cached stand-in for each queried part ──
+const ROOT = el('html');
+function el(tag) {
+  const e = {
+    tagName: tag, children: [], parentNode: null, _html: '', _virt: {}, attrs: {}, dataset: {}, style: {}, ls: {},
+    textContent: '', disabled: false, className: '',
+    classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, contains(c) { return this.set.has(c); }, toggle(c, on) { (on === undefined ? !this.set.has(c) : on) ? this.set.add(c) : this.set.delete(c); } },
+    set innerHTML(v) { this.children.forEach((ch) => { ch.parentNode = null; }); this.children = []; Object.values(this._virt).forEach((x) => { x.parentNode = null; }); this._virt = {}; this._html = String(v); },
+    get innerHTML() { return this._html + this.children.map((ch) => '<' + ch.tagName + '>' + ch.innerHTML + '</' + ch.tagName + '>').join(''); },
+    appendChild(ch) { if (ch.parentNode) ch.parentNode.removeChild(ch); ch.parentNode = this; this.children.push(ch); return ch; },
+    insertBefore(ch) { return this.appendChild(ch); },
+    removeChild(ch) { this.children = this.children.filter((x) => x !== ch); ch.parentNode = null; },
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+    get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === ROOT; },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; }, hasAttribute(k) { return k in this.attrs; },
+    addEventListener(t, f) { this.ls[t] = f; },
+    closest() { return null; },
+    querySelectorAll(sel) { const x = this.querySelector(sel); return x ? [x] : []; },
+    querySelector(sel) {
+      const cls = sel.replace(/^[a-z]*\./, '').replace(/^\[([a-z-]+)="([^"]+)"\]$/, '$1="$2"');
+      if (this._html.indexOf(cls) !== -1) {
+        if (!this._virt[sel]) { const v = el('part'); v.parentNode = this; this._virt[sel] = v; }
+        return this._virt[sel];
+      }
+      for (const ch of this.children) { const x = ch.querySelector(sel); if (x) return x; }
+      return null;
+    },
+    click() { if (this.ls.click) this.ls.click(); },
+  };
+  return e;
+}
+function page(extra = {}) {
+  const toasts = [], downloads = [];
+  const document = { createElement: (t) => el(t), body: el('body'), head: el('head'), getElementById: () => null };
+  ROOT.appendChild(document.body);
+  const CFG = Object.assign({ nonce: 'n', api_base: '/api', report_names: { paid: 'Longevity Report', consultation: 'Comprehensive Report' } }, extra.cfg || {});
+  const window = { hdlv2_client_enhance: CFG, HDLV2UI: { toast: (m, t) => toasts.push([m, t]) }, Chart: function () {}, dispatchEvent() {}, crypto: { randomUUID: () => 'k' } };
+  return { toasts, downloads, scope: Object.assign({ CFG, window, document, HDLV2Loading: { skeleton: (k) => '<i class="skel-' + k + '"></i>' }, CustomEvent: function () {}, setTimeout: (f) => { Promise.resolve().then(f); return 0; } }, extra.scope || {}) };
+}
+const LOADERS = ['loadTab', 'loadProgress', 'loadStage1', 'loadStage2', 'loadStage3', 'loadFinal', 'loadFlightNotes', 'loadPaid',
+  'downloadFlightNotes', 'fnPollJob', 'fnFetchAndDownload', 'fnJobStatusUrl', 'fnError', 'fnReset', 'fnTriggerDownload', 'fnResume',
+  'reportRecordKey', 'reportTabSig', 'deriveJourneyState', 'esc', 'attrEsc', 'rn'];
+const CLIENT = () => ({ user_id: 5, progress_id: 9, status: 'awaiting_consult', name: 'E2E 1211 R1' });
+
+// ── (a) Story 1: a late answer never replaces the tab on screen ──
+console.log('(a) Story 1: late answers');
+for (const [tab, word] of [['progress', 'No progress data yet'], ['stage1', 'Stage 1 data not available'], ['stage2', 'WHY yet'], ['stage3', 'form yet'], ['final', 'generated yet']]) {
+  const record = later(), effort = later();
+  const P = page({ scope: { fetchClientRecord: () => record, fetchEffortOutcomes: () => effort, renderProgressJourneyState: () => '' } });
+  const F = load(now, LOADERS, P.scope);
+  const content = el('div'); ROOT.appendChild(content);
+  const c = CLIENT();
+  F.loadTab(tab, c, content);
+  F.loadTab('flight-notes', c, content);
+  record.resolve({}); effort.resolve({ adherence: [], outcomes: [] });
+  await flush();
+  check('A ' + tab + ' answers after Flight Notes is shown: Flight Notes stays', content.innerHTML.includes('Flight Consultation Notes') && !content.innerHTML.includes(word));
+}
+
+console.log('(a) Story 1: the Flight Notes wait');
+function fnPage(jobStatus) {
+  const effort = later(), first = later(), calls = [];
+  const P = page({ scope: { fetchClientRecord: () => later(), fetchEffortOutcomes: () => effort, renderProgressJourneyState: () => '',
+    fetch: (url) => {
+      calls.push(url);
+      const body = url.includes('/jobs/') ? { status: jobStatus }
+        : (calls.filter((u) => u.includes('/flight-notes/pdf')).length === 1 ? null : { pdf_url: 'https://pdf.test/f.pdf', filename: 'f.pdf' });
+      if (body === null) return first.then((b) => ({ ok: true, json: () => Promise.resolve(b) }));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+    } } });
+  P.scope.document.createElement = (t) => { const e = el(t); if (t === 'a') e.click = () => P.downloads.push(e.href); return e; };
+  return { P, effort, first, calls, F: load(now, LOADERS, P.scope) };
+}
+{
+  const { P, effort, first, F } = fnPage('completed');
+  const content = el('div'); ROOT.appendChild(content);
+  const c = CLIENT();
+  F.loadTab('progress', c, content);
+  F.loadTab('flight-notes', c, content);
+  content.querySelector('.hdlv2-fn-btn').click();
+  effort.resolve({ adherence: [], outcomes: [] }); // Progress answers late, while the PDF is being made
+  await flush();
+  first.resolve({ queued: true, job_id: 7 });
+  await flush();
+  check('A6 Progress answering during the wait: the file still arrives', P.downloads.length === 1 && P.downloads[0] === 'https://pdf.test/f.pdf');
+}
+{
+  const { P, first, F } = fnPage('completed');
+  const content = el('div'); ROOT.appendChild(content);
+  const c = CLIENT(); c.user_id = 6;
+  F.loadTab('flight-notes', c, content);
+  content.querySelector('.hdlv2-fn-btn').click();
+  F.loadTab('stage1', c, content); // the practitioner leaves the tab
+  first.resolve({ queued: true, job_id: 7 });
+  await flush();
+  F.loadTab('flight-notes', c, content); // and comes back
+  const btn = content.querySelector('.hdlv2-fn-btn');
+  check('A7 coming back to Flight Notes during the wait: the button shows "Preparing PDF…"', btn && btn.classList.contains('is-loading') && btn.disabled === true);
+  await flush();
+  check('A8 …and the file arrives', P.downloads.length === 1);
+}
+{
+  const { P, first, F } = fnPage('failed');
+  const content = el('div'); ROOT.appendChild(content);
+  const c = CLIENT(); c.user_id = 7;
+  F.loadTab('flight-notes', c, content);
+  content.querySelector('.hdlv2-fn-btn').click();
+  first.resolve({ queued: true, job_id: 7 });
+  await flush();
+  const line = content.querySelector('.hdlv2-fn-status');
+  check('A9 a failed job: a plain line on the card says so', !!line && /could not be generated/.test(line.textContent));
+}
+
+// ── (b) Story 2: the lead button says what it does ──
+console.log('(b) Story 2: lead words');
+const LEAD = { id: 41, visitor_name: 'Ann Lee', visitor_email: 'ann@test', rate_of_ageing: 1.06, created_at: '' };
+const ROWS = ['renderPendingLeadAQRow', 'buildPendingLeadDetailHTML', 'bulkBarHtml', 'esc', 'attrEsc', 'rn', 'siteTime'];
+const rowScope = (on) => Object.assign(page({ cfg: { record_journey: on, site_utc_offset_min: 0 } }).scope, { _openPendingDetails: {}, _selectedLeads: { 41: true } });
+// esc() needs a browser's text serialisation.
+const textDoc = { createElement: () => { let t = ''; return { set textContent(v) { t = String(v); }, get innerHTML() { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); } }; } };
+const onS = Object.assign(rowScope(true), { document: textDoc }), offS = Object.assign(rowScope(false), { document: textDoc });
+const ON = load(now, ROWS, onS), OFF = load(now, ROWS, offS), OLD = load(old, ROWS, Object.assign(rowScope(false), { document: textDoc }));
+const rowOn = ON.renderPendingLeadAQRow(LEAD, true);
+check('B1 switch on: the button reads "Upgrade to Longevity Report"', />Upgrade to Longevity Report<\/button>/.test(rowOn) && !/>Confirm<\/button>/.test(rowOn));
+check('B2 switch on: the detail sentence', ON.buildPendingLeadDetailHTML(LEAD).includes('Not a client yet. Upgrade to create their account and send their Longevity Report link.'));
+check('B3 switch on: "Upgrade selected (1)"', /Upgrade selected \(1\)/.test(ON.bulkBarHtml(1)));
+check('B4 the busy word and the bulk question follow the switch (source)', now.includes("'Upgrading…'") && now.includes("' leads to the ' + rn('paid', 'Full Report') + '? Each one gets their link by email.'") && now.includes("'Upgrading '"));
+check('B5 switch off: the row is exactly as at ' + BASE, OFF.renderPendingLeadAQRow(LEAD, true) === OLD.renderPendingLeadAQRow(LEAD, true));
+check('B6 switch off: the detail and the bulk bar are exactly as at ' + BASE, OFF.buildPendingLeadDetailHTML(LEAD) === OLD.buildPendingLeadDetailHTML(LEAD) && OFF.bulkBarHtml(1) === OLD.bulkBarHtml(1));
+
+// ── (c) Story 3: the practitioner is told it worked ──
+console.log('(c) Story 3: after the click');
+for (const [body, want, kind] of [
+  [{ success: true, form_token: 't', email_sent: true }, 'Ann is now a client. Their link was sent.', 'success'],
+  [{ success: true, form_token: 't', email_sent: false }, 'Ann is now a client. Their email could not be sent: use Resend link on their row.', 'error'],
+]) {
+  const P = page({ cfg: { record_journey: true } });
+  Object.assign(P.scope, { state: { pendingLeads: [LEAD] }, _queuePendingActioning: {}, pollNow() {},
+    fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve(body) }) });
+  const F = load(now, ['doQueuePendingAction', 'upgradedMessage', 'rn'], P.scope);
+  const row = el('li'); row.querySelectorAll = () => [];
+  F.doQueuePendingAction({ closest: () => row }, 'confirm', 41);
+  await flush();
+  check('C email_sent ' + body.email_sent + ': "' + want + '"', P.toasts.some(([m, t]) => m === want && t === kind));
+}
+
+// ── (d) Story 4: the tabs follow the client's journey ──
+console.log('(d) Story 4: the tab strip');
+const TABS = ['tabStripHtml', 'recordTabs', 'openingTab', 'tabHtml', 'deriveJourneyState', 'esc', 'rn'];
+const tOn = load(now, TABS, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
+const tOff = load(now, TABS, Object.assign(page({ cfg: { record_journey: false } }).scope, { document: textDoc }));
+const keys = (html) => [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
+const labels = (html) => [...html.matchAll(/<button[^>]*>(?:<span[^>]*>.*?<\/span>)?([^<]*)<\/button>/g)].map((m) => m[1]);
+const consultC = { status: 'awaiting_consult' };
+const stripOn = tOn.tabStripHtml ? tOn.tabStripHtml(consultC, 'consultation') : '';
+check('D1 switch on: keys in the client\'s order', keys(stripOn).join() === 'stage1,paid,flight-notes,consultation,final,flight-plan,progress');
+check('D2 switch on: labels, the report names through rn()', labels(stripOn).join(' · ') === 'Stage 1 · Longevity Report · Flight Notes · Consultation · Comprehensive Report · Weekly Flight Plan · Progress');
+check('D3 every tab is role="tab"; only the opened one is aria-selected="true"', (stripOn.match(/role="tab"/g) || []).length === 7
+  && (stripOn.match(/aria-selected="true"/g) || []).length === 1 && /data-tab="consultation"[^>]*aria-selected="true"/.test(stripOn));
+const dotOf = (html, key) => (new RegExp('data-tab="' + key + '"[^>]*aria-label="[^",]*, ([a-z ]+)"').exec(html) || [])[1];
+check('D4 the paid report\'s dot: done only when the WHY and the form are done', tOn.tabStripHtml && dotOf(tOn.tabStripHtml({ status: 'awaiting_consult' }), 'paid') === 'done'
+  && dotOf(tOn.tabStripHtml({ status: 'stage3_in_progress' }), 'paid') === 'current step' && dotOf(tOn.tabStripHtml({ status: 'not_started' }), 'paid') === 'pending');
+check('D5 the record opens on the current step', tOn.openingTab && tOn.openingTab({ status: 'awaiting_consult' }) === 'consultation' && tOn.openingTab({ status: 'low_data' }) === 'paid' && tOn.openingTab({ status: 'progress_normal', has_final_report: 1 }) === 'progress');
+check('D6 switch off: the record opens on Progress, as today', tOff.openingTab && tOff.openingTab({ status: 'awaiting_consult' }) === 'progress');
+// The base strip, rebuilt from d92ddb8's own lines and its own tabHtml.
+const navAt = old.indexOf("'<nav class=\"hdlv2-detail-tabs\" role=\"tablist\">',");
+const navEnd = old.indexOf("'</nav>',", navAt) + "'</nav>',".length;
+const OT = load(old, ['tabHtml', 'deriveJourneyState', 'esc'], { document: textDoc });
+const baseStrip = (c) => new Function('tabHtml', 'dots', 'return [' + old.slice(navAt, navEnd) + "].join('');")(OT.tabHtml, OT.deriveJourneyState(c));
+for (const st of ['not_started', 'low_data', 'stage3_in_progress', 'awaiting_consult', 'progress_normal']) {
+  const c = { status: st, has_final_report: st === 'progress_normal' ? 1 : 0 };
+  check('D7 switch off (' + st + '): the strip is exactly as at ' + BASE, tOff.tabStripHtml && tOff.tabStripHtml(c, 'progress') === baseStrip(c));
+}
+check('D8 the paid report\'s tab draws the WHY block above the form block (source)', /function loadPaid\(c, target\)[\s\S]{0,900}loadStage2\(c, why\)[\s\S]{0,200}loadStage3\(c, form\)/.test(now));
+check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', take(now, 'loadStage2') === take(old, 'loadStage2'));
+check('D10 the poll refresher knows the paid report\'s tab', /tab === 'paid'/.test(take(now, 'reportRecordKey')) && /stage2[\s\S]*stage3/.test(take(now, 'reportTabSig')));
+
+// ── (e) Story 5, script part: the flight plan's empty state ──
+console.log('(e) Story 5: the Weekly Flight Plan before any plan');
+const empty = (src, forP) => { const root = { innerHTML: '' }; new Function('root', 'forPractitioner', take(src, 'renderEmpty') + '\nrenderEmpty();')(root, forP); return root.innerHTML; };
+const pEmpty = empty(fpNow, true);
+check('E1 the practitioner\'s copy: "No weekly plan yet." and the first one comes after the final report', /No weekly plan yet\./.test(pEmpty) && /The first one is made after the final report\./.test(pEmpty));
+check('E2 the practitioner\'s copy: no "your", no emoji', !/\byour\b/i.test(pEmpty) && !/\ud83d|\\ud83d/.test(pEmpty));
+check('E3 the client\'s copy: exactly as at ' + BASE, empty(fpNow, false) === empty(fpOld, false));
+check('E4 the record mounts it with the viewer named, behind the switch', /for_practitioner: !!CFG\.record_journey/.test(take(now, 'loadFlightPlan')) && /opts\.for_practitioner/.test(fpNow));
+
+// ── (f) Story 6: "3m ago" means three minutes ──
+console.log('(f) Story 6: ages');
+const pad = (n) => String(n).padStart(2, '0');
+const siteStr = (ms) => { const d = new Date(ms); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()); };
+const three = siteStr(Date.now() - 3 * 60000);
+check('F1 a lead three minutes old on a UTC site, viewer on Manila time: "3m ago"', ON.renderPendingLeadAQRow(Object.assign({}, LEAD, { created_at: three }), false).includes('3m ago'));
+const D = load(now, ['siteTime', 'formatDate', 'stampStalledAttrs'], page({ cfg: { site_utc_offset_min: 60 } }).scope);
+check('F2 the site\'s offset is applied: 10:00 on a UTC+1 site is 09:00 UTC', D.siteTime && D.siteTime('2026-12-11 10:00:00').toISOString() === '2026-12-11T09:00:00.000Z');
+const row = { dataset: {} };
+if (D.stampStalledAttrs) D.stampStalledAttrs(row, { latest_event_at: '2026-12-11 10:00:00' });
+check('F3 the stalled filter reads the same clock', row.dataset.stalledLast === String(Date.UTC(2026, 11, 11, 9)));
+check('F4 a date with no time is the site\'s midnight; a time with its own zone is read as it says', D.siteTime && D.siteTime('2026-12-07').getTime() === Date.UTC(2026, 11, 6, 23) && D.siteTime('2026-12-07T10:00:00Z').toISOString() === '2026-12-07T10:00:00.000Z');
+
+// ── (h) Story 8: a finished client's row shows real dates ──
+console.log('(h) Story 8: row cells');
+const R = load(now, ['fillV2EntryCells', 'v2EntryText', 'formatDate', 'siteTime'], page({ cfg: { site_utc_offset_min: 0 } }).scope);
+const cell = () => ({ textContent: '' });
+const cells = { first: cell(), last: cell(), total: cell() };
+const mrow = { dataset: { total: '0' }, querySelectorAll: (s) => (s === 'td.date-cell' ? [cells.first, cells.last] : []), querySelector: (s) => (s === 'td.total-cell' ? cells.total : null) };
+const done = { v2_first_event_at: '2026-11-02 04:00:00', latest_event_at: '2026-11-03 05:00:00', v2_total_stages: 3 };
+if (R.fillV2EntryCells) R.fillV2EntryCells(mrow, done);
+check('H1 V1 total 0, V2 values: the three cells are filled', /2026|ago|Today|Yesterday/.test(cells.first.textContent) && /2026|ago|Today|Yesterday/.test(cells.last.textContent) && cells.total.textContent === '3');
+const v1 = { dataset: { total: '4' }, querySelectorAll: mrow.querySelectorAll, querySelector: mrow.querySelector };
+cells.first.textContent = 'Nov 1, 2026';
+if (R.fillV2EntryCells) R.fillV2EntryCells(v1, done);
+check('H2 a client with V1 entries keeps V1\'s cells', cells.first.textContent === 'Nov 1, 2026');
+check('H3 enhanceMatchedRows calls it for each matched row', /fillV2EntryCells\(row, c\)/.test(take(now, 'enhanceMatchedRows')));
+
+// ── (i) Story 9: the box does not claim what it has not loaded ──
+console.log('(i) Story 9: the "What needs you today" box');
+{
+  const P = page();
+  const parent = el('div'); const table = el('table'); parent.appendChild(table);
+  table.closest = () => null;
+  Object.assign(P.scope, { state: { table, actionQueueEl: null, freshnessEl: null }, ensureBannerStyles() {}, toggleActionQueue() {} });
+  const S = load(now, ['mountActionQueueShell', 'esc'], Object.assign(P.scope, { document: Object.assign(P.scope.document, { createElement: (t) => el(t) }) }));
+  S.mountActionQueueShell();
+  const wrap = P.scope.state.actionQueueEl;
+  check('I1 before the first answer: a skeleton in the box', !!wrap && /skel-list/.test(wrap.innerHTML));
+  check('I2 before the first answer: no "Updated just now"', !!wrap && !/Updated just now/.test(wrap.innerHTML));
+}
+
+// ── (j) switch off = today ──
+console.log('(j) switch off = today (also B5, B6, D6, D7, E3; the cards in scenario-cards.php)');
+check('J1 the record\'s switch reaches the script through the config', /'record_journey'\s*=>/.test(fs.readFileSync(path.join(here, '../../includes/sprint-4/class-hdlv2-practitioner-dashboard.php'), 'utf8')));
+
+console.log('\nPASS=' + pass + ' FAIL=' + fail);
+process.exit(fail ? 1 : 0);
