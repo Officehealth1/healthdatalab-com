@@ -22,6 +22,12 @@
  *       after a refused or failed save, with the leave guard still on.
  *   (e) The Generate button's save-first step is unchanged (structural), and
  *       saveNotes() still resolves true / false.
+ *   (f) Addendum 1, row F1: a save caused by the page being hidden goes out only
+ *       when the last save is two minutes old or more; hiding every 10 s for an
+ *       hour of input stays at 30 or fewer saves; pagehide and blur unchanged.
+ *   (g) Addendum 1, row F2: after an addendum is sent with success (the real
+ *       submitAddendumAndUpdatePlan + showReportPreparing) the leave guard is
+ *       quiet; it still asks while the box holds words the server does not.
  *
  * Trust boundary: the evaluated text is first-party source from this repo, run
  * only by a developer invoking this harness; no outside input reaches the sandbox.
@@ -45,6 +51,8 @@ const phpSrc = fs.readFileSync(PHP_PATH, 'utf8');
 
 const notesM = src.match(/  \/\/ ── NOTES AUTO-SAVE ──[\s\S]*?(?=  \/\/ ── RECOMMENDATIONS ──)/);
 const guardM = src.match(/  \/\/ beforeunload guard — install once at module load\.[\s\S]*?\n  \}\);/);
+const submitM = src.match(/  function submitAddendumAndUpdatePlan\([\s\S]*?\n  \}\n/);
+const prepM = src.match(/  function showReportPreparing\([\s\S]*?\n  \}\n/);
 
 // A real macrotask: lets every pending promise reaction run.
 const settle = () => new Promise((r) => setImmediate(r));
@@ -137,6 +145,56 @@ function page(opts) {
     async pagehide() { (winL.pagehide || []).forEach((fn) => fn({ type: 'pagehide', persisted: false })); await settle(); },
     async hide() { document.visibilityState = 'hidden'; (docL.visibilitychange || []).forEach((fn) => fn({ type: 'visibilitychange' })); await settle(); },
     status() { return els['hdlv2-notes-status'].textContent; },
+  };
+}
+
+// The page after the Final Report (no notes box): the addendum box, its button, the real send and the real
+// "preparing" screen, which replaces the whole panel (root.innerHTML) as the browser would: every box leaves the page.
+// replies: { addendum: 'ok' | 'refuse' | 'net', update: 'ok' | 'refuse' }.
+function addendumPage(text, replies) {
+  const els = {
+    'hdlv2-addendum-text': element('hdlv2-addendum-text'),
+    'hdlv2-addendum-submit': Object.assign(element('hdlv2-addendum-submit'), { disabled: false }),
+  };
+  els['hdlv2-addendum-text'].value = text;
+  const winL = {};
+  const document = { visibilityState: 'visible', getElementById: (id) => els[id] || null, addEventListener() {} };
+  const window = { addEventListener(type, fn) { (winL[type] = winL[type] || []).push(fn); } };
+  const root = { isConnected: true, set innerHTML(v) { Object.keys(els).forEach((k) => delete els[k]); } };
+  const calls = [];
+  function fetch(url) {
+    const kind = /\/addendum$/.test(url) ? 'addendum' : /\/save-and-update-plan$/.test(url) ? 'update' : 'other';
+    calls.push(kind);
+    const m = replies[kind];
+    if (m === 'net') return Promise.reject(new TypeError('Failed to fetch'));
+    const body = m === 'ok' ? (kind === 'update' ? { success: true, job_id: 7 } : { success: true }) : { success: false, message: 'no' };
+    return Promise.resolve({ json: () => Promise.resolve(body) });
+  }
+  const polled = [];
+  const ctx = {
+    state: { consultId: 41, progressId: 9, notesSaveTimer: null, data: { consultation: {} } },
+    CFG: { api_base: '/wp-json/hdl-v2/v1/consultation', nonce: 'n' },
+    document, window, fetch, Blob, root,
+    setTimeout: () => 0, clearTimeout: () => {}, Date: { now: () => 0 },
+    autoSaveTimer: null, autoSaveInflight: false, autoSavePending: false,
+    briefAutoSaveTimer: null, briefAutoSaveInflight: false, briefAutoSavePending: false,
+    setAddendumStatus() {}, startReportPrepTicker() {}, pollReportJob(id, kind) { polled.push([id, kind]); },
+    HDLV2Loading: { skeleton: () => '' }, esc: (s) => String(s), rn: (a, b) => b, REPORT_PREP_MESSAGES: ['…'],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(notesM[0] + '\n' + guardM[0] + '\n' + submitM[0] + '\n' + prepM[0], ctx);
+  return {
+    els, calls, polled,
+    async send() {
+      const t = els['hdlv2-addendum-text'].value.trim();
+      ctx.submitAddendumAndUpdatePlan(t, '', 'medium', 'typed', t !== '');
+      for (let i = 0; i < 6; i++) await settle();
+    },
+    asksToStay() {
+      const e = { prevented: false, returnValue: undefined, preventDefault() { this.prevented = true; } };
+      (winL.beforeunload || []).forEach((fn) => fn(e));
+      return e.prevented || e.returnValue === '';
+    },
   };
 }
 
@@ -296,6 +354,92 @@ function page(opts) {
     ok(!p.asksToStay(), 'empty addendum box → the guard does not ask');
     p.els['hdlv2-addendum-text'].value = 'Dictated addendum, not sent yet.';
     ok(p.asksToStay(), 'addendum box with words → the guard asks to stay');
+  }
+
+  console.log('\n── (f) Addendum 1, row F1: hiding the page stays inside the hour\'s budget ──');
+  {
+    const p = page({ initial: '' });
+    let words = '';
+    for (let i = 1; i <= 720; i++) {   // an hour, a piece every 5 s, the page hidden every 10 s
+      words += ' w' + i;
+      await p.type(words);
+      if (i % 2 === 0) await p.hide();
+      await p.advance(5000);
+    }
+    ok(p.saves.length <= 30, '(f) an hour of input every 5 s with a hide every 10 s → 30 or fewer saves in all (got ' + p.saves.length + ')');
+    ok(p.saves.length >= 25, '(f) …and it keeps saving all hour (got ' + p.saves.length + ')');
+  }
+  {
+    const p = page({ initial: '' });
+    await p.type('First words.');
+    await p.advance(6000, 1000);                  // saved at 5 s
+    const first = p.saves.length === 1 ? p.saves[0].at : null;
+    await p.advance(14000, 1000);                 // 20 s after that save
+    await p.type('First words. New words.');
+    await p.advance(10000, 1000);
+    await p.hide();                               // 25 s after the last save: inside the gap
+    ok(p.saves.length === 1, '(f) a hide 25 s after the last save, with new words → no save now (got ' + p.saves.length + ')');
+    await p.advance(100000, 1000);                // past the two-minute gap
+    ok(p.saves.length === 2 && p.saves[1].typed_notes === 'First words. New words.', '(f) …the save already scheduled sends the words');
+    ok(first !== null && p.saves[1] && p.saves[1].at - first >= 120000, '(f) …and not sooner than two minutes after the last save');
+  }
+  {
+    const p = page({ initial: '' });
+    await p.type('Words.');
+    await p.advance(6000, 1000);                  // saved at 5 s
+    const last = p.saves[0] ? p.saves[0].at : 0;
+    await p.advance(last + 118000 - p.now, 1000); // 118 s after the last save
+    await p.type('Words. Then more.');
+    await p.advance(3000, 1000);                  // 121 s after the last save; the timer is due at 123 s
+    const before = p.saves.length;
+    await p.hide();
+    ok(p.saves.length === before + 1, '(f) a hide 121 s after the last save, with new words → one save at once');
+    ok(p.saves[before] && p.saves[before].typed_notes === 'Words. Then more.', '(f) …with the box\'s words');
+    await p.advance(130000, 1000);
+    ok(p.saves.length === before + 1, '(f) …exactly one: the timer does not send them again');
+  }
+  {
+    const p = page({ initial: '' });
+    await p.type('Saved line.');
+    await p.advance(6000, 1000);                  // saved at 5 s
+    await p.type('Saved line. Said before closing.');
+    await p.advance(10000, 1000);
+    await p.pagehide();                           // inside the gap: leaving for good still saves at once
+    ok(p.saves.length === 2 && p.saves[1].keepalive === true, '(f) pagehide inside the gap still sends the last words at once, kept alive');
+    await p.type('Saved line. Said before closing. And typed.');
+    await p.blur();
+    ok(p.saves.length === 3, '(f) blur with a change inside the gap still saves at once (as before)');
+  }
+
+  console.log('\n── (g) Addendum 1, row F2: the addendum\'s leave warning goes off after a successful send ──');
+  ok(!!submitM && !!prepM, '(g) submitAddendumAndUpdatePlan and showReportPreparing found in the real file');
+  if (submitM && prepM) {
+    {
+      const p = addendumPage('Dictated addendum.', { addendum: 'ok', update: 'ok' });
+      ok(p.asksToStay(), '(g) words in the box before sending → the guard asks');
+      await p.send();
+      ok(p.calls.join(',') === 'addendum,update' && p.polled.length === 1, '(g) the send wrote the addendum and started the update');
+      ok(p.els['hdlv2-addendum-text'] === undefined, '(g) the "preparing" screen replaced the panel: the box left the page');
+      ok(!p.asksToStay(), '(g) after a successful send → the guard is quiet');
+    }
+    {
+      const p = addendumPage('Dictated addendum.', { addendum: 'ok', update: 'refuse' });
+      await p.send();
+      ok(p.els['hdlv2-addendum-text'] && p.els['hdlv2-addendum-text'].value === 'Dictated addendum.', '(g) addendum written, update not started → the box keeps its words');
+      ok(!p.asksToStay(), '(g) …the server holds them, so the guard is quiet');
+      p.els['hdlv2-addendum-text'].value = 'Dictated addendum. Plus a new line.';
+      ok(p.asksToStay(), '(g) …new words after that → the guard asks again');
+    }
+    {
+      const p = addendumPage('Refused addendum.', { addendum: 'refuse', update: 'ok' });
+      await p.send();
+      ok(p.asksToStay(), '(g) addendum refused → the guard still asks');
+    }
+    {
+      const p = addendumPage('Addendum with no network.', { addendum: 'net', update: 'ok' });
+      await p.send();
+      ok(p.asksToStay(), '(g) no network → the guard still asks');
+    }
   }
 
   console.log('\n── Version (the script\'s address carries it) ──');
