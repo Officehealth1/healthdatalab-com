@@ -120,7 +120,11 @@
 
   // ---------- QUICKCHART GAUGE (0.8-1.4 range) ----------
 
-  function gaugeUrl(rate) {
+  // v0.49.09 (plan 18; hdlv2_ff_gauge_scale) — `scale`: the server's settings for the scale on the curve
+  // (0.8 · 0.9 · 1.1 · 1.4), the ones the PDF's gauge is drawn with. Absent, the picture is today's.
+  // Only those four settings are taken, and only when every part ends at one of this gauge's own
+  // edges: an answer cannot move the needle, the range or where a colour ends.
+  function gaugeUrl(rate, scale) {
     var clamped = Math.max(0.8, Math.min(1.4, parseFloat(rate.toFixed(2))));
     var interp, interpColor;
     if (clamped <= 0.9) { interp = 'Slower'; interpColor = 'rgba(67, 191, 85, 1)'; }
@@ -157,6 +161,15 @@
         subtitle: { display:true, text:interp, color:interpColor, font:{size:20,weight:'bold',family:"'Inter',sans-serif"}, padding:{top:8} }
       }
     };
+    var ds = cfg.data.datasets[0];
+    var edges = [ds.minValue].concat(ds.data);
+    if (scale && Array.isArray(scale.data) && scale.data.length && scale.data.every(function (v) { return edges.indexOf(v) >= 0; })) {
+      ds.data = scale.data;
+      ds.backgroundColor = scale.backgroundColor;
+      ds.borderWidth = scale.borderWidth;
+      ds.datalabels = scale.datalabels;
+      cfg.options.plugins.datalabels.display = true;
+    }
     return 'https://quickchart.io/chart?c=' + encodeURIComponent(JSON.stringify(cfg)) + '&w=380&h=340&bkg=white';
   }
 
@@ -172,6 +185,36 @@
       + '<iframe src="https://www.youtube-nocookie.com/embed/' + m[1] + '" title="Matthew on your result" loading="lazy" '
       + 'allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen '
       + 'style="display:block;width:100%;height:100%;border:0;"></iframe></div>';
+  }
+
+  // v0.49.08 (plan 16; hdlv2_ff_stage1_film_cover) — Matthew's picture as the film's cover, in the same
+  // 16:9 box. Nothing of YouTube's loads until the visitor presses it. The button's name is its own
+  // words under the picture, so they still show, and still play, if the picture does not load.
+  // No cover address (the switch absent), or one that is not a plain https address: the frame as given.
+  function filmCoverHtml(frame, cover) {
+    var film = /\/embed\/([A-Za-z0-9_-]{11})"/.exec(frame);
+    if (!film || typeof cover !== 'string' || !/^https:\/\/[^\s"'<>]+$/.test(cover)) return frame;
+    return frame.replace(/<iframe[\s\S]*<\/iframe>/, function () {
+      // The focus ring is the button's ::after, over the picture: an outline on the button itself is painted
+      // under it. The widget's accent line with a white line round it shows on every part of a photograph.
+      return '<style>.hdlw-film-cover:focus-visible{outline:0;}'
+        + '.hdlw-film-cover:focus-visible::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border:2px solid var(--hdl-accent,#3d8da0);border-radius:8px;box-shadow:0 0 0 2px #fff;pointer-events:none;}</style>'
+        + '<button type="button" class="hdlw-film-cover" data-film="' + film[1] + '" '
+        + 'style="position:relative;display:block;width:100%;height:100%;margin:0;padding:0 16px;border:0;background:#f8f9fb;color:#004F59;font:inherit;font-weight:600;cursor:pointer;">'
+        + 'Play: Matthew explains your result'
+        + '<img src="' + cover + '" alt="" loading="lazy" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;">'
+        + '</button>';
+    });
+  }
+
+  // The press on the cover: today's frame takes the button's place and starts playing.
+  function playFilm(btn) {
+    var box = btn.parentNode;
+    var frame = bandVideoHtml('film', { film: btn.getAttribute('data-film') });
+    if (!box || !frame) return;
+    box.innerHTML = frame.slice(frame.indexOf('<iframe'), frame.lastIndexOf('</div>'))
+      .replace('" title=', '?autoplay=1" title=').replace('allow="', 'allow="autoplay; ');
+    if (box.firstChild) box.firstChild.focus();
   }
 
   // ---------- SAFETY NOTICE BY COUNTRY (v0.48.66) ----------
@@ -666,22 +709,29 @@
 
   // paid (v0.47.85): the page sells the report, so say plainly what happened
   // to the link and offer the way to get a new one.
-  function showInviteError(el, reason, paid, publicCfg) {
+  // isLink (plan 58): a Healthspan Timeline link came from a person, not a sale:
+  // ask them for a new one, whatever the page sells.
+  function showInviteError(el, reason, paid, publicCfg, isLink) {
     loadFonts();
     injectEditorialStyles();
     var title = reason === 'expired' ? 'This link has expired' : reason === 'completed' ? 'Assessment already completed' : 'Invalid link';
     var msg   = reason === 'expired' ? 'Please contact your practitioner for a new assessment link.' : reason === 'completed' ? 'This assessment link has already been used.' : 'This assessment link is not valid.';
-    if (paid) {
+    if (isLink) {
+      title = reason === 'expired' ? 'This link has run out' : reason === 'completed' ? 'This link has already been used' : 'This link is no longer in use';
+      msg   = reason === 'expired' ? 'A link like this works for a few days, and this one is past its date. Ask the person who sent it to you for a new one.'
+            : reason === 'completed' ? 'A link like this opens the check once. If you want to do it again, ask the person who sent it to you for a new one.'
+            : 'Ask the person who sent it to you for a new one.';
+    } else if (paid) {
       title = reason === 'expired' ? 'This link has run out' : reason === 'completed' ? 'This link has already been used' : 'This link is not valid';
       msg   = reason === 'expired' ? 'A personal link works for a limited time and this one is past its date. To take the report, buy a new one.'
             : reason === 'completed' ? 'A personal link opens the report once, and this one has been used. To take it again, buy a new one.'
             : 'Check that you opened the whole link from your email. If it still does not work, you can buy the report here.';
     }
     el.innerHTML = '<div class="hdlw-shell"><div class="hdlw-error-card">'
-      + '<p class="hdlw-error-eyebrow">Assessment link</p>'
+      + '<p class="hdlw-error-eyebrow">' + (isLink ? 'Personal link' : 'Assessment link') + '</p>'
       + '<h3 class="hdlw-error-title">' + title + '</h3>'
       + '<p class="hdlw-error-msg">' + msg + '</p>'
-      + (paid ? buyLink(el, publicCfg) : '')
+      + (paid && !isLink ? buyLink(el, publicCfg) : '')
       + '</div></div>';
   }
 
@@ -793,20 +843,26 @@
   }
 
   // The thank-you card's words when the offer shows: the Stage 1 e-mail's (v44), in its order.
-  function resultOfferHtml(offer, href, esc, email, canRestart) {
+  // v0.49.16 (plan 22; hdlv2_ff_stage1_result_words) — words: Matthew's heading, two lines and button from his
+  // drawing of 26 Nov in place of the first three lines; the rest of the card is unchanged.
+  function resultOfferHtml(offer, href, esc, email, canRestart, words) {
     // The address line only when the Buy link carries it (then Stripe locks it). "Start again" names this page (an
     // empty href would follow Altituding's <base href="/"> home) and never shows on a ticket: it would reload a used link.
     var again = canRestart && typeof location !== 'undefined' ? String(location.href).split('#')[0] : '';
     var locked = email && String(href).indexOf('#email=') >= 0;
-    return '<h2 class="hdlw-r-thanks-headline">Do you know what is creating your number?</h2>'
-      + '<p>On its own, a number changes nothing.</p>'
-      + '<p>The Full Report shows what pulls yours up and what pulls it down.</p>'
-      + '<p>Advice online is written for everyone. This is written about you.</p>'
+    return ( words
+        ? '<h2 class="hdlw-r-thanks-headline">\u2026 but why?</h2>'
+        + '<p><strong>Your number shows where you\u2019re heading. Not why.</strong></p>'
+        + '<p>Without the why, any change is a guess. Your Full Longevity Report shows what\u2019s driving your number and where to focus first.</p>'
+        : '<h2 class="hdlw-r-thanks-headline">Do you know what is creating your number?</h2>'
+        + '<p>On its own, a number changes nothing.</p>'
+        + '<p>The Full Report shows what pulls yours up and what pulls it down.</p>'
+        + '<p>Advice online is written for everyone. This is written about you.</p>' )
       // Gate row F25: Stripe locks this address, so show it before Buy; "Start again" reloads the questions.
       + ( locked ? '<p class="hdlw-r-offer-email">Your Full Report will be sent to <strong>' + esc(email) + '</strong>.'
           + ( canRestart ? ' Not your address? <a href="' + esc(again) + '">Start again</a>' : '' ) + '</p>' : '' )
       + '<div class="hdlw-r-buttons" style="margin:22px 0;">'
-      +   '<a class="hdlw-r-btn-primary" href="' + esc(href) + '">Yes, give me access to my Full Report</a>'
+      +   '<a class="hdlw-r-btn-primary" href="' + esc(href) + '">' + ( words ? 'Show me what\u2019s driving my number' : 'Yes, give me access to my Full Report' ) + '</a>'
       +   '<p class="hdlw-r-price">For a small investment of ' + esc(offer.today) + '.</p>'
       + '</div>'
       + '<p class="hdlw-r-offer-note"><strong>Important:</strong> this number is an estimate. No test can measure anyone\'s exact rate of ageing. Use it like a compass, not a GPS: a direction and a place to start.</p>'
@@ -852,8 +908,10 @@
   }
 
   // An invite link that did not verify. Old embeds carry no data-access, so
-  // ask public-config whether this page sells the report.
-  function inviteFailed(el, reason) {
+  // ask public-config whether this page sells the report. A Timeline link's
+  // page does not depend on it (plan 58).
+  function inviteFailed(el, reason, isLink) {
+    if (isLink) { showInviteError(el, reason, false, null, true); return; }
     if (el.getAttribute('data-access') === 'paid') { showInviteError(el, reason, true, null); return; }
     pullPublicConfig(el, function (publicCfg) {
       showInviteError(el, reason, !!publicCfg && publicCfg.access_mode === 'paid', publicCfg);
@@ -957,11 +1015,23 @@
     cfg.bandVideos = (publicCfg && publicCfg.band_videos) || (invite && invite.band_videos) || null; // v0.48.50 (W9)
     cfg.safetyNotice = (publicCfg && publicCfg.safety_notice) || (invite && invite.safety_notice) || null; // v0.48.66
     cfg.resultOffer = (publicCfg && publicCfg.result_offer) || (invite && invite.result_offer) || null; // v0.48.77 (2c)
+    // v0.49.08 (plan 16) — the film's cover; '' with hdlv2_ff_stage1_film_cover absent.
+    cfg.filmCover = String((publicCfg && publicCfg.film_cover_url) || (invite && invite.film_cover_url) || '');
+    // v0.49.09 (plan 18) — the scale on the result's gauge; null with hdlv2_ff_gauge_scale absent.
+    cfg.gaugeScale = (publicCfg && publicCfg.gauge_scale) || (invite && invite.gauge_scale) || null;
+    // v0.49.15 (plan 21) — the result page in one column at every width; false with hdlv2_ff_stage1_result_stack absent.
+    cfg.resultStack = !!((publicCfg && publicCfg.result_stack) || (invite && invite.result_stack));
+    // v0.49.16 (plan 22) — Matthew's words on the result page; false with hdlv2_ff_stage1_result_words absent.
+    cfg.resultWords = !!((publicCfg && publicCfg.result_words) || (invite && invite.result_words));
     // v0.48.89 (A10) — the settings answer came after pullPublicConfig's cut-off: it still fills these
     // two, which the result page first reads minutes later, and nothing else. A result already drawn stays.
     if (late) late.fill = function (lateCfg) {
       cfg.bandVideos = lateCfg.band_videos || null;
       cfg.resultOffer = lateCfg.result_offer || null;
+      cfg.filmCover = String(lateCfg.film_cover_url || '');
+      cfg.gaugeScale = lateCfg.gauge_scale || null;
+      cfg.resultStack = !!lateCfg.result_stack;
+      cfg.resultWords = !!lateCfg.result_words;
     };
     // v0.48.80 (2f) — hdlv2_ff_stage1_resume: continue where you stopped. Public settings only, never with an invite.
     cfg.resume = !!(publicCfg && publicCfg.resume_enabled) && !invite;
@@ -982,6 +1052,11 @@
       el.style.setProperty('--hdl-accent', c);
       el.style.setProperty('--hdl-accent-deep', c);
     } catch (e) { /* no-op: CSSStyleDeclaration always exists on HTMLElement */ }
+    // v0.49.08 (plan 16) — a press on the film's cover plays it; no cover on the page, nothing to press.
+    el.addEventListener('click', function (e) {
+      var cover = e.target && e.target.closest && e.target.closest('.hdlw-film-cover');
+      if (cover) playFilm(cover);
+    });
     var answers = {};
     var currentStep = 0;
     var totalSteps = STEP_COUNT;
@@ -1834,6 +1909,16 @@
         awakenP3  = 'The good news: a ' + rateDisplay + '\u00d7 rate is well inside the range that responds quickly to focused changes in strength training, sleep consistency and daily movement. Your practitioner will use this gauge as the baseline for everything that follows.';
       }
       var awakenP2 = 'This isn\u2019t a verdict \u2014 it\u2019s a starting picture. The 9 questions captured your activity, sleep, social, smoking and diet patterns. The result reflects today, not tomorrow. Most of these levers are within your control.';
+      // v0.49.16 (plan 22; hdlv2_ff_stage1_result_words) — Matthew's line for each result (his drawing of 26 Nov)
+      // in place of paragraphs 2 and 3; the facts paragraph stays.
+      if (cfg.resultWords) {
+        awakenP2 = {
+          good: 'You\u2019re ageing slower than the population average. Something you\u2019re doing is working. The question is what, and what\u2019s quietly working against you.',
+          avg: 'You\u2019re ageing at about the population average. That sounds fine, until you remember the average road is the one where the stairs, the floor and lifting the suitcase slowly get harder.',
+          warn: 'You\u2019re currently ageing faster than the population average. That isn\u2019t a verdict. It\u2019s the clearest signal you\u2019ll get that something is pushing your number up.'
+        }[bandClass];
+        awakenP3 = '';
+      }
 
       // v0.48.77 (2c) — hdlv2_ff_result_offer: on the paths that show the thank-you card (never the
       // practitioner-invited one) the card sells the Full Report like the Stage 1 e-mail.
@@ -2014,8 +2099,22 @@
         +   '.hdlw-r-card{padding:22px 22px;}'
         +   '.hdlw-r-prac-foot-row{flex-direction:column;align-items:flex-start;}'
         + '}'
+        // v0.49.15 (plan 21; hdlv2_ff_stage1_result_stack) — the same page in one column on a wide screen
+        // too: the arrangement it already has at 900 px and under, in a centred reading column. 704 px: the
+        // film (640 at most) then fills its card edge to edge, in line with the text of the cards under it.
+        // The three .hdlw-r-stat cards in .hdlw-r-twocol-left share one row of three. Nothing here applies under 901 px.
+        + ( cfg.resultStack
+          ? '@media (min-width:901px){'
+          +   '.hdlw-r-stack{max-width:704px;margin-left:auto;margin-right:auto;}'
+          +   '.hdlw-r-stack .hdlw-r-twocol{grid-template-columns:1fr;gap:16px;}'
+          +   '.hdlw-r-stack .hdlw-r-twocol-left{display:grid;grid-template-columns:repeat(3,1fr);}'
+          +   '.hdlw-r-stack .hdlw-r-twocol-left>*{grid-column:1/-1;}'
+          +   '.hdlw-r-stack .hdlw-r-twocol-left>.hdlw-r-stat{grid-column:auto;}'
+          +   '.hdlw-r-stack .hdlw-r-gauge-img{max-width:360px;}'
+          + '}'
+          : '' )
         + '</style>'
-        + '<div class="hdlw-r">'
+        + '<div class="hdlw-r' + ( cfg.resultStack ? ' hdlw-r-stack' : '' ) + '">'
         // Hero
         + '<section class="hdlw-r-hero">'
         +   '<div class="hdlw-r-hero-row">'
@@ -2025,7 +2124,7 @@
         +     '</div>'
         +     '<span class="hdlw-r-hero-pill">Stage 1</span>'
         +   '</div>'
-        +   '<p class="hdlw-r-hero-body">Here\u2019s your starting picture, built from your 9 quick answers.' + (offerHref ? '' : ' Next, your <em>WHY</em> \u2014 what really matters to you \u2014 turns this snapshot into a plan that\u2019s truly yours.') + '</p>'
+        +   '<p class="hdlw-r-hero-body">' + (cfg.resultWords ? 'Your results are in. So many people never look until it\u2019s late in the game. You just did, and that matters.' : 'Here\u2019s your starting picture, built from your 9 quick answers.') + (offerHref ? '' : ' Next, your <em>WHY</em> \u2014 what really matters to you \u2014 turns this snapshot into a plan that\u2019s truly yours.') + '</p>'
         + '</section>'
 
         // v0.22.46 \u2014 2-column page grid below hero.
@@ -2041,8 +2140,8 @@
         +       '<span class="hdlw-r-eyebrow">Pace of Ageing</span>'
         +       '<h2>Your Health Gauge</h2>'
         +       '<p class="hdlw-r-lede">A snapshot of how fast you\u2019re ageing today, based on your quick answers.</p>'
-        +       '<img class="hdlw-r-gauge-img" src="' + gaugeUrl(rate) + '" alt="Rate of ageing gauge \u2014 ' + rateDisplay + '">'
-        +       ( cfg.resultOffer && !offerHref ? '' : bandVideoHtml(bandKey, cfg.bandVideos) || (offerHref ? bandVideoHtml('film', { film: cfg.resultOffer.video_url }) : '') ) // v0.48.83 (2j): the films sell the $27 report, so with the switch on no button means no film
+        +       '<img class="hdlw-r-gauge-img" src="' + gaugeUrl(rate, cfg.gaugeScale) + '" alt="Rate of ageing gauge \u2014 ' + rateDisplay + '">'
+        +       filmCoverHtml( ( cfg.resultOffer && !offerHref ? '' : bandVideoHtml(bandKey, cfg.bandVideos) || (offerHref ? bandVideoHtml('film', { film: cfg.resultOffer.video_url }) : '') ), cfg.filmCover ) // v0.48.83 (2j): the films sell the $27 report, so with the switch on no button means no film; v0.49.08 (plan 16): his picture over it with hdlv2_ff_stage1_film_cover on
         +     '</div>'
         +     '<div class="hdlw-r-stat">'
         +       '<p class="hdlw-r-stat-label">Rate of Ageing</p>'
@@ -2069,7 +2168,7 @@
         +       '<p class="hdlw-r-lede">A plain-English read of your gauge.</p>'
         +       '<p><strong>' + escapeHtml(awakenP1) + '</strong></p>'
         +       '<p>' + escapeHtml(awakenP2) + '</p>'
-        +       '<p>' + escapeHtml(awakenP3) + '</p>'
+        +       ( awakenP3 ? '<p>' + escapeHtml(awakenP3) + '</p>' : '' )
         +     '</div>'
         // v0.35.0 (Phase O) \u2014 branch the "What Happens Next" card on the
         // submission path:
@@ -2109,7 +2208,7 @@
             +   '<div id="' + id + '-status" class="hdlw-r-status" role="status" aria-live="polite">Sending your answers\u2026</div>'
             +   '<div id="' + id + '-thanks" hidden>'
             +     ( offerHref
-                  ? resultOfferHtml(cfg.resultOffer, offerHref, escapeHtml, answers._email, !inviteToken)
+                  ? resultOfferHtml(cfg.resultOffer, offerHref, escapeHtml, answers._email, !inviteToken, cfg.resultWords)
                   : '<h2 class="hdlw-r-thanks-headline">Thank you.</h2>'
                   + '<p class="hdlw-r-thanks-body">Your practitioner has been sent your data. Once they have looked at your data, you will receive another email.</p>' )
             +     ( showBook
@@ -2675,7 +2774,7 @@
               else if (screen === 'retry') { showLinkRetry(el); }
               else if (data.reason === 'completed' && typeof data.link_from === 'string') { linkResume(el, token, data.link_from); }
               // v0.48.62 — any final "not valid" (out of date, used past its date, ended by its maker): a kept key can never be used again.
-              else { linkKeyStore(token).drop(); inviteFailed(el, data.reason || 'invalid'); }
+              else { linkKeyStore(token).drop(); inviteFailed(el, data.reason || 'invalid', data.link === true); }
             })
             .catch(function () { showLinkRetry(el); });
         })(widgets[i], inviteToken);

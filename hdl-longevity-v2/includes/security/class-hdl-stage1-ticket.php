@@ -55,6 +55,12 @@ class HDL_Stage1_Ticket {
     /** v0.48.90 — a lead saved this long ago or less counts as "just finished"; the selling site asks seconds after the save. */
     const FINISHED_WINDOW = HOUR_IN_SECONDS;
 
+    /** Plan 71 — "already has it?" asks per caller per hour; the selling site asks once per visit of a returning buyer. */
+    const HOLDER_RATE_LIMIT = 120;
+
+    /** Plan 71 — the held link is handed over for a resend at most once in this window per ticket. */
+    const HOLDER_RESEND_WINDOW = 15 * MINUTE_IN_SECONDS;
+
     /** v0.48.85 (plan 2k) — user meta on an account a browser pass let in. G4: holds the SHA-256 of the browser key. */
     const UNPROVEN_META = 'hdlv2_unproven_entry';
 
@@ -90,6 +96,128 @@ class HDL_Stage1_Ticket {
             'callback'            => array( __CLASS__, 'handle_open' ),
             'permission_callback' => '__return_true',
         ) );
+        register_rest_route( 'hdl/v1', '/full-report-holder', array(
+            'methods'             => 'POST',
+            'callback'            => array( __CLASS__, 'handle_holder' ),
+            'permission_callback' => '__return_true',
+        ) );
+    }
+
+    /**
+     * Plan 71 — POST /wp-json/hdl/v1/full-report-holder, behind its own switch (off when absent). The selling site asks
+     * whether a visitor to its Full Report page already holds a Full Report ticket that still signs them in, so the
+     * page shows "you already have it" instead of the pay link. Only with proof: the inbox pass of their own results
+     * e-mail for that address (HDLV2_Offer::inbox_pass_ok, 24 hours), or the checkout id their own paid browser kept.
+     *
+     * Body: practitioner_id and { email, own } or { external_ref } (with the tab's email, when it has one, which must
+     * be the checkout's own); optional send: true. Answer { holds: false } for every refusal and every no, so a caller
+     * without proof learns nothing. { holds: true } without send. With send, the first ask in HOLDER_RESEND_WINDOW for
+     * that ticket answers its token, end date, address, name and link (the selling site mails that link to that
+     * address and never shows it); later asks answer sent_recently. 401 as the ticket route; 503 when the key or this
+     * switch is off; 429 over its own limit.
+     */
+    public static function handle_holder( $request ) {
+        $expected = defined( 'HDL_STAGE1_TICKET_KEY' ) ? (string) HDL_STAGE1_TICKET_KEY : '';
+        if ( '' === $expected ) {
+            return self::refuse( 503, 'not_configured', 'Stage 1 tickets are not enabled on this server.' );
+        }
+        $provided = (string) $request->get_header( 'X-HDL-Stage1-Ticket-Key' );
+        if ( '' === $provided || ! hash_equals( $expected, $provided ) ) {
+            return self::refuse( 401, 'unauthorized', 'Unauthorized.' );
+        }
+        // Off is "not here" (503), not "no": the selling site then keeps a paying browser's mark (review finding 2).
+        if ( ! get_option( 'hdlv2_ff_full_report_holder', false ) ) {
+            return self::refuse( 503, 'not_enabled', 'This check is not enabled on this server.' );
+        }
+        $rl = HDLV2_Rate_Limiter::consume( HDLV2_Rate_Limiter::bucket_key( array( 'full-report-holder', HDLV2_Rate_Limit_Middleware::get_ip() ) ), self::HOLDER_RATE_LIMIT, HOUR_IN_SECONDS );
+        if ( ! $rl['allowed'] ) {
+            error_log( '[HDL full-report-holder] no limit' );
+            $resp = new WP_REST_Response( array( 'code' => 'rate_limited', 'message' => 'Too many requests.', 'data' => array( 'status' => 429 ) ), 429 );
+            $resp->header( 'Retry-After', (string) (int) $rl['retry_after'] );
+            return $resp;
+        }
+
+        $prac = $request->get_param( 'practitioner_id' );
+        $prac = is_scalar( $prac ) ? absint( $prac ) : 0;
+        $ref  = $request->get_param( 'external_ref' );
+        if ( ! $prac ) {
+            return self::holder_no( 'shape' );
+        }
+        global $wpdb;
+        if ( null !== $ref ) {
+            // The paying browser's mark: one of our checkouts (cs_…, as stamp() reads a payment) for this practitioner.
+            if ( ! is_string( $ref ) || 0 !== strpos( $ref, 'cs_' ) || ! preg_match( '/^[A-Za-z0-9_.:\-]{1,128}$/', $ref ) ) {
+                return self::holder_no( 'shape' );
+            }
+            $paid = $wpdb->get_row( $wpdb->prepare(
+                "SELECT practitioner_id, client_email, source FROM {$wpdb->prefix}hdlv2_widget_invites WHERE external_ref = %s LIMIT 1",
+                $ref
+            ) );
+            if ( ! $paid || 'full_report' !== $paid->source || (int) $paid->practitioner_id !== $prac ) {
+                return self::holder_no( 'no_ticket' );
+            }
+            $email = strtolower( trim( (string) $paid->client_email ) );
+            // A tab that carries an address (the visitor's own e-mail link) is recognised only as that person: on a
+            // shared browser the mark is another buyer's (review finding 4).
+            $sent = $request->get_param( 'email' );
+            if ( null !== $sent && ( ! is_string( $sent ) || ! is_email( sanitize_email( $sent ) ) || ! self::cleaned_whole( $sent, sanitize_email( $sent ) ) || strtolower( trim( $sent ) ) !== $email ) ) {
+                return self::holder_no( 'other' );
+            }
+        } else {
+            $sent = $request->get_param( 'email' );
+            $own  = $request->get_param( 'own' );
+            if ( ! is_string( $sent ) || ! is_string( $own ) || ! preg_match( '/^\d{10}\.[a-f0-9]{64}$/', $own ) ) {
+                return self::holder_no( 'shape' );
+            }
+            $email = sanitize_email( $sent );
+            if ( ! is_email( $email ) || ! self::cleaned_whole( $sent, $email ) ) {
+                return self::holder_no( 'email' );
+            }
+            if ( ! HDLV2_Offer::inbox_pass_ok( $own, $email, $prac ) ) {
+                return self::holder_no( 'pass' );
+            }
+        }
+        // Whichever proof: the person holds a ticket that still signs them in (the newest, as a second payment finds it).
+        $held = self::held_ticket( $prac, $email, '' );
+        if ( ! $held ) {
+            return self::holder_no( 'none' );
+        }
+        $user_id = (int) email_exists( strtolower( trim( (string) $held->client_email ) ) );
+        if ( $user_id && hdlv2_is_staff_account( $user_id ) ) {
+            return self::holder_no( 'staff' );
+        }
+        if ( true !== $request->get_param( 'send' ) ) {
+            error_log( '[HDL full-report-holder] yes' );
+            return rest_ensure_response( array( 'holds' => true ) );
+        }
+        // shortcut: read then write, so two sends in the same instant can both pass (two e-mails to the owner's own
+        // inbox); an atomic add needs a persistent object cache or a column, if that is ever seen.
+        $sent_key = 'hdlv2_holder_sent_' . (int) $held->id;
+        if ( get_transient( $sent_key ) ) {
+            error_log( '[HDL full-report-holder] recent invite=' . (int) $held->id );
+            return rest_ensure_response( array( 'holds' => true, 'sent_recently' => true ) );
+        }
+        // As the purchase answer: with automatic opening off the practitioner sends the link, so none here, and no
+        // window is spent on a send that cannot happen (review finding 1).
+        $link = get_option( 'hdlv2_full_report_auto_confirm', 1 ) ? self::open_url( $held->token ) : null;
+        if ( $link ) {
+            set_transient( $sent_key, 1, self::HOLDER_RESEND_WINDOW );
+        }
+        error_log( '[HDL full-report-holder] ' . ( $link ? 'sent' : 'no link' ) . ' invite=' . (int) $held->id );
+        return rest_ensure_response( array(
+            'holds'      => true,
+            'token'      => (string) $held->token,
+            'expires_at' => self::iso( $held->expires_at ),
+            'email'      => (string) $held->client_email,
+            'name'       => (string) $held->client_name,
+            'open_url'   => $link,
+        ) );
+    }
+
+    /** Plan 71 — a holder refusal: one log line with the code, the same answer for every reason. */
+    private static function holder_no( $code ) {
+        error_log( '[HDL full-report-holder] no ' . $code );
+        return rest_ensure_response( array( 'holds' => false ) );
     }
 
     /**
@@ -380,6 +508,8 @@ class HDL_Stage1_Ticket {
      *
      * Body: { practitioner_id, email }. Answer: { finished: true|false }, the same no for every reason.
      * 401/503 as the ticket route; 429 over the limit.
+     * v0.49.18 (plan 24): a yes also carries `band` (slower, average or faster) from the row's own rate, so the
+     * selling site can keep the result word on its mailing contact; no `band` when the rate gives none; a no is unchanged.
      */
     public static function handle_finished( $request ) {
         $expected = defined( 'HDL_STAGE1_TICKET_KEY' ) ? (string) HDL_STAGE1_TICKET_KEY : '';
@@ -404,20 +534,29 @@ class HDL_Stage1_Ticket {
         if ( ! is_string( $email ) || ! is_scalar( $prac ) || ! absint( $prac ) ) {
             return $no;
         }
-        $email = sanitize_email( $email );
-        if ( ! is_email( $email ) ) {
+        $clean = sanitize_email( $email );
+        if ( ! is_email( $clean ) || ! self::cleaned_whole( $email, $clean ) ) {
             return $no;
         }
+        $email = $clean;
         // created_at is written with current_time( 'mysql' ) (the site clock): the cut-off is on the same clock.
         $since = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - self::FINISHED_WINDOW );
         global $wpdb;
-        $found = $wpdb->get_var( $wpdb->prepare(
-            "SELECT id FROM {$wpdb->prefix}hdlv2_widget_leads WHERE practitioner_user_id = %d AND visitor_email = %s AND created_at >= %s LIMIT 1",
+        $found = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, rate_of_ageing FROM {$wpdb->prefix}hdlv2_widget_leads WHERE practitioner_user_id = %d AND visitor_email = %s AND created_at >= %s ORDER BY id DESC LIMIT 1",
             absint( $prac ),
             $email,
             $since
         ) );
-        return $found ? rest_ensure_response( array( 'finished' => true ) ) : $no;
+        if ( ! $found ) {
+            return $no;
+        }
+        $answer = array( 'finished' => true );
+        $word   = HDLV2_Offer::band_word( HDLV2_Stage1_Commentary::band_key( $found->rate_of_ageing ) );
+        if ( '' !== $word ) {
+            $answer['band'] = $word;
+        }
+        return rest_ensure_response( $answer );
     }
 
     /** A straight-in refusal: one log line with the code, the same answer for every reason. */
@@ -472,7 +611,8 @@ class HDL_Stage1_Ticket {
         }
 
         $practitioner_id = absint( $request->get_param( 'practitioner_id' ) );
-        $email           = sanitize_email( (string) $request->get_param( 'email' ) );
+        $email_sent      = (string) $request->get_param( 'email' );
+        $email           = sanitize_email( $email_sent );
         $name            = substr( sanitize_text_field( (string) $request->get_param( 'name' ) ), 0, 200 );
         $external_ref    = (string) $request->get_param( 'external_ref' );
         $days_raw        = $request->get_param( 'expires_days' );
@@ -482,7 +622,7 @@ class HDL_Stage1_Ticket {
         if ( ! $practitioner_id ) {
             $invalid[] = 'practitioner_id';
         }
-        if ( ! is_email( $email ) ) {
+        if ( ! is_email( $email ) || ! self::cleaned_whole( $email_sent, $email ) ) {
             $invalid[] = 'email';
         }
         if ( '' === $name ) {
@@ -552,16 +692,26 @@ class HDL_Stage1_Ticket {
         } else {
             $lead = HDLV2_Widget_Config::purchase_lead_state( $practitioner_id, $ticket['email'], $ticket['id'] );
         }
-        return rest_ensure_response( array(
+        $answer = array(
             'token'          => $ticket['token'],
             'expires_at'     => self::iso( $ticket['expires_at'] ),
             'idempotent'     => $ticket['idempotent'],
             'open_url'       => $auto ? site_url( '/rate-of-ageing-widget/?invite=' . $ticket['token'] ) : null,
             'stage1_found'   => $lead['found'],
             'auto_confirmed' => $lead['confirmed'],
-            // v0.48.82 — whether this ticket carries the Timeline (a stamp, see mint()).
-            'timeline_granted' => self::stamp_ready() && '' !== (string) self::stamp_of( $ticket['id'] ),
-        ) );
+            // v0.48.82 — whether this ticket carries the Timeline (a stamp, see mint()). Plan 67: on a
+            // second payment, whether the person has it on any of their tickets.
+            'timeline_granted' => $ticket['timeline_owned'] ?? ( self::stamp_ready() && '' !== (string) self::stamp_of( $ticket['id'] ) ),
+            // Plan 67 addendum 1: the address the link signs in as (on a second payment, the held ticket's). The
+            // selling site mails the link only when it is the address typed at the payment.
+            'email'          => (string) $ticket['email'],
+        );
+        // Plan 67 — only a second payment adds these, so every other answer keeps today's keys.
+        if ( ! empty( $ticket['already_owned'] ) ) {
+            $answer['already_owned']  = true;
+            $answer['timeline_added'] = $ticket['timeline_added'];
+        }
+        return rest_ensure_response( $answer );
     }
 
     /**
@@ -718,12 +868,103 @@ class HDL_Stage1_Ticket {
      * link" (HDLV2_Widget_Config::ajax_send_stage1_link). Callers validate
      * their own input first.
      *
+     * Plan 67 — with one_report_per_person() on, a full_report payment (a Stripe checkout) by a person who
+     * already holds a Full Report ticket of this practitioner that still signs them in makes no
+     * second ticket: the answer is the ticket they hold, with already_owned (see second_payment()).
+     * One transaction that locks the practitioner's widget row first, so two payments by one
+     * e-mail at the same moment are taken in turn. Switch off: today's insert, unchanged.
+     *
      * @param string $source 'paid_stage1' (needs paid mode), 'full_report', 'challenge' or 'timeline_link'.
      * @param bool   $timeline v0.48.82 — a full_report ticket's sale held the Timeline upgrade.
      * @return array|WP_Error { id, token, expires_at (stored UTC), idempotent,
-     *                         email, name } — email/name are the ticket's own.
+     *                         email, name } — email/name are the ticket's own; plan 67 adds
+     *                         { already_owned, timeline_added, timeline_owned } on a second payment.
      */
     public static function mint( $practitioner_id, $email, $name, $external_ref, $days, $source = 'paid_stage1', $timeline = false ) {
+        // A payment is a Stripe checkout (cs_…, as stamp() reads it); a pack seat keeps take_seat()'s own read.
+        if ( 'full_report' !== $source || 0 !== strpos( $external_ref, 'cs_' ) || ! self::one_report_per_person() ) {
+            return self::insert_ticket( $practitioner_id, $email, $name, $external_ref, $days, $source, $timeline );
+        }
+        global $wpdb;
+        $wpdb->query( 'START TRANSACTION' );
+        $wpdb->get_row( $wpdb->prepare(
+            "SELECT id FROM {$wpdb->prefix}hdlv2_widget_config WHERE practitioner_user_id = %d FOR UPDATE",
+            $practitioner_id
+        ) );
+        // A repeat of a payment that has its ticket answers that ticket, as today; only a new payment is checked.
+        $own  = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}hdlv2_widget_invites WHERE external_ref = %s LIMIT 1", $external_ref ) );
+        $held = $own ? null : self::held_ticket( $practitioner_id, $email, $external_ref );
+        $result = $held ? self::second_payment( $held, $external_ref, $timeline ) : self::insert_ticket( $practitioner_id, $email, $name, $external_ref, $days, $source, $timeline );
+        $wpdb->query( is_wp_error( $result ) ? 'ROLLBACK' : 'COMMIT' );
+        return $result;
+    }
+
+    /**
+     * Plan 67, shared by plan 71 — the newest Full Report ticket of this practitioner for this address that still signs
+     * its owner in (pending, opened or completed, in date), other than $not_ref's own; null when none.
+     */
+    private static function held_ticket( $practitioner_id, $email, $not_ref ) {
+        global $wpdb;
+        return $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM {$wpdb->prefix}hdlv2_widget_invites
+             WHERE practitioner_id = %d AND LOWER(client_email) = %s AND source = 'full_report'
+               AND status IN ('pending','opened','completed') AND expires_at > %s AND external_ref <> %s
+             ORDER BY id DESC LIMIT 1",
+            $practitioner_id, strtolower( $email ), gmdate( 'Y-m-d H:i:s' ), $not_ref
+        ) );
+    }
+
+    /** Plan 67 — the switch's one reader. Off (absent or 0): every payment makes its own ticket, as before. */
+    private static function one_report_per_person() {
+        return (bool) get_option( 'hdlv2_ff_one_report_per_person', false );
+    }
+
+    /**
+     * Plan 67 — a second Full Report payment by a person who holds $held (it still signs them in).
+     * Nothing is inserted. A Timeline ticked on this payment is stamped once on $held, through the
+     * conditional update grant_timeline() uses, unless the person has it already (a stamp on any
+     * of their tickets). The answer is the same however often this payment is asked about, while a
+     * ticket of theirs still signs them in.
+     * shortcut: this payment keeps no row of its own, so asked again after every ticket of theirs has
+     * ended it mints a new one; the same hole as a refund that leaves a ticket working (F8), closed by
+     * the refund plan.
+     *
+     * @return array as mint(), plus { already_owned: true, timeline_added, timeline_owned }.
+     */
+    private static function second_payment( $held, $external_ref, $timeline ) {
+        global $wpdb;
+        $stamps = array( (string) ( $held->timeline_paid_ref ?? '' ) );
+        if ( class_exists( 'HDLV2_Timeline_Upgrade' ) ) {
+            foreach ( HDLV2_Timeline_Upgrade::tickets( $held->client_email ) as $t ) {
+                $stamps[] = (string) $t->timeline_paid_ref;
+            }
+        }
+        $added = false;
+        if ( $timeline && self::stamp_ready() ) {
+            $added = in_array( $external_ref, $stamps, true ) // this payment, asked again (on whichever ticket it went)
+                || ( ! array_filter( $stamps, 'strlen' ) && $wpdb->query( $wpdb->prepare(
+                    "UPDATE {$wpdb->prefix}hdlv2_widget_invites SET timeline_paid_ref = %s WHERE id = %d AND (timeline_paid_ref IS NULL OR timeline_paid_ref = '')",
+                    $external_ref, (int) $held->id
+                ) ) );
+        }
+        error_log( sprintf( '[HDL stage1-ticket] second payment: ticket %d holds it, ref …%s%s', (int) $held->id, substr( $external_ref, -8 ),
+            $timeline ? ( $added ? ', timeline added' : ', timeline already theirs' ) : '' ) );
+        return array(
+            'id'             => (int) $held->id,
+            'token'          => (string) $held->token,
+            'expires_at'     => (string) $held->expires_at,
+            'idempotent'     => false,
+            'email'          => (string) $held->client_email,
+            'name'           => (string) $held->client_name,
+            'revoked'        => false,
+            'already_owned'  => true,
+            'timeline_added' => $added,
+            'timeline_owned' => $added || (bool) array_filter( $stamps, 'strlen' ),
+        );
+    }
+
+    /** The insert (today's mint): the UNIQUE key on external_ref decides; a repeat returns the ticket it has. */
+    private static function insert_ticket( $practitioner_id, $email, $name, $external_ref, $days, $source, $timeline ) {
         global $wpdb;
         $access_mode = $wpdb->get_row( $wpdb->prepare(
             "SELECT access_mode FROM {$wpdb->prefix}hdlv2_widget_config WHERE practitioner_user_id = %d LIMIT 1",
@@ -822,6 +1063,16 @@ class HDL_Stage1_Ticket {
     /** Stored UTC datetime → ISO 8601. */
     private static function iso( $mysql_utc ) {
         return gmdate( 'c', strtotime( $mysql_utc . ' UTC' ) );
+    }
+
+    /**
+     * Plan 67 addendum 1 — whether WordPress's cleaner left the address whole. sanitize_email() does not refuse a
+     * character it does not allow, it deletes it ("bob@gmailé.com" becomes "bob@gmail.com"), so a ticket, a held
+     * ticket or a Timeline found by the cleaned address would be another person's while the caller mails the link to
+     * the address as typed. Capitals and spaces around it are the only differences let through.
+     */
+    private static function cleaned_whole( $sent, $clean ) {
+        return strtolower( trim( $sent ) ) === strtolower( $clean );
     }
 
     /** Refusal + one log line: status, code and field NAMES, never values. */

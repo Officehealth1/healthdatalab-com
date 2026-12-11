@@ -34,7 +34,7 @@ $w = tl_fresh();
 $r = sale();
 check( 'S2.1 cs_… without the upgrade → empty stamp', null === stamp( $w ) || '' === stamp( $w ) );
 check( 'S2.2 timeline_granted false', is_array( $r ) && false === ( $r['timeline_granted'] ?? null ) );
-check( 'S2.3 every key of the old answer is still there, timeline_granted added last', is_array( $r ) && array_keys( $r ) === array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted' ) );
+check( 'S2.3 every key of the old answer is still there, timeline_granted added, then email (plan 67 addendum 1)', is_array( $r ) && array_keys( $r ) === array( 'token', 'expires_at', 'idempotent', 'open_url', 'stage1_found', 'auto_confirmed', 'timeline_granted', 'email' ) );
 $w = tl_fresh();
 $r = sale( array( 'timeline' => true ) );
 check( 'S2.4 cs_… with the upgrade → the reference itself', 'cs_test_fr1' === stamp( $w ) );
@@ -99,5 +99,6 @@ check( 'S7.2 Phase AO adds the column behind an INFORMATION_SCHEMA check, verifi
     (bool) preg_match( "/version_compare\( \\\$current_db_version, '3\.34', '<' \)/", $act )
     && false !== strpos( $act, 'ADD COLUMN timeline_paid_ref VARCHAR(128) DEFAULT NULL' )
     && (bool) preg_match( "/SET timeline_paid_ref = 'included'\s+WHERE source = 'full_report' AND \(timeline_paid_ref IS NULL OR timeline_paid_ref = ''\)/", $act ) );
-check( 'S7.3 HDLV2_DB_VERSION is 3.34', false !== strpos( $main, "define( 'HDLV2_DB_VERSION', '3.34' );" ) );
+// plan 38 B2: was pinned to 3.34; later phases moved the plugin on, so Phase AO only needs the constant to have reached it
+check( 'S7.3 HDLV2_DB_VERSION is 3.34 or later', preg_match( "/define\( 'HDLV2_DB_VERSION', '([0-9.]+)' \);/", $main, $v ) && version_compare( $v[1], '3.34', '>=' ) );
 done();

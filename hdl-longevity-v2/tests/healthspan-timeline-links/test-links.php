@@ -5,7 +5,7 @@
  */
 $php  = escapeshellarg( PHP_BINARY );
 $fail = 0;
-foreach ( array( 'scenario-migration.php', 'scenario-links.php', 'scenario-consent.php', 'scenario-withdraw.php', 'scenario-cleanup.php', 'scenario-enumeration.php', 'scenario-verify.php' ) as $f ) {
+foreach ( array( 'scenario-migration.php', 'scenario-links.php', 'scenario-consent.php', 'scenario-withdraw.php', 'scenario-cleanup.php', 'scenario-enumeration.php', 'scenario-verify.php', 'scenario-two-links.php', 'scenario-forged-yes.php' ) as $f ) {
     $out = array();
     exec( $php . ' ' . escapeshellarg( __DIR__ . '/' . $f ) . ' 2>&1', $out, $code );
     echo "── $f: " . end( $out ) . "\n";

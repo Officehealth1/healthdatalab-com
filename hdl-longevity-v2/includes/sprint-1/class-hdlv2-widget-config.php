@@ -608,8 +608,10 @@ class HDLV2_Widget_Config {
         // disables the submit button on click.
         // v0.48.34 — a Healthspan Timeline link has its own slot: the same email through a second
         // link within the minute must claim that link, not get the first one's reply.
+        // plan 58 (W-b) — and this post's answers and age: only the same post again gets the first reply,
+        // never another person's (or a corrected) result for the same address.
         $dedupe_scope = $invite_id ?: ( $ticket_id && 'timeline_link' === $invite->source ? 'tl' . $ticket_id : 'public' );
-        $dedupe_key   = 'hdlv2_lead_dedup_' . md5( $practitioner_id . '|' . $visitor_email . '|' . $dedupe_scope );
+        $dedupe_key   = 'hdlv2_lead_dedup_' . md5( $practitioner_id . '|' . $visitor_email . '|' . $dedupe_scope . '|' . wp_json_encode( self::stage1_answers( $stage1_data ) ) );
         $cached     = get_transient( $dedupe_key );
         if ( is_array( $cached ) ) {
             return rest_ensure_response( $cached );
@@ -724,6 +726,20 @@ class HDLV2_Widget_Config {
             error_log( '[HDLV2 paid-stage1] lead not saved for ticket ' . $ticket_id . ' — ticket released.' );
             return new WP_Error( 'lead_not_saved', 'We could not save your answers. Please try again in a moment; your personal link still works.', array( 'status' => 500 ) );
         }
+        // Plan 53 — the row as this post wrote it, read once: the consent key and the buy pass below
+        // are both signed over it, so a later post that replaces the row (one row per address) ends
+        // both. With a ticket it is read before the COMMIT, inside the claim's transaction, so another
+        // post for the same address cannot land between the write and the read.
+        $link_ticket = $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' );
+        $pass_on     = HDLV2_Offer::browser_pass_on( $practitioner_id );
+        $stored      = null;
+        if ( $lead_id && ( $link_ticket || $pass_on ) ) {
+            global $wpdb;
+            $stored = $wpdb->get_row( $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
+                (int) $lead_id
+            ) );
+        }
         if ( $ticket_id ) {
             $wpdb->query( 'COMMIT' );
         }
@@ -804,22 +820,18 @@ class HDLV2_Widget_Config {
         set_transient( $dedupe_key, $public_response, 60 );
         // v0.48.34 — the key the consent card needs, only in this reply to the browser that
         // sent the answers: never cached, so a repeat post with the same email gets none.
-        if ( $ticket_id && $lead_id && 'timeline_link' === $invite->source && class_exists( 'HDLV2_Timeline_Links' ) ) {
-            $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $lead_id );
+        if ( $link_ticket ) {
+            if ( $stored ) {
+                $public_response['link_key'] = HDLV2_Timeline_Links::consent_key( $ticket_id, $stored );
+            }
+            HDLV2_Timeline_Links::ticket_used( $ticket_id, $lead_id, $visitor_age );
         }
         // v0.48.85 (plan 2k) — the pass for the result page's Buy button, the same way: only in this
         // reply, signed over the row as stored now (HDLV2_Offer::browser_pass). For every row, so every
         // successful reply has one shape (review F4): a pass for a row already confirmed or rejected opens
         // nothing, as the open route needs the lead confirmed by the purchase's own ticket.
-        if ( HDLV2_Offer::browser_pass_on( $practitioner_id ) ) {
-            global $wpdb;
-            $stored = $wpdb->get_row( $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}hdlv2_widget_leads WHERE id = %d",
-                (int) $lead_id
-            ) );
-            if ( $stored ) {
-                $public_response['buy_pass'] = HDLV2_Offer::browser_pass( $visitor_email, $practitioner_id, (int) $lead_id, self::lead_digest( $stored ) );
-            }
+        if ( $pass_on && $stored ) {
+            $public_response['buy_pass'] = HDLV2_Offer::browser_pass( $visitor_email, $practitioner_id, (int) $lead_id, self::lead_digest( $stored ) );
         }
         return rest_ensure_response( $public_response );
     }
@@ -1109,7 +1121,7 @@ class HDLV2_Widget_Config {
      * The Stage 1 report's gauge: the dial only. The PDF prints the rate and the interpretation pill
      * in its own type beside it (v0.30.0), so the image carries neither. v0.48.41 — public: the
      * client dashboard's Stage 1 card and Today's preview show this same picture.
-     * v0.48.75 — flag hdlv2_ff_gauge_scale: the scale 0.8 · 0.9 · 1.1 · 1.4 printed on the curve.
+     * v0.48.75 — flag hdlv2_ff_gauge_scale: the scale 0.8 · 0.9 · 1.1 · 1.4 printed on the curve (gauge_scale()).
      */
     public static function stage1_report_gauge_url( $rate ) {
         if ( ! $rate ) return '';
@@ -1118,7 +1130,7 @@ class HDLV2_Widget_Config {
             'type' => 'gauge',
             'data' => array( 'labels' => array('Slower','Average','Faster'), 'datasets' => array( array(
                 'data' => array(0.9,1.1,1.4), 'value' => $clamped, 'minValue' => 0.8, 'maxValue' => 1.4,
-                'backgroundColor' => array('rgba(67,191,85,0.95)','rgba(65,165,238,0.95)','rgba(255,111,75,0.95)'),
+                'backgroundColor' => self::GAUGE_PARTS,
                 'borderWidth' => 1, 'borderColor' => 'rgba(255,255,255,0.8)', 'borderRadius' => 5,
             ) ) ),
             'options' => array(
@@ -1133,17 +1145,37 @@ class HDLV2_Widget_Config {
                 'subtitle' => array('display'=>false),
             ),
         );
-        if ( get_option( 'hdlv2_ff_gauge_scale', false ) ) {
-            // A part of no width at each scale value: datalabels prints the part's value exactly
-            // where the colour changes. The coloured parts, their borders and the needle draw as
-            // before (pixel-equal with the labels off, 2026-11-17).
-            $ds    = &$cfg['data']['datasets'][0];
-            $clear = 'rgba(0,0,0,0)';
-            list( $green, $blue, $red ) = $ds['backgroundColor'];
-            $ds['data']            = array( 0.8, 0.9, 0.9, 1.1, 1.1, 1.4, 1.4 );
-            $ds['backgroundColor'] = array( $clear, $green, $clear, $blue, $clear, $red, $clear );
-            $ds['borderWidth']     = array( 0, 1, 0, 1, 0, 1, 0 );
-            $ds['datalabels']      = array(
+        $scale = self::gauge_scale();
+        if ( $scale ) {
+            $cfg['data']['datasets'][0]              = array_merge( $cfg['data']['datasets'][0], $scale );
+            $cfg['options']['plugins']['datalabels'] = array( 'display' => true );
+        }
+        return 'https://quickchart.io/chart?c=' . rawurlencode( wp_json_encode( $cfg ) ) . '&w=380&h=340&bkg=white';
+    }
+
+    /** The three coloured parts of a Stage 1 gauge: slower, average, faster. */
+    const GAUGE_PARTS = array( 'rgba(67,191,85,0.95)', 'rgba(65,165,238,0.95)', 'rgba(255,111,75,0.95)' );
+
+    /**
+     * The scale on a Stage 1 gauge's curve, 0.8 · 0.9 · 1.1 · 1.4, as settings for the gauge's parts;
+     * array() with hdlv2_ff_gauge_scale absent. The one place that knows where the four marks sit: the
+     * PDF's gauge takes them from here, and so does the result page's gauge, which the widget draws
+     * (v0.49.09, plan 18: they ride as gauge_scale in the widget's two settings answers).
+     *
+     * @return array
+     */
+    public static function gauge_scale() {
+        if ( ! get_option( 'hdlv2_ff_gauge_scale', false ) ) return array();
+        // A part of no width at each scale value: datalabels prints the part's value exactly
+        // where the colour changes. The coloured parts, their borders and the needle draw as
+        // before (pixel-equal with the labels off, 2026-11-17).
+        $clear = 'rgba(0,0,0,0)';
+        list( $green, $blue, $red ) = self::GAUGE_PARTS;
+        return array(
+            'data'            => array( 0.8, 0.9, 0.9, 1.1, 1.1, 1.4, 1.4 ),
+            'backgroundColor' => array( $clear, $green, $clear, $blue, $clear, $red, $clear ),
+            'borderWidth'     => array( 0, 1, 0, 1, 0, 1, 0 ),
+            'datalabels'      => array(
                 'display' => array( true, false, true, false, true, false, true ),
                 // 0.8 and 1.4 under the two ends; 0.9 and 1.1 just outside the curve.
                 'anchor'  => array( 'center', 'end', 'end', 'end', 'end', 'end', 'center' ),
@@ -1151,11 +1183,28 @@ class HDLV2_Widget_Config {
                 'offset'  => 2,
                 'color'   => '#2c3e50',
                 'font'    => array( 'size' => 22, 'weight' => 'bold' ), // a family list makes QuickChart drop the bold
-            );
-            unset( $ds );
-            $cfg['options']['plugins']['datalabels'] = array( 'display' => true );
-        }
-        return 'https://quickchart.io/chart?c=' . rawurlencode( wp_json_encode( $cfg ) ) . '&w=380&h=340&bkg=white';
+            ),
+        );
+    }
+
+    /**
+     * v0.49.15 (plan 21) — the Stage 1 result page in one column at every width: result_stack for the
+     * widget's two settings answers with hdlv2_ff_stage1_result_stack on. Absent, neither gains a key.
+     *
+     * @return array
+     */
+    public static function result_stack_fields() {
+        return get_option( 'hdlv2_ff_stage1_result_stack', false ) ? array( 'result_stack' => true ) : array();
+    }
+
+    /**
+     * v0.49.16 (plan 22) — Matthew's own words from his drawing of 26 Nov on the Stage 1 result page:
+     * result_words for the widget's two settings answers with hdlv2_ff_stage1_result_words on.
+     *
+     * @return array
+     */
+    public static function result_words_fields() {
+        return get_option( 'hdlv2_ff_stage1_result_words', false ) ? array( 'result_words' => true ) : array();
     }
 
     /**
@@ -1474,6 +1523,7 @@ class HDLV2_Widget_Config {
 
             $offer_show  = ( $args['offer_show'] ?? true ) && HDLV2_Offer::applies_to( $practitioner_id );
             $band        = HDLV2_Stage1_Commentary::band_key( $rate );
+            $band_video  = HDLV2_Stage1_Commentary::band_videos( $practitioner_id )[ $band ] ?? '';
             $pdf_payload = array(
                 // v0.22.8 — Make.com Final Report scenario now gates each route
                 // by report_type (Route 1 = final, Route 2 = stage1, Route 3 =
@@ -1532,7 +1582,10 @@ class HDLV2_Widget_Config {
                 // v0.48.50 — the band and its video for the Stage 1 email (W10);
                 // one edge with the result page's words (HDLV2_Stage1_Commentary::band_key).
                 'band'                   => $band,
-                'band_video_url'         => HDLV2_Stage1_Commentary::band_videos( $practitioner_id )[ $band ] ?? '',
+                'band_video_url'         => $band_video,
+                // v0.49.08 (plan 16) — the film's picture for the e-mail to show as the link to the
+                // film; '' when the band has no film. A string either way, like its neighbours.
+                'band_video_thumb_url'   => '' !== $band_video ? HDLV2_Stage1_Commentary::film_cover_url() : '',
             )
             // v0.48.15 — the Full Report offer for page 2 (string keys, one
             // setting: HDLV2_Offer). offer_show "0" hides page 2 for a buyer who
@@ -2760,6 +2813,10 @@ class HDLV2_Widget_Config {
         ) + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::enabled() ? array( 'safety_notice' => HDLV2_Safety_Content::public_payload() ) : array() ) // v0.48.66 — the notice's words and numbers
           + ( HDLV2_Offer::applies_to( (int) $row->practitioner_user_id ) ? HDLV2_Offer::public_config_fields() : array() ) // v0.48.15 — the locked panel's price line
           + HDLV2_Offer::result_offer_fields( (int) $row->practitioner_user_id ) // v0.48.77 — the result page's offer (switch on only)
+          + HDLV2_Stage1_Commentary::film_cover_fields() // v0.49.08 — the film's cover (hdlv2_ff_stage1_film_cover on only)
+          + array_filter( array( 'gauge_scale' => self::gauge_scale() ) ) // v0.49.09 — the scale on the result page's gauge (hdlv2_ff_gauge_scale on only)
+          + self::result_stack_fields() // v0.49.15 — the result page in one column (hdlv2_ff_stage1_result_stack on only)
+          + self::result_words_fields() // v0.49.16 — Matthew's words on the result page (hdlv2_ff_stage1_result_words on only)
           + ( get_option( 'hdlv2_ff_input_checks', false ) ? array( 'age_typed' => true ) : array() ) ) ); // v0.48.97 (plan 11) — the age box starts empty
     }
 
@@ -3141,7 +3198,7 @@ class HDLV2_Widget_Config {
 
         $body  = '<p style="margin:0 0 16px;font-size:16px;color:#1a1a1a;font-family:Inter,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;">Dear ' . esc_html( $first_name ) . ',</p>';
         $body .= $p . '<strong style="color:#1a1a1a;">' . esc_html( $practitioner_name ) . '</strong> has set up your Stage 1 Longevity assessment.</p>';
-        $body .= $p . 'It is nine short questions and takes about ten minutes. When you finish, your Stage 1 report is emailed to you.</p>';
+        $body .= $p . 'It is nine short questions and takes about two minutes. When you finish, your Stage 1 report is emailed to you.</p>';
         $body .= '<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 24px;"><tr>';
         $body .= '<td align="center" bgcolor="#004F59" style="border-radius:2px;">';
         $body .= '<a href="' . esc_url( $link_url ) . '" target="_blank" style="display:inline-block;padding:14px 30px;font-size:13.5px;font-weight:600;letter-spacing:0.04em;color:#ffffff;text-decoration:none;font-family:Inter,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;">Start Stage 1 &rarr;</a>';
@@ -3161,6 +3218,11 @@ class HDLV2_Widget_Config {
      *
      * Rate limited to prevent token enumeration. Failed attempts are logged.
      */
+    /** Plan 58 — a dead Healthspan Timeline link says so, so the widget tells the relative to ask the sender, never to buy. */
+    private static function link_flag( $invite ) {
+        return 'timeline_link' === ( $invite->source ?? '' ) ? array( 'link' => true ) : array();
+    }
+
     public function rest_verify_invite( $request ) {
         $token = sanitize_text_field( $request->get_param( 'token' ) ?? '' );
 
@@ -3199,7 +3261,7 @@ class HDLV2_Widget_Config {
         }
 
         if ( $invite->status === 'revoked' ) {
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'invalid' ) + self::link_flag( $invite ) );
         }
 
         if ( $invite->status === 'completed' ) {
@@ -3208,7 +3270,7 @@ class HDLV2_Widget_Config {
             $from = 'timeline_link' === ( $invite->source ?? '' ) && strtotime( $invite->expires_at . ' UTC' ) >= time() && class_exists( 'HDLV2_Timeline_Links' )
                 ? array( 'link_from' => HDLV2_Timeline_Links::link_from( (int) $invite->id ) )
                 : array();
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'completed' ) + $from + self::link_flag( $invite ) );
         }
 
         if ( strtotime( $invite->expires_at . ' UTC' ) < time() ) {
@@ -3222,7 +3284,7 @@ class HDLV2_Widget_Config {
                     array( '%d' )
                 );
             }
-            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) );
+            return rest_ensure_response( array( 'valid' => false, 'reason' => 'expired' ) + self::link_flag( $invite ) );
         }
 
         // Mark as opened on first verification
@@ -3305,7 +3367,11 @@ class HDLV2_Widget_Config {
             // public path (no "Continue to Stage 2").
             'source'                         => $source,
         ) + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::enabled() ? array( 'safety_notice' => HDLV2_Safety_Content::public_payload() ) : array() ) + $link // v0.48.66
-          + HDLV2_Offer::result_offer_fields( (int) $invite->practitioner_id ) ); // v0.48.77 — the result page's offer (switch on only)
+          + HDLV2_Offer::result_offer_fields( (int) $invite->practitioner_id ) // v0.48.77 — the result page's offer (switch on only)
+          + HDLV2_Stage1_Commentary::film_cover_fields() // v0.49.08 — the film's cover (hdlv2_ff_stage1_film_cover on only)
+          + array_filter( array( 'gauge_scale' => self::gauge_scale() ) ) // v0.49.09 — the scale on the result page's gauge (hdlv2_ff_gauge_scale on only)
+          + self::result_stack_fields() // v0.49.15 — the result page in one column (hdlv2_ff_stage1_result_stack on only)
+          + self::result_words_fields() ); // v0.49.16 — Matthew's words on the result page (hdlv2_ff_stage1_result_words on only)
     }
 
     /**

@@ -81,5 +81,6 @@ check( 'P5.3 a buyer with a report: full, as today', 'full' === $d['mode'] );
 echo "── P6. the page script ──\n";
 $js = file_get_contents( __DIR__ . '/../../assets/js/hdlv2-healthspan-timeline.js' );
 check( 'P6.1 the sample note takes the server\'s lock_note in preview, its own line otherwise',
-    false !== strpos( $js, "(mode === 'preview' ? (S.lockNote || 'Sample people. Your own unlock with the Full Report.')" ) );
+    // plan 38 B2: the line has read the paid report's name through rn() since v0.48.96 (report names); same words with the switch off
+    false !== strpos( $js, "(mode === 'preview' ? (S.lockNote || 'Sample people. Your own unlock with the ' + rn('paid', 'Full Report') + '.')" ) );
 done();

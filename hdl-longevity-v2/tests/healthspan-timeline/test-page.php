@@ -410,7 +410,7 @@ $model = function ( $v ) use ( $T ) {
 };
 check( 'M1 option unset → model 1 (open page and token page)', array( 1, 1 ) === $model( null ) );
 check( 'M1 option "1" → model 1', array( 1, 1 ) === $model( '1' ) );
-check( 'M1 anything else ("two", 3, "2 ", "") → model 1', array( 1, 1 ) === $model( 'two' ) && array( 1, 1 ) === $model( 3 ) && array( 1, 1 ) === $model( '2 ' ) && array( 1, 1 ) === $model( '' ) );
+check( 'M1 anything else ("two", "2 ", "") → model 1 (3 moved to model 3, plan 37)', array( 1, 1 ) === $model( 'two' ) && array( 1, 1 ) === $model( '2 ' ) && array( 1, 1 ) === $model( '' ) );
 check( 'M1 option "2" (or the integer 2) → model 2', array( 2, 2 ) === $model( '2' ) && array( 2, 2 ) === $model( 2 ) );
 $model( null );
 

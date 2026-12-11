@@ -15,13 +15,35 @@ $src = dirname( __DIR__, 2 ) . '/includes/sprint-2c/class-hdlv2-timeline-links.p
 if ( ! file_exists( $src ) ) { check( 'class-hdlv2-timeline-links.php exists', false ); done(); }
 require_once $src;
 
-/** The full-report fake, plus the one read link_from() makes. */
+/** The full-report fake, plus the one read link_from() makes and the lead row as stored (plan 53: the key is made over it). */
 class VerifyWpdb extends FakeWpdb {
     public $owner_name = 'Quim Test';
     public function get_var( $sql ) {
         if ( false !== strpos( $sql, 'SELECT fp.client_name' ) ) return $this->owner_name;
         return parent::get_var( $sql );
     }
+    public $on_commit = null; // plan 53: another post for the same address, landing as this request commits
+    public function query( $sql ) {
+        if ( 'COMMIT' === $sql && $this->on_commit ) { $f = $this->on_commit; $this->on_commit = null; $f( $this ); }
+        return parent::query( $sql );
+    }
+    public function get_row( $sql ) {
+        if ( preg_match( '/FROM wp_hdlv2_widget_leads WHERE id = (\d+)/', $sql, $m ) ) {
+            $this->queries[] = $sql;
+            $ins = $this->inserts_into( 'hdlv2_widget_leads' );
+            $row = $ins ? (object) ( end( $ins )['data'] + array( 'id' => (int) $m[1], 'visitor_phone' => null ) ) : null;
+            foreach ( $this->updates as $u ) {
+                if ( $row && 'wp_hdlv2_widget_leads' === $u['table'] && (int) ( $u['where']['id'] ?? 0 ) === (int) $m[1] ) { foreach ( $u['data'] as $k => $v ) { $row->$k = $v; } }
+            }
+            return $row;
+        }
+        return parent::get_row( $sql );
+    }
+}
+/** The lead row as the reply's one read sees it: what was written, with its id. */
+function stored_lead( $w ) {
+    $ins = $w->inserts_into( 'hdlv2_widget_leads' );
+    return (object) ( end( $ins )['data'] + array( 'id' => $w->insert_id, 'visitor_phone' => null ) );
 }
 function setup() {
     global $wpdb;
@@ -66,12 +88,12 @@ check( 'T2.5 a challenge ticket answers as before', ! array_key_exists( 'link_fr
 $w = setup();
 $w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse', 'status' => 'completed' ) );
 $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => TOKEN ) ) );
-check( 'T2.6 a used timeline link, in date → not valid, completed, with link_from and nothing else added', is_array( $r )
-    && array( 'valid' => false, 'reason' => 'completed', 'link_from' => 'Quim' ) === $r );
+check( 'T2.6 a used timeline link, in date → not valid, completed, with link_from, link (plan 58) and nothing else added', is_array( $r )
+    && array( 'valid' => false, 'reason' => 'completed', 'link_from' => 'Quim', 'link' => true ) === $r );
 $w = setup();
 $w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse', 'status' => 'completed', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ) );
 $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => TOKEN ) ) );
-check( 'T2.7 a used timeline link past its date → completed, no link_from', array( 'valid' => false, 'reason' => 'completed' ) === $r );
+check( 'T2.7 a used timeline link past its date → completed, no link_from, link (plan 58)', array( 'valid' => false, 'reason' => 'completed', 'link' => true ) === $r );
 foreach ( array( 'paid_stage1', 'challenge', 'practitioner', 'full_report' ) as $src ) {
     $w = setup();
     $w->invite = invite_row( array( 'source' => $src, 'status' => 'completed' ) );
@@ -86,7 +108,34 @@ $r = post_lead( lead_params( 'sam@example.test', TOKEN ) );
 $leads = $w->inserts_into( 'hdlv2_widget_leads' );
 check( 'T3.1 the public path: a pending lead, no form_token, no client record', is_array( $r ) && empty( $r['form_token'] ) && 1 === count( $leads ) && 0 === count( $w->inserts_into( 'hdlv2_form_progress' ) ) );
 check( 'T3.2 the ticket is claimed and the lead carries its id', 'completed' === $w->invite->status && 88 === (int) ( $leads[0]['data']['invite_id'] ?? 0 ) );
-check( 'T3.3 the reply carries the consent key for this lead', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, $w->insert_id ) === $r['link_key'] );
+check( 'T3.3 the reply carries the consent key for this lead, made over the row as stored', isset( $r['link_key'] ) && HDLV2_Timeline_Links::consent_key( 88, stored_lead( $w ) ) === $r['link_key'] );
+$reads = count( preg_grep( '/FROM wp_hdlv2_widget_leads WHERE id = /', $w->queries ) );
+check( 'T3.3b the row is read once, after the write (plan 53)', 1 === $reads );
+$other = stored_lead( $w );
+$other->stage1_data = json_encode( array_merge( json_decode( $other->stage1_data, true ), array( 'q3' => '1' ) ) );
+check( 'T3.3c one answer different in the row → another key', HDLV2_Timeline_Links::consent_key( 88, $other ) !== $r['link_key'] );
+// Plan 53 (security review of part 1, below the bar): the key is made over this request's own write. Another post for
+// the same address that lands after the commit (the open check keeps the row's ticket) must not be what the key covers.
+$w = setup();
+$w->invite = invite_row( array( 'id' => 92, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$w->on_commit = function ( $db ) {
+    $own = $db->inserts_into( 'hdlv2_widget_leads' );
+    $other = json_decode( end( $own )['data']['stage1_data'], true );
+    $other['q3'] = '1' === (string) ( $other['q3'] ?? '' ) ? '5' : '1';
+    $db->updates[] = array( 'table' => 'wp_hdlv2_widget_leads', 'data' => array( 'stage1_data' => json_encode( $other ), 'rate_of_ageing' => 1.31 ), 'where' => array( 'id' => $db->insert_id ) );
+};
+$r5 = post_lead( lead_params( 'sam@example.test', TOKEN ) );
+$mine = stored_lead( $w );
+check( 'T3.3d another post landing as this one commits: the key covers this request\'s own answers, not the other\'s', isset( $r5['link_key'] ) && HDLV2_Timeline_Links::consent_key( 92, $mine ) === $r5['link_key'] );
+$w = setup();
+$w->invite = invite_row( array( 'id' => 88, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = post_lead( lead_params( 'sam@example.test', TOKEN ) );
+// Plan 51 B/D — the post tells the link its ticket was used: one write, keyed on the ticket, only an invited link with no lead.
+$tied = function ( $w ) { return array_values( array_filter( $w->updates, function ( $u ) { return 'wp_hdlv2_timeline_links' === $u['table']; } ) ); };
+$t    = $tied( $w );
+check( 'T3.7 the link is written once: its lead, where the link owns this ticket, is invited and holds no lead', 1 === count( $t )
+    && (int) $w->insert_id === ( $t[0]['data']['lead_id'] ?? 0 ) && ! isset( $t[0]['data']['status'] )
+    && array( 'invite_id' => 88, 'status' => 'invited', 'lead_id' => null ) === $t[0]['where'] );
 $cached = $GLOBALS['transients'] ? array_values( $GLOBALS['transients'] ) : array();
 $in_cache = false;
 foreach ( $cached as $c ) { if ( is_array( $c ) && isset( $c['link_key'] ) ) $in_cache = true; }
@@ -106,5 +155,50 @@ $w = setup();
 $w->invite = invite_row( array( 'source' => 'paid_stage1' ) );
 $r = post_lead( lead_params( 'buyer@example.test', TOKEN ) );
 check( 'T3.6 a paid_stage1 ticket\'s reply is unchanged (no key)', is_array( $r ) && ! isset( $r['link_key'] ) );
+check( 'T3.8 a paid_stage1 ticket writes no link', ! $tied( $w ) );
+$w = setup();
+$w->invite = invite_row( array( 'id' => 91, 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = post_lead( array_merge( lead_params( 'teen@example.test', TOKEN ), array( 'q1_age' => 16 ) ) );
+$t = $tied( $w );
+check( 'T3.9 age 16 through a link: the answers are kept as before, and the link ends (expired), with no lead written', is_array( $r ) && ! empty( $r['success'] )
+    && 1 === count( $t ) && array( 'status' => 'expired' ) === array_diff_key( $t[0]['data'], array( 'updated_at' => 1 ) )
+    && array( 'invite_id' => 91, 'status' => 'invited', 'lead_id' => null ) === $t[0]['where'] );
+
+// Plan 58 (R2) — the widget's page for a dead link must know it is a Timeline link, so a relative is not sold to.
+// The answer says so with link: true, only for a value that is a real timeline_link ticket; nothing else changes.
+echo "── T4. a dead link says it is a Timeline link (plan 58) ──\n";
+$tk = TOKEN; // the fixture's ticket value
+$past = gmdate( 'Y-m-d H:i:s', time() - 60 );
+$states = array(
+    'revoked'               => array( array( 'status' => 'revoked' ), 'invalid' ),
+    'completed, past date'  => array( array( 'status' => 'completed', 'expires_at' => $past ), 'completed' ),
+    'completed, in date'    => array( array( 'status' => 'completed' ), 'completed' ),
+    'past its date'         => array( array( 'status' => 'pending', 'expires_at' => $past ), 'expired' ),
+);
+foreach ( $states as $name => $st ) {
+    $w = setup();
+    $w->invite = invite_row( array_merge( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ), $st[0] ) );
+    $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+    check( "T4.1 a timeline_link ticket, $name → not valid, reason {$st[1]}, link: true", is_array( $r ) && false === $r['valid'] && $st[1] === $r['reason'] && true === ( $r['link'] ?? null ) );
+    check( "T4.2 …and the answer names nothing of the inviter but link_from (no label, no email)", false === strpos( json_encode( $r ), 'Spouse' ) && false === strpos( json_encode( $r ), '@' ) );
+}
+foreach ( array( 'paid_stage1', 'practitioner' ) as $src ) {
+    foreach ( $states as $name => $st ) {
+        $w = setup();
+        $w->invite = invite_row( array_merge( array( 'source' => $src ), $st[0] ) );
+        $r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+        check( "T4.3 a $src ticket, $name → reason {$st[1]}, no link key", is_array( $r ) && $st[1] === $r['reason'] && ! array_key_exists( 'link', $r ) );
+    }
+}
+$w = setup();
+$w->invite = null; // no row for this value
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+check( 'T4.4 an unknown value → invalid, no link key (no ticket, nothing to tell)', array( 'valid' => false, 'reason' => 'invalid' ) === $r );
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => 'not-hex' ) ) );
+check( 'T4.5 a malformed value → invalid, no link key', array( 'valid' => false, 'reason' => 'invalid' ) === $r );
+$w = setup();
+$w->invite = invite_row( array( 'source' => 'timeline_link', 'client_email' => '', 'client_name' => 'Spouse' ) );
+$r = widget_instance()->rest_verify_invite( new FakeRequest( array( 'token' => $tk ) ) );
+check( 'T4.6 a live timeline_link ticket answers as before (valid, no link key)', true === $r['valid'] && ! array_key_exists( 'link', $r ) );
 
 done();
