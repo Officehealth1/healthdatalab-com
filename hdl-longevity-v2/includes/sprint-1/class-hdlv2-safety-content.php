@@ -161,14 +161,19 @@ class HDLV2_Safety_Content {
 	 * urgency chips, letter for letter; the warning signs and the support lines
 	 * are not here, the widget reuses its own. Change ACK_VERSION whenever a
 	 * sentence changes; a "d" in it marks unsigned draft words.
+	 *
+	 * d2 (addendum 2): the box says it once. The tick's sentence travels as three
+	 * plain parts so the widget can show the middle one in red without any HTML
+	 * in the words; answers ticked under d1 are still taken (acknowledge_record).
 	 */
-	const ACK_VERSION = '2026-12-11.d1';
+	const ACK_VERSION = '2026-12-11.d2';
 	const ACKNOWLEDGE = array(
-		'line'        => 'Important: this report is not a health assessment and does not replace one.',
-		'label'       => 'I understand that this longevity report is not a replacement for a health assessment with a health professional. If I have any health concerns, I am dealing with them with a professional.',
+		'label_start' => 'I understand this longevity report is',
+		'label_key'   => 'not a replacement for a health assessment',
+		'label_end'   => 'with a health professional.',
 		'required'    => '(required)',
 		'more_button' => 'More',
-		'more'        => 'Your answers give an estimate of how you are ageing. Nobody checks them for signs of illness, and we do not ask about symptoms. If something worries you, speak to your doctor. In an emergency, call your local emergency number.',
+		'more'        => 'If you have any health concerns, make sure you are dealing with them with a health professional. Your answers give an estimate of how you are ageing. Nobody checks them for signs of illness, and we do not ask about symptoms. In an emergency, call your local emergency number.',
 		'needed'      => 'Please tick the box to continue.',
 		'info_title'  => 'Before your result',
 		'info_line'   => 'If you have any of these, please make sure you contact, or are already working with, a health professional.',

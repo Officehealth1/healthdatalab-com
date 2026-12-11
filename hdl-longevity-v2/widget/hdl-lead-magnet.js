@@ -329,18 +329,20 @@
       + '<b>Shout</b> — text <b>85258</b>.'
   };
 
-  // The tick at the top of step 01, above the section label: the red line, the box with its label and star,
-  // and "More", which opens the longer text (opening it is never required).
+  // The tick at the top of step 01, above the section label: one sentence beside the box, its key phrase in red,
+  // the star, and "More" on the same row, which opens the longer text under the sentence (never required).
   function ackBoxHtml(A, id, checked) {
     var W = A.words;
     return '<div class="hdlw-ack" lang="en">'
-      + '<p class="hdlw-ack-line" id="' + id + '-ack-line">' + escHtml(W.line) + '</p>'
       + '<div class="hdlw-ack-row" id="' + id + '-ack-row">'
-      +   '<input type="checkbox" id="' + id + '-ack" aria-describedby="' + id + '-ack-line"' + (checked ? ' checked' : '') + '>'
-      +   '<label for="' + id + '-ack">' + escHtml(W.label) + '<span class="hdlw-ack-star" aria-hidden="true">*</span><span class="hdlw-ack-sr"> ' + escHtml(W.required) + '</span></label>'
+      +   '<input type="checkbox" id="' + id + '-ack"' + (checked ? ' checked' : '') + '>'
+      +   '<div class="hdlw-ack-text">'
+      +     '<label for="' + id + '-ack">' + escHtml(W.label_start) + ' <strong class="hdlw-ack-key">' + escHtml(W.label_key) + '</strong> ' + escHtml(W.label_end)
+      +       '<span class="hdlw-ack-star" aria-hidden="true">*</span><span class="hdlw-ack-sr"> ' + escHtml(W.required) + '</span></label>'
+      +     '<button type="button" class="hdlw-ack-more" id="' + id + '-ack-more" aria-expanded="false" aria-controls="' + id + '-ack-more-text">' + escHtml(W.more_button) + '<span class="hdlw-ack-chev" aria-hidden="true"></span></button>'
+      +     '<p class="hdlw-ack-more-text" id="' + id + '-ack-more-text" hidden>' + escHtml(W.more) + '</p>'
+      +   '</div>'
       + '</div>'
-      + '<button type="button" class="hdlw-ack-more" id="' + id + '-ack-more" aria-expanded="false" aria-controls="' + id + '-ack-more-text">' + escHtml(W.more_button) + '<span class="hdlw-ack-chev" aria-hidden="true"></span></button>'
-      + '<p class="hdlw-ack-more-text" id="' + id + '-ack-more-text" hidden>' + escHtml(W.more) + '</p>'
       + '</div>';
   }
 
@@ -371,24 +373,28 @@
       + '</div></div>';
   }
 
-  // Red is the status palette's error red and never the only signal (the word "Important", the star, "(required)").
+  // Red is the status palette's error red and never the only signal (the bold weight, the star, "(required)").
+  // An unticked Continue wears the form's own off look (.hdlw-cta:disabled) and does not light up on hover.
   // The information step's boxes drop the callout's teal rail for the neutral border.
   function injectAckStyles() {
     if (document.getElementById('hdlw-ack-styles')) return;
     var s = document.createElement('style');
     s.id = 'hdlw-ack-styles';
     s.textContent = '.hdlw-ack{padding:18px 28px 0;font-family:' + B.body + ';}'
-      + '.hdlw-ack-line{font-size:13px;line-height:1.5;font-weight:600;color:#dc2626;margin:0 0 10px;}'
       + '.hdlw-ack-row{display:flex;align-items:flex-start;gap:10px;}'
-      + '.hdlw-ack-row input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--hdl-accent-deep,#004F59);cursor:pointer;}'
-      + '.hdlw-ack-row label{font-size:13px;line-height:1.5;color:' + B.text + ';cursor:pointer;}'
+      + '.hdlw-ack-row input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--hdl-accent-deep,#004F59);cursor:pointer;}'
+      + '.hdlw-ack-text{flex:1;min-width:0;}'
+      + '.hdlw-ack-row label{font-size:13px;line-height:1.55;color:' + B.text + ';cursor:pointer;}'
+      + '.hdlw-ack-key{color:#dc2626;font-weight:600;}'
       + '.hdlw-ack-star{color:#dc2626;font-weight:700;margin-left:3px;}'
       + '.hdlw-ack-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}'
-      + '.hdlw-ack-more{margin:6px 0 0 30px;padding:4px 0;background:none;border:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--hdl-accent-deep,#004F59);cursor:pointer;text-decoration:underline;}'
+      + '.hdlw-ack-more{margin:0 0 0 8px;padding:2px 0;background:none;border:0;font:inherit;font-size:13px;line-height:1.55;font-weight:600;color:var(--hdl-accent-deep,#004F59);cursor:pointer;text-decoration:underline;white-space:nowrap;}'
       + '.hdlw-ack-chev{display:inline-block;width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s;}'
       + '.hdlw-ack-more[aria-expanded="true"] .hdlw-ack-chev{transform:translateY(1px) rotate(-135deg);}'
-      + '.hdlw-ack-more-text{margin:4px 0 0 30px;font-size:12.5px;line-height:1.55;color:' + B.text + ';}'
-      + '.hdlw-ack-err{margin:6px 0 0 30px;font-size:13px;line-height:1.5;color:#dc2626;}'
+      + '.hdlw-ack-more-text{margin:4px 0 0;font-size:13px;line-height:1.55;color:' + B.text + ';}'
+      + '.hdlw-ack-err{margin:6px 0 0 30px;font-size:13px;line-height:1.55;color:#dc2626;}'
+      + '.hdlw-cta[aria-disabled="true"]{opacity:0.6;cursor:default;}'
+      + '.hdlw-cta[aria-disabled="true"]:hover{background:var(--hdl-accent-deep,#004F59);border-color:var(--hdl-accent-deep,#004F59);}'
       + '.hdlw-ack input:focus-visible,.hdlw-ack-more:focus-visible{outline:2px solid var(--hdl-accent,#3d8da0);outline-offset:2px;}'
       + '.hdlw-ack-info .hdlw-callout{border-left:1px solid ' + B.border + ';border-radius:3px;}'
       + '.hdlw-ack-group{padding:2px 28px 6px;}'
@@ -1342,24 +1348,28 @@
       if (!box) return false;
       if (bad && !line) document.getElementById(id + '-ack-row').insertAdjacentHTML('afterend', '<p id="' + id + '-ack-err" role="alert" class="hdlw-ack-err">' + escHtml(cfg.safetyAck.words.needed) + '</p>');
       if (!bad && line) line.remove();
-      box.setAttribute('aria-describedby', id + '-ack-line' + (bad ? ' ' + id + '-ack-err' : ''));
-      if (bad) { box.setAttribute('aria-invalid', 'true'); box.focus(); }
-      else box.removeAttribute('aria-invalid');
+      if (bad) { box.setAttribute('aria-describedby', id + '-ack-err'); box.setAttribute('aria-invalid', 'true'); box.focus(); }
+      else { box.removeAttribute('aria-describedby'); box.removeAttribute('aria-invalid'); }
       return bad;
     }
 
     // Plan 83 — the tick is kept in answers as the lead's safety_ack; "More" opens and closes the longer text.
+    // Continue says it is off (aria-disabled) until the tick is on. Never `disabled`: a button that cannot be
+    // focused tells a keyboard or screen-reader user nothing; pressed while off, ackLine says why.
     function bindAck() {
-      var box = document.getElementById(id + '-ack'), more = document.getElementById(id + '-ack-more');
+      var box = document.getElementById(id + '-ack'), more = document.getElementById(id + '-ack-more'), next = document.getElementById(id + '-q1next');
+      function gate() { if (answers._safetyAck) next.removeAttribute('aria-disabled'); else next.setAttribute('aria-disabled', 'true'); }
       box.addEventListener('change', function () {
         if (box.checked) { answers._safetyAck = { notice: 'not_assessment', version: cfg.safetyAck.version }; ackLine(false); }
         else delete answers._safetyAck;
+        gate();
       });
       more.addEventListener('click', function () {
         var open = more.getAttribute('aria-expanded') !== 'true';
         more.setAttribute('aria-expanded', open ? 'true' : 'false');
         document.getElementById(id + '-ack-more-text').hidden = !open;
       });
+      gate();
     }
 
     // --- Q1: Age + Sex (editorial entry) ---
