@@ -266,6 +266,7 @@ check('H1 V1 total 0, V2 values: the three cells are filled', /2026|ago|Today|Ye
 const v1 = { dataset: { total: '4' }, querySelectorAll: mrow.querySelectorAll, querySelector: mrow.querySelector };
 cells.first.textContent = 'Nov 1, 2026';
 if (R.fillV2EntryCells) R.fillV2EntryCells(v1, done);
+check('H1b the column sort follows the cells shown', mrow.dataset.firstEntry === '2026-11-02 04:00:00' && mrow.dataset.lastEntry === '2026-11-03 05:00:00' && mrow.dataset.total === '3');
 check('H2 a client with V1 entries keeps V1\'s cells', cells.first.textContent === 'Nov 1, 2026');
 check('H3 enhanceMatchedRows calls it for each matched row', /fillV2EntryCells\(row, c\)/.test(take(now, 'enhanceMatchedRows')));
 

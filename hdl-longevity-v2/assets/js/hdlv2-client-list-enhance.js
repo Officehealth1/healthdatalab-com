@@ -1772,6 +1772,10 @@
     dates[0].textContent = t.first;
     dates[1].textContent = t.last;
     total.textContent = t.total;
+    // The column sort reads these (V1's sortTable): the values shown, as on a V2-only row.
+    row.dataset.firstEntry = t.firstSort;
+    row.dataset.lastEntry  = t.lastSort;
+    row.dataset.total      = t.totalSort;
   }
 
   // v0.41.7 (Bug-1) — First / Last / Total from V2 data, falling back to em-dash. "Total" = stages
@@ -1783,6 +1787,10 @@
       first: formatDate(c.v2_first_event_at) || dash,
       last:  formatDate(c.latest_event_at) || formatDate(c.last_checkin_date) || formatDate(c.v2_first_event_at) || dash,
       total: (typeof c.v2_total_stages === 'number' && c.v2_total_stages > 0) ? String(c.v2_total_stages) : dash,
+      // v0.41.12 — the sort keys V1's sortTable() reads: RAW MySQL timestamps, not the display strings.
+      firstSort: c.v2_first_event_at || '',
+      lastSort:  c.latest_event_at || c.last_checkin_date || c.v2_first_event_at || '',
+      totalSort: (typeof c.v2_total_stages === 'number') ? String(c.v2_total_stages) : '0',
     };
   }
 
@@ -4109,8 +4117,6 @@
     row.dataset.clientHash = c.email_hash || '';
     var badgeStyle = 'color:' + c.color + ';background:' + hexToRgba(c.color, 0.12) + ';border:1px solid ' + hexToRgba(c.color, 0.35) + ';';
     // v0.41.7 (Bug-1) — First / Last / Total from V2 data: v2EntryText().
-    var firstSortTs = c.v2_first_event_at || '';
-    var lastSortTs  = c.latest_event_at || c.last_checkin_date || c.v2_first_event_at || '';
     var entries    = v2EntryText(c);
     var firstEntry = entries.first;
     var lastEntry  = entries.last;
@@ -4119,12 +4125,10 @@
     // reads via $(row).data('first-entry') / .data('last-entry') / .data('total').
     // Without these, clicking the FIRST ENTRY / LAST ENTRY column header
     // produced Invalid-Date arithmetic for V2-only rows and the rows drifted
-    // randomly through the sorted list. Sort keys are RAW MySQL timestamps
-    // (matching V1 PHP's data-* attribute convention), distinct from the
-    // display strings produced by formatDate() above.
-    row.dataset.firstEntry = firstSortTs;
-    row.dataset.lastEntry  = lastSortTs;
-    row.dataset.total      = (typeof c.v2_total_stages === 'number') ? String(c.v2_total_stages) : '0';
+    // randomly through the sorted list. Sort keys: v2EntryText().
+    row.dataset.firstEntry = entries.firstSort;
+    row.dataset.lastEntry  = entries.lastSort;
+    row.dataset.total      = entries.totalSort;
     // v0.21.0 — 7 cells to match the V1 header (Client · First · Last ·
     // Total · Status · Assessment · Action). Previously 6 cells made the
     // chevron render under the Assessment column.
@@ -4904,6 +4908,7 @@
       '.hdlv2-detail-tab:hover { color:#3d8da0; }',
       '.hdlv2-detail-tab.active { color:#3d8da0; border-bottom-color:#3d8da0; }',
       '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #333; }',
+      '.hdlv2-paid-form-block { margin-top: 16px; }',
       '.hdlv2-detail-empty { padding: 24px; text-align: center; color: #888; font-size: 13px; }',
       '.hdlv2-detail-deeplink { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:8px 18px; border:1px solid #3d8da0; border-radius:24px; color:#3d8da0; text-decoration:none; font: 500 13px/1 Inter, -apple-system, sans-serif; transition: all 0.15s; }',
       '.hdlv2-detail-deeplink:hover { background:#3d8da0; color:#fff; }',
