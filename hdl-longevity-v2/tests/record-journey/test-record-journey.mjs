@@ -352,6 +352,28 @@ check('K11 switch on: the strip is one line that scrolls, short labels under a c
   && /@container \(max-width: \d+px\) \{ \.hdlv2-detail-tabs\.is-journey \.hdlv2-tab-full \{ display:none; \}/.test(now)
   && !/hdlv2-tab-short|is-journey/.test(tOff.tabStripHtml({ status: 'awaiting_consult' }, 'progress')));
 
+// A2 faults found in the walk (t7-a2-tabs.txt): the Consultation tab offered "Record consultation" before the form was
+// done; the client's check-ins showed nowhere (loadCheckins had no tab since v0.24.0).
+for (const [on, st, wantLine] of [[true, 'low_data', true], [true, 'stage3_in_progress', true], [true, 'awaiting_consult', false], [false, 'low_data', false]]) {
+  const P = page({ cfg: { record_journey: on, consultation_url: '/consult/' } });
+  const F = load(now, ['loadConsultation', 'deriveJourneyState', 'esc', 'rn'], Object.assign(P.scope, { document: textDoc }));
+  const box = { innerHTML: '' };
+  F.loadConsultation({ user_id: 5, progress_id: 9, status: st }, box);
+  const says = /No consultation yet\. It comes after the client’s Longevity Report form\./.test(box.innerHTML) && !/Record consultation/.test(box.innerHTML);
+  check('K15 switch ' + (on ? 'on' : 'off') + ', ' + st + ': ' + (wantLine ? 'one line, no button' : '"Record consultation" as today'), wantLine ? says : (!says && /Record consultation/.test(box.innerHTML)));
+}
+{
+  const P = page({ cfg: { record_journey: true } });
+  const entries = [{ type: 'checkin_summary', date: '2026-12-08 09:00:00', detail: JSON.stringify({ check_in_summary: 'Walked four days.' }) }];
+  const F = load(now, ['loadTab', 'loadProgressAll', 'loadProgress', 'loadCheckins', 'reportRecordKey', 'formatDate', 'siteTime', 'parseJSON'],
+    Object.assign(P.scope, { esc: (v) => String(v), fetchTimeline: () => Promise.resolve(entries), fetchClientRecord: () => Promise.resolve({}), fetchEffortOutcomes: () => Promise.resolve({ adherence: [], outcomes: [] }), renderProgressJourneyState: () => '' }));
+  const content = el('div'); ROOT.appendChild(content);
+  F.loadTab('progress', { user_id: 5, progress_id: 9, status: 'progress_normal', has_final_report: 1 }, content);
+  await flush();
+  check('K16 switch on: Progress shows the check-ins under a "Check-ins" heading', /Check-ins/.test(content.innerHTML) && /Walked four days\./.test(content.innerHTML));
+  check('K17 switch off: Progress is loadProgress alone, as today (source)', /tab === 'progress'\)\s*return CFG\.record_journey \? loadProgressAll\(c, box\) : loadProgress\(c, box\);/.test(take(now, 'loadTab')));
+}
+
 // Fix row (BUILD 82 deviation 4): the bulk tally says "upgraded" with the switch on.
 {
   const B = load(now, ['bulkSummary'], {}), BO = load(old, ['bulkSummary'], {});
