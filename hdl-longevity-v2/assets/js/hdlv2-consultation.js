@@ -1660,10 +1660,13 @@
     return !!ta && notesSaved !== null && ta.value.trim() !== notesSaved.trim();
   }
 
-  // The addendum box has no draft save (its button sends it and re-issues the plan): leaving warns while it holds words.
+  // The addendum box has no draft save (its button sends it and re-issues the plan): leaving warns while it holds
+  // words the server does not. A send that starts the update replaces the panel (showReportPreparing); one that
+  // writes the addendum but cannot start the update leaves the box holding words the server has (addendumSent).
+  var addendumSent = null;
   function addendumUnsent() {
     var ta = document.getElementById('hdlv2-addendum-text');
-    return !!ta && ta.value.trim() !== '';
+    return !!ta && ta.value.trim() !== '' && ta.value.trim() !== addendumSent;
   }
 
   function setNotesStatus(kind) {
@@ -1714,10 +1717,12 @@
     });
   }
 
-  // The last words when the page is hidden or left (saveNotes keeps the request alive).
+  // The last words when the page is hidden or left (saveNotes keeps the request alive). The page is hidden at every
+  // switch of tab or window, so hiding saves at once only when the last save is the gap old; sooner, the timer
+  // already set does it, and the budget holds however often the practitioner switches.
   window.addEventListener('pagehide', flushNotes);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushNotes();
+    if (document.visibilityState === 'hidden' && Date.now() - notesLastSave >= NOTES_GAP_MS) flushNotes();
   });
 
   function saveNotes(text) {
@@ -2797,6 +2802,7 @@
           handled = true;
           throw new Error('addendum failed');
         }
+        if (hasAddendum) addendumSent = noteText; // the server holds these words now: the leave guard stays quiet
         // Step 2 — kick off the regeneration (returns a job_id immediately).
         return fetch(CFG.api_base + '/save-and-update-plan', {
           method: 'POST',
