@@ -286,12 +286,13 @@
       // reset the inline edit toggle. The renderer already syncs ticks in
       // place (applyTickDiff), so refresh the live instance instead — only
       // re-mount if the instance is gone (first open / detached node).
-      var inst = content._hdlv2FpInstance;
+      // v0.49.24 (plan 82) — the instance rides on its mount node, inside the tab's own box (loadTab).
       var fpMount = content.querySelector('#hdlv2-flight-plan');
-      if (inst && typeof inst.refresh === 'function' && fpMount && fpMount.isConnected) {
+      var inst = fpMount && fpMount._hdlv2FpInstance;
+      if (inst && typeof inst.refresh === 'function' && fpMount.isConnected) {
         inst.refresh();
       } else {
-        loadFlightPlan(fresh, content);
+        loadTab('flight-plan', fresh, content);
       }
     });
   }
@@ -299,12 +300,14 @@
   // v0.47.13 — report tabs (Stage 1/2/3/Final) share the cached client
   // record; these two helpers let the poll refresher detect a real change.
   function reportRecordKey(tab) {
-    return (tab === 'stage1' || tab === 'stage2' || tab === 'stage3' || tab === 'final') ? tab : null;
+    return (tab === 'stage1' || tab === 'stage2' || tab === 'stage3' || tab === 'final' || tab === 'paid') ? tab : null;
   }
   function reportTabSig(data, tab) {
     var k = reportRecordKey(tab);
     if (!k) return null;
-    try { return JSON.stringify((data && data[k]) || null); } catch (e) { return null; }
+    // v0.49.24 (plan 82) — the paid report's tab holds the WHY and the form.
+    var part = k === 'paid' ? [data && data.stage2, data && data.stage3] : (data && data[k]);
+    try { return JSON.stringify(part || null); } catch (e) { return null; }
   }
 
   // v0.47.13 — sibling to maybeRefreshActiveFlightPlanTabs, for the report
@@ -466,10 +469,11 @@
       +   '<h3 class="hdlv2-aq-title">What needs you today</h3>'
       +   '<span class="hdlv2-aq-header-count" data-role="header-count" hidden></span>'
       +   '<a class="hdlv2-aq-alllink" href="' + esc(CFG.consultation_url || '#') + '">View all consultations &rarr;</a>'
-      +   '<div class="hdlv2-aq-freshness" data-role="freshness">Updated just now</div>'
+      // v0.49.24 (plan 82, Story 9) — no stamp and a skeleton until the first answer (updateFreshnessIndicator).
+      +   '<div class="hdlv2-aq-freshness" data-role="freshness"></div>'
       +   '<button type="button" class="hdlv2-aq-toggle" data-role="toggle" aria-expanded="true" aria-controls="hdlv2-aq-body" title="Collapse">&#9662;</button>'
       + '</div>'
-      + '<div class="hdlv2-aq-body" data-role="body" id="hdlv2-aq-body"></div>';
+      + '<div class="hdlv2-aq-body" data-role="body" id="hdlv2-aq-body">' + HDLV2Loading.skeleton('list') + '</div>';
     // v0.21.0 — insert directly inside the dashboard container, right above
     // the clients table. Previous hoist-to-Divi-ancestor left an awkward gap
     // between the banner and the "Client Management" heading it's driving.
@@ -998,6 +1002,11 @@
       // v0.49.02 (plan 14 fix C8) — a six-week block that waits for the practitioner (server flag, switch on only).
       fc_review:        { dot: '#3d8da0', label: 'Six-week Flight Plan',                         items: [], action: 'fc_review',     cls: 'fc' },
     };
+    // v0.49.24 (plan 82, Story 4) — the record names the paid report's tab, not "WHY" and "Form".
+    if (CFG.record_journey) {
+      groups.release_why.label = rn('paid', 'Full Report') + ': ready to open the form';
+      groups.awaiting_consult.label = rn('paid', 'Full Report') + ': ready to record consultation';
+    }
 
     list.forEach(function (c) {
       if (c.status === 'awaiting_why_release') groups.release_why.items.push(c);
@@ -1111,8 +1120,7 @@
     var ageStr = lead.visitor_age ? ' &middot; age ' + lead.visitor_age : '';
     var submittedAt = '';
     if (lead.created_at) {
-      var iso = String(lead.created_at).replace(' ', 'T');
-      var d = new Date(iso);
+      var d = siteTime(lead.created_at);
       if (!isNaN(d.getTime())) {
         var diffMin = Math.round((Date.now() - d.getTime()) / 60000);
         if (diffMin < 1)        submittedAt = 'just now';
@@ -1142,7 +1150,7 @@
       +   '</div>'
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + esc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + esc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Confirm</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + esc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + esc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#666;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
       +   '</div>'
       +   '<div class="hdlv2-aq-lead-detail"' + (isOpen ? '' : ' hidden') + '>' + buildPendingLeadDetailHTML(lead) + '</div>'
@@ -1228,9 +1236,11 @@
   }
 
   // { confirmed:[…], already:[…], failed:[…] }, 'confirmed' → "37 confirmed · 2 already confirmed · 1 failed". Pure.
-  function bulkSummary(tally, verb) {
-    var parts = [(tally[verb] || []).length + ' ' + verb];
-    if ((tally.already || []).length) parts.push(tally.already.length + (verb === 'confirmed' ? ' already confirmed' : ' already actioned'));
+  // word (plan 82): the word shown for verb, "upgraded" with hdlv2_ff_record_journey on; absent = verb.
+  function bulkSummary(tally, verb, word) {
+    var w = word || verb;
+    var parts = [(tally[verb] || []).length + ' ' + w];
+    if ((tally.already || []).length) parts.push(tally.already.length + (verb === 'confirmed' ? ' already ' + w : ' already actioned'));
     if ((tally.failed || []).length) parts.push(tally.failed.length + ' failed');
     return parts.join(' \u00b7 ');
   }
@@ -1239,7 +1249,7 @@
   function bulkBarHtml(total) {
     var n = Object.keys(_selectedLeads).length;
     return '<label class="hdlv2-aq-selectall"><input type="checkbox" data-aq="lead-select-all"' + (n && n === total ? ' checked' : '') + '> Select all</label>'
-      + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm hdlv2-aq-btn-bulk" data-aq="lead-confirm-selected"' + (n ? '' : ' disabled') + '>Confirm selected (' + n + ')</button>'
+      + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm hdlv2-aq-btn-bulk" data-aq="lead-confirm-selected"' + (n ? '' : ' disabled') + '>' + (CFG.record_journey ? 'Upgrade' : 'Confirm') + ' selected (' + n + ')</button>'
       + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-bulk hdlv2-aq-btn-pending-reject" data-aq="lead-reject-selected"' + (n ? '' : ' disabled') + '>Reject selected (' + n + ')</button>';
   }
 
@@ -1258,7 +1268,7 @@
         ['confirm', 'reject'].forEach(function (a) {
           var b = bar.querySelector('[data-aq="lead-' + a + '-selected"]');
           if (!b) return;
-          b.textContent = (a === 'confirm' ? 'Confirm' : 'Reject') + ' selected (' + n + ')';
+          b.textContent = (a === 'confirm' ? (CFG.record_journey ? 'Upgrade' : 'Confirm') : 'Reject') + ' selected (' + n + ')';
           b.disabled = n === 0;
         });
         if (all) all.checked = n > 0 && n === boxes().length;
@@ -1290,11 +1300,15 @@
     function ask(action) {
       var ids = Object.keys(_selectedLeads).map(Number).filter(function (id) { return id && !_queuePendingActioning[id]; });
       if (!ids.length) return;
-      var q = action === 'confirm'
-        ? 'Confirm ' + ids.length + ' leads? Each one gets their next-step email.'
-        : 'Reject ' + ids.length + ' leads? They leave your list.';
+      // v0.49.24 (plan 82, Story 2) — with hdlv2_ff_record_journey on, Confirm reads "Upgrade".
+      var up = action === 'confirm' && CFG.record_journey;
+      var q = up
+        ? 'Upgrade ' + ids.length + ' leads to the ' + rn('paid', 'Full Report') + '? Each one gets their link by email.'
+        : action === 'confirm'
+          ? 'Confirm ' + ids.length + ' leads? Each one gets their next-step email.'
+          : 'Reject ' + ids.length + ' leads? They leave your list.';
       bar.innerHTML = '<span class="hdlv2-aq-bulk-ask" role="status">' + esc(q) + '</span>'
-        + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-bulk" data-aq="bulk-yes">Yes, ' + action + ' ' + ids.length + '</button>'
+        + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-bulk" data-aq="bulk-yes">Yes, ' + (up ? 'upgrade' : action) + ' ' + ids.length + '</button>'
         + '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-bulk hdlv2-aq-btn-pending-reject" data-aq="bulk-cancel">Cancel</button>';
       var yes = bar.querySelector('[data-aq="bulk-yes"]');
       function close() {
@@ -1316,6 +1330,7 @@
 
   function runBulk(action, ids, bar) {
     var verb = action === 'confirm' ? 'confirmed' : 'rejected';
+    var word = verb === 'confirmed' && CFG.record_journey ? 'upgraded' : verb;
     var total = ids.length, done = 0;
     var tally = { already: [], failed: [] };
     tally[verb] = [];
@@ -1324,7 +1339,7 @@
     function line(text) { bar.innerHTML = '<span class="hdlv2-aq-bulk-ask" role="status">' + esc(text) + '</span>'; }
     function finish(stopMsg) {
       ids.forEach(function (id) { delete _queuePendingActioning[id]; delete _selectedLeads[id]; });
-      var msg = bulkSummary(tally, verb) + (stopMsg ? '. Stopped: ' + String(stopMsg).replace(/\.+$/, '') + '. The rest are still pending.' : '');
+      var msg = bulkSummary(tally, verb, word) + (stopMsg ? '. Stopped: ' + String(stopMsg).replace(/\.+$/, '') + '. The rest are still pending.' : '');
       line(msg);
       window.HDLV2UI.toast(msg, (stopMsg || tally.failed.length) ? 'error' : 'success');
       try { window.dispatchEvent(new CustomEvent('hdlv2:lead-actioned', { detail: { action: action, bulk: true, ts: Date.now() } })); } catch (e) {}
@@ -1333,7 +1348,7 @@
     function next() {
       if (!chunks.length) { finish(''); return; }
       var part = chunks.shift();
-      line((action === 'confirm' ? 'Confirming ' : 'Rejecting ') + Math.min(done + part.length, total) + ' of ' + total + '\u2026');
+      line((action === 'confirm' ? (CFG.record_journey ? 'Upgrading ' : 'Confirming ') : 'Rejecting ') + Math.min(done + part.length, total) + ' of ' + total + '\u2026');
       var idemKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
         ? window.crypto.randomUUID()
         : ('idem-' + Date.now() + '-' + Math.random().toString(36).slice(2));
@@ -1369,7 +1384,7 @@
     var row = btn.closest('.hdlv2-aq-item-lead');
     if (row) {
       row.querySelectorAll('button').forEach(function (b) { b.disabled = true; b.style.opacity = '0.55'; b.style.cursor = 'default'; });
-      btn.textContent = (action === 'confirm') ? 'Confirming…' : 'Rejecting…';
+      btn.textContent = (action === 'confirm') ? (CFG.record_journey ? 'Upgrading…' : 'Confirming…') : 'Rejecting…';
     }
     // v0.41.8 (Gap-4) — generate a per-click Idempotency-Key so the
     // server-side wrap() dedupes browser auto-retries / accidental
@@ -1401,6 +1416,12 @@
           row.style.transition = 'opacity 280ms';
           row.style.opacity = '0.25';
         }
+        // v0.49.24 (plan 82, Story 3) — say it worked, and whether the client's letter went.
+        if (action === 'confirm') {
+          var lead = (state.pendingLeads || []).filter(function (l) { return Number(l.id) === Number(leadId); })[0];
+          var said = upgradedMessage(lead, res.body);
+          window.HDLV2UI.toast(said[0], said[1]);
+        }
         // Realtime: the dashboard.js Pending Leads tab listens for this
         // event too, so its row count + freshness stamp also refresh.
         try {
@@ -1415,6 +1436,15 @@
         window.HDLV2UI.toast('Network error. Please try again.', "error");
         pollNow();
       });
+  }
+
+  // v0.49.24 (plan 82, Story 3) — what the practitioner reads after a lead is confirmed (upgraded), with
+  // the toast's kind. The server says email_sent false when the client's letter failed (only logged before).
+  function upgradedMessage(lead, body) {
+    var first = String((lead && lead.visitor_name) || '').trim().split(/\s+/)[0] || 'This lead';
+    if (body && body.already) return [first + ' is already a client.', 'success'];
+    if (body && body.email_sent === false) return [first + ' is now a client. Their email could not be sent: use Resend link on their row.', 'error'];
+    return [first + ' is now a client. Their link was sent.', 'success'];
   }
 
   // 0.47.48 — Stage-1 snapshot for the top-strip "View details" panel:
@@ -1459,7 +1489,9 @@
       : '<div class="hdlv2-pending-detail-empty">No Stage-1 answer detail was captured for this lead.</div>';
 
     return '<div class="hdlv2-pending-detail">'
-      + '<div class="hdlv2-pending-detail-note">Pre-confirmation lead — not yet an account. Confirm to provision the client and send their ' + rn('paid', 'Full Report') + ' link.</div>'
+      + '<div class="hdlv2-pending-detail-note">' + (CFG.record_journey
+          ? 'Not a client yet. Upgrade to create their account and send their ' + rn('paid', 'Full Report') + ' link.'
+          : 'Pre-confirmation lead — not yet an account. Confirm to provision the client and send their ' + rn('paid', 'Full Report') + ' link.') + '</div>'
       + contact + answers
       + '</div>';
   }
@@ -1472,11 +1504,13 @@
       var url = CFG.consultation_url + '?progress_id=' + encodeURIComponent(c.progress_id || 0);
       return '<a class="hdlv2-aq-btn hdlv2-aq-btn-consult" href="' + esc(url) + '">Record consultation</a>';
     }
+    // v0.49.24 (plan 82, Addendum 1 A1) — each button names a tab that exists: there is no "timeline" tab,
+    // so the record lands on the step that waits (switch on: "Open record"; off: Progress, as before).
     if (action === 'view_timeline') {
-      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">View timeline</button>';
+      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-tab="' + openingTab(c) + '" data-user-id="' + esc(c.user_id) + '">' + (CFG.record_journey ? 'Open record' : 'View timeline') + '</button>';
     }
     if (action === 'fc_review') {
-      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">Open</button>';
+      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-tab="progress" data-user-id="' + esc(c.user_id) + '">Open</button>';
     }
     return '';
   }
@@ -1523,14 +1557,14 @@
         if (!row) return;
         var expandBtn = row.querySelector('.hdlv2-expand-btn');
         if (expandBtn && expandBtn.getAttribute('aria-expanded') !== 'true') expandBtn.click();
-        // v0.21.0 — the queue button reads "View timeline" so it must land on
-        // the Timeline tab, not the default Flight Plan tab. Activate it now
-        // that the detail panel is rendered.
+        // v0.21.0 — land on the tab the button names, now that the detail panel is rendered; v0.49.24
+        // (plan 82, A1) — the button names a tab that exists, and a tab already shown is not loaded again.
+        var want = btn.getAttribute('data-tab');
         setTimeout(function () {
           var next = row.nextElementSibling;
           if (!next) return;
-          var timelineTab = next.querySelector('.hdlv2-detail-tab[data-tab="timeline"]');
-          if (timelineTab && !timelineTab.classList.contains('active')) timelineTab.click();
+          var wantTab = want && next.querySelector('.hdlv2-detail-tab[data-tab="' + want + '"]');
+          if (wantTab && !wantTab.classList.contains('current')) wantTab.click();
           next.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 150);
       });
@@ -1722,10 +1756,47 @@
     var raw = c.latest_event_at || c.last_checkin_date || c.v2_first_event_at || '';
     var ms = '';
     if (raw) {
-      var d = new Date(String(raw).replace(' ', 'T'));
+      var d = siteTime(raw);
       if (!isNaN(d.getTime())) ms = String(d.getTime());
     }
     row.dataset.stalledLast = ms;
+  }
+
+  // v0.49.24 (plan 82, Story 8) — a matched row's First / Last / Total cells, which V1 draws from its own
+  // entries: a V2 client has none, so they read "–", "N/A", "0". With V1's total 0 and V2 values in the
+  // list, the cells take the V2 values a V2-only row shows (v2EntryText). V1's total is kept on the row
+  // the first time, so a later poll still knows the row had no V1 entries.
+  function fillV2EntryCells(row, c) {
+    if (row.dataset.v1Total === undefined) row.dataset.v1Total = row.dataset.total || '';
+    if (row.dataset.v1Total !== '0') return;
+    if (!c.v2_first_event_at && !c.latest_event_at && !(c.v2_total_stages > 0)) return;
+    var t = v2EntryText(c);
+    var dates = row.querySelectorAll('td.date-cell');
+    var total = row.querySelector('td.total-cell');
+    if (dates.length !== 2 || !total) return;
+    dates[0].textContent = t.first;
+    dates[1].textContent = t.last;
+    total.textContent = t.total;
+    // The column sort reads these (V1's sortTable): the values shown, as on a V2-only row.
+    row.dataset.firstEntry = t.firstSort;
+    row.dataset.lastEntry  = t.lastSort;
+    row.dataset.total      = t.totalSort;
+  }
+
+  // v0.41.7 (Bug-1) — First / Last / Total from V2 data, falling back to em-dash. "Total" = stages
+  // completed (1-3). Last prefers latest_event_at (broadest signal — check-ins, reports, consultation
+  // activity), then last_checkin_date, then v2_first_event_at. (Moved here from buildV2OnlyRow, plan 82.)
+  function v2EntryText(c) {
+    var dash = '—';
+    return {
+      first: formatDate(c.v2_first_event_at) || dash,
+      last:  formatDate(c.latest_event_at) || formatDate(c.last_checkin_date) || formatDate(c.v2_first_event_at) || dash,
+      total: (typeof c.v2_total_stages === 'number' && c.v2_total_stages > 0) ? String(c.v2_total_stages) : dash,
+      // v0.41.12 — the sort keys V1's sortTable() reads: RAW MySQL timestamps, not the display strings.
+      firstSort: c.v2_first_event_at || '',
+      lastSort:  c.latest_event_at || c.last_checkin_date || c.v2_first_event_at || '',
+      totalSort: (typeof c.v2_total_stages === 'number') ? String(c.v2_total_stages) : '0',
+    };
   }
 
   function enhanceMatchedRows(list) {
@@ -1746,6 +1817,7 @@
       }
       row.dataset.status = c.status || '';
       stampStalledAttrs(row, c);
+      fillV2EntryCells(row, c);
       // v0.47.14 — matched rows (V1 server-rendered + a live V2 record) were
       // left with ONLY V1's .delete-client-btn, whose AJAX handler soft-deletes
       // the V1 link table but never stamps hdlv2_form_progress.deleted_at. The
@@ -1930,7 +2002,7 @@
     var dots = deriveJourneyState(c);
     var wrap = document.createElement('span');
     wrap.className = 'hdlv2-mini-stages';
-    wrap.title = 'Stage 1 · ' + rn('paid', 'Full Report') + ' · WHY · ' + rn('paid', 'Full Report') + ' · form · Consultation · Final · Weekly Flight Plan';
+    wrap.title = 'Stage 1 · ' + rn('paid', 'Full Report') + ' · WHY · ' + rn('paid', 'Full Report') + ' · form · Consultation · ' + (CFG.record_journey ? rn('consultation', 'Trajectory Plan') : 'Final') + ' · Weekly Flight Plan';
     // Hash for reconcileRows() so idle polls don't re-render the strip.
     wrap.setAttribute('data-state-hash', (c.status || '') + '|' + (c.has_final_report ? '1' : '0'));
     var html = '';
@@ -1982,11 +2054,14 @@
   // Mirrors the status-aware text in the journey ribbon at the panel head.
   function stepLabel(c) {
     var st = c && c.status;
+    // v0.49.24 (plan 82, Story 4) — with hdlv2_ff_record_journey on, the WHY and the form are the paid report.
+    var why  = CFG.record_journey ? rn('paid', 'Full Report') : 'WHY';
+    var form = CFG.record_journey ? rn('paid', 'Full Report') : 'Form';
     switch (st) {
       case 'not_started':          return 'Stage 1';
-      case 'low_data':             return 'WHY';
-      case 'awaiting_why_release': return 'WHY';
-      case 'stage3_in_progress':   return 'Form';
+      case 'low_data':             return why;
+      case 'awaiting_why_release': return why;
+      case 'stage3_in_progress':   return form;
       case 'awaiting_consult':     return 'Consult';
       case 'active':
       case 'progress_normal':      return 'Plan';
@@ -2071,9 +2146,17 @@
   // then re-fetch the (now cached) URL through the same ownership-checked route.
   function fnReset(btn) { btn.classList.remove('is-loading'); btn.disabled = false; }
 
+  // v0.49.24 (plan 82, Story 1) — a Flight Notes job still being made, by client, so the tab can be left
+  // and come back to: the wait resumes on the new button (fnResume) and the file still arrives.
+  var _fnJobs = {};
+
   function fnError(btn, msg) {
     fnReset(btn);
-    if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') {
+    // v0.49.24 (plan 82) — the failure stays on the card, in its status line, until the next press.
+    var line = btn.parentNode && btn.parentNode.querySelector('.hdlv2-fn-status');
+    if (line) {
+      line.textContent = msg;
+    } else if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') {
       window.HDLV2UI.toast(msg, 'error');
     } else {
       window.alert(msg);
@@ -2110,8 +2193,9 @@
   }
 
   function fnPollJob(c, btn, jobId, startedAt) {
-    if (!btn.isConnected) return; // panel torn down — stop cleanly
+    if (!btn.isConnected) return; // tab left or panel torn down: stop; _fnJobs keeps the job for fnResume
     if (Date.now() - startedAt > 3 * 60 * 1000) {
+      delete _fnJobs[c.user_id];
       fnError(btn, 'The flight notes are taking longer than expected. Please try again in a moment.');
       return;
     }
@@ -2124,6 +2208,7 @@
           setTimeout(function () { fnPollJob(c, btn, jobId, startedAt); }, 2500);
           return;
         }
+        delete _fnJobs[c.user_id];
         if (job.status === 'completed') { fnFetchAndDownload(c, btn); return; }
         fnError(btn, 'The flight notes could not be generated. Please try again.');
       })
@@ -2134,6 +2219,12 @@
     if (btn.classList.contains('is-loading')) return;
     btn.classList.add('is-loading');
     btn.disabled = true;
+    var line = btn.parentNode && btn.parentNode.querySelector('.hdlv2-fn-status');
+    if (line) line.textContent = '';
+    // v0.49.24 (plan 82 walk, step 6) — the wait is noted before the first answer, so a practitioner who leaves
+    // the tab and comes back while it is on its way sees "Preparing PDF…", and the answer lands on that button.
+    _fnJobs[c.user_id] = { startedAt: Date.now(), btn: btn };
+    var cur = function () { var j = _fnJobs[c.user_id]; return (j && j.btn) || btn; };
     fetch(CFG.api_base + '/flight-notes/pdf?client_id=' + encodeURIComponent(c.user_id), {
       headers: { 'X-WP-Nonce': CFG.nonce },
       credentials: 'same-origin',
@@ -2141,17 +2232,35 @@
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }, function () { return { ok: r.ok, j: null }; }); })
       .then(function (res) {
-        if (!res.j) { fnError(btn, 'Could not prepare the flight notes PDF.'); return; }
-        if (res.ok && res.j.pdf_url) { fnTriggerDownload(res.j); fnReset(btn); return; } // instant cache hit
-        if (res.ok && res.j.queued && res.j.job_id) { fnPollJob(c, btn, res.j.job_id, Date.now()); return; }
-        fnError(btn, res.j.message || 'Could not prepare the flight notes PDF.');
+        var b = cur();
+        if (res.ok && res.j && res.j.queued && res.j.job_id) {
+          _fnJobs[c.user_id] = { jobId: res.j.job_id, startedAt: Date.now() };
+          fnPollJob(c, b, res.j.job_id, Date.now());
+          return;
+        }
+        delete _fnJobs[c.user_id];
+        if (!res.j) { fnError(b, 'Could not prepare the flight notes PDF.'); return; }
+        if (res.ok && res.j.pdf_url) { fnTriggerDownload(res.j); fnReset(b); return; } // instant cache hit
+        fnError(b, res.j.message || 'Could not prepare the flight notes PDF.');
       })
-      .catch(function () { fnError(btn, 'Network error preparing the PDF.'); });
+      .catch(function () { var b = cur(); delete _fnJobs[c.user_id]; fnError(b, 'Network error preparing the PDF.'); });
+  }
+
+  // v0.49.24 (plan 82, Story 1) — back on the tab while its job is still being made: the new button shows
+  // "Preparing PDF…" and takes over the wait.
+  function fnResume(c, btn) {
+    var job = _fnJobs[c.user_id];
+    if (!job) return;
+    btn.classList.add('is-loading');
+    btn.disabled = true;
+    if (!job.jobId) { job.btn = btn; return; } // the first answer is still on its way: it lands on this button
+    fnPollJob(c, btn, job.jobId, job.startedAt);
   }
 
   function buildDetailPanel(c) {
     var panel = document.createElement('div');
-    panel.className = 'hdlv2-detail-panel';
+    // v0.49.24 (plan 82, A3) — "is-journey" scopes the compact empty states and cards to the switch.
+    panel.className = 'hdlv2-detail-panel' + (CFG.record_journey ? ' is-journey' : '');
     // v0.35.4 — tag the panel with the client's user_id so realtime
     // refreshers (pollNow → maybeRefreshActiveFlightPlanTabs) can map a
     // mounted panel back to a fresh client object from state.clients
@@ -2172,9 +2281,9 @@
     // v0.41.19 — journey ribbon in the head + snapshot strip above tabs
     // + per-tab status dot. All data driven by deriveJourneyState(c) so
     // a single source of truth governs every visual stage indicator.
-    var dots          = deriveJourneyState(c);
     var headPill      = '<span class="hdlv2-detail-status-pill" style="color:' + (c.color || '#94a3b8') + ';background:' + hexToRgba(c.color || '#94a3b8', 0.12) + ';border:1px solid ' + hexToRgba(c.color || '#94a3b8', 0.35) + ';">' + esc(c.label || c.status || '') + '</span>';
     var snapshotShell = renderSnapshotShell();
+    var open          = openingTab(c);
 
     panel.innerHTML = [
       // Head — name, email, status pill, Flight Notes button on one line.
@@ -2192,40 +2301,26 @@
       actionBanner,
       // 4-tile KPI snapshot — fills async once client-record + effort-outcomes resolve.
       snapshotShell,
-      // v0.24.0 — tab strip reordered to match client journey (Matthew E1):
-      // Progress (default landing — current state) → Stage 1 → Stage 2 →
-      // Stage 3 → Consultation → Final → Flight Plan.
       // v0.41.19 — each tab carries a tiny status dot (done/active/pending)
-      // so the journey is readable without clicking.
-      '<nav class="hdlv2-detail-tabs" role="tablist">',
-      tabHtml('progress',     'Progress',      ''),
-      '<span class="hdlv2-detail-tab-sep" aria-hidden="true"></span>',
-      tabHtml('stage1',       'Stage 1',       dots[0]),
-      tabHtml('stage2',       'WHY',       dots[1]),
-      tabHtml('stage3',       'Form',       dots[2]),
-      '<span class="hdlv2-detail-tab-sep" aria-hidden="true"></span>',
-      // B10 — Flight Notes is a journey tab BEFORE Consultation (was a head
-      // button). v0.46.48 — its dot mirrors the Stage-3 gate that
-      // loadFlightNotes + GET /flight-notes/pdf already enforce: teal check
-      // once Stage 3 is done (notes available), empty pending circle before.
-      tabHtml('flight-notes', 'Flight Notes',  dots[2] === 'done' ? 'done' : 'pending'),
-      tabHtml('consultation', 'Consultation',  dots[3]),
-      tabHtml('final',        'Final',         dots[4]),
-      tabHtml('flight-plan',  'Weekly Flight Plan',   dots[5]),
-      '</nav>',
+      // so the journey is readable without clicking. The tabs: recordTabs().
+      tabStripHtml(c, open),
       '<div class="hdlv2-detail-content" data-tab-content></div>',
     ].join('');
 
-    // Mark the Progress tab as currently selected (separate from journey state).
-    var progressTab = panel.querySelector('.hdlv2-detail-tab[data-tab="progress"]');
-    if (progressTab) progressTab.classList.add('current');
+    // Mark the opened tab as currently selected (separate from journey state).
+    var openTab = panel.querySelector('.hdlv2-detail-tab[data-tab="' + open + '"]');
+    if (openTab) openTab.classList.add('current');
 
     var tabs = panel.querySelectorAll('.hdlv2-detail-tab');
     var content = panel.querySelector('[data-tab-content]');
     tabs.forEach(function (t) {
       t.addEventListener('click', function () {
-        tabs.forEach(function (x) { x.classList.remove('current'); });
+        tabs.forEach(function (x) {
+          x.classList.remove('current');
+          if (CFG.record_journey) x.setAttribute('aria-selected', 'false');
+        });
         t.classList.add('current');
+        if (CFG.record_journey) t.setAttribute('aria-selected', 'true');
         loadTab(t.dataset.tab, c, content);
       });
     });
@@ -2235,8 +2330,9 @@
       releaseBtn.addEventListener('click', function () { releaseWhy(c, releaseBtn, panel); });
     }
 
-    // v0.24.0 — default landing tab is Progress (was Flight Plan).
-    loadTab('progress', c, content);
+    // v0.24.0 — default landing tab is Progress (was Flight Plan); v0.49.24 (plan 82) — with
+    // hdlv2_ff_record_journey on, the client's current step (openingTab).
+    loadTab(open, c, content);
     // v0.41.19 — fire-and-forget snapshot hydration. Both fetches are cached
     // on the client object, so subsequent tab clicks (Progress, Stage 1/3)
     // reuse the same in-flight or resolved promise — net zero extra requests.
@@ -2335,10 +2431,57 @@
     });
   }
 
+  // v0.49.24 (plan 82, Story 4) — the record's tabs, one row each: key (loadTab routes it), label, journey
+  // dot; null is a divider. Switch off (hdlv2_ff_record_journey): today's eight, order and words (v0.24.0,
+  // Matthew E1; B10 put Flight Notes before Consultation, its dot following the form's). On: the client's
+  // journey (Matthew, 2026-12-10), the paid report's WHY and form in one tab (loadPaid), done when both are.
+  function recordTabs(c) {
+    var d = deriveJourneyState(c);
+    var notes = d[2] === 'done' ? 'done' : 'pending';
+    if (!CFG.record_journey) {
+      return [['progress', 'Progress', ''], null,
+        ['stage1', 'Stage 1', d[0]], ['stage2', 'WHY', d[1]], ['stage3', 'Form', d[2]], null,
+        ['flight-notes', 'Flight Notes', notes], ['consultation', 'Consultation', d[3]], ['final', 'Final', d[4]], ['flight-plan', 'Weekly Flight Plan', d[5]]];
+    }
+    var paid = (d[1] === 'done' && d[2] === 'done') ? 'done' : ((d[1] === 'active' || d[2] === 'active') ? 'active' : 'pending');
+    // Addendum 1 A4 — the label a long tab shows where the strip is narrow: the class's name without its last
+    // word "Report" ("Longevity", "Comprehensive"; none with the names switch off), and "Weekly plan". Its
+    // title and aria-label keep the full name.
+    var SHORT_TAB = { paid: rn('paid', '').replace(/ Report$/, ''), final: rn('consultation', '').replace(/ Report$/, ''), 'flight-plan': 'Weekly plan' };
+    return [['stage1', 'Stage 1', d[0]],
+      ['paid', rn('paid', 'Full Report'), paid],
+      ['flight-notes', 'Flight Notes', notes], ['consultation', 'Consultation', d[3]],
+      ['final', rn('consultation', 'Trajectory Plan'), d[4]],
+      ['flight-plan', 'Weekly Flight Plan', d[5]], null, ['progress', 'Progress', '']].map(function (t) {
+        return t && SHORT_TAB[t[0]] ? t.concat(SHORT_TAB[t[0]]) : t;
+      });
+  }
+
+  // v0.49.24 (plan 82, Story 4) — the strip; with the switch on each tab is role="tab" and aria-selected, and
+  // the strip is one line (A4: is-journey, short labels when it is narrow).
+  function tabStripHtml(c, open) {
+    var on = !!CFG.record_journey;
+    return '<nav class="hdlv2-detail-tabs' + (on ? ' is-journey' : '') + '" role="tablist">'
+      + recordTabs(c).map(function (t) {
+          return t ? tabHtml(t[0], t[1], t[2], on ? t[0] === open : undefined, t[3]) : '<span class="hdlv2-detail-tab-sep" aria-hidden="true"></span>';
+        }).join('')
+      + '</nav>';
+  }
+
+  // v0.49.24 (plan 82, Story 4) — the tab a record opens on: switch on, the current step (Progress when
+  // there is none); off, Progress, as before.
+  function openingTab(c) {
+    if (!CFG.record_journey) return 'progress';
+    var step = recordTabs(c).filter(function (t) { return t && t[2] === 'active'; })[0];
+    return step ? step[0] : 'progress';
+  }
+
   // v0.41.19 — single source of truth for tab markup. The status arg is one
   // of 'active' (current selected tab), 'done', 'pending' (journey state), or
   // 'active-stage' (the workflow's current step — amber pulse).
-  function tabHtml(tabKey, label, journeyState) {
+  // selected (plan 82): true/false adds role="tab" and aria-selected; undefined leaves both out.
+  // short (plan 82, A4): a shorter label shown when the strip is narrow; absent = the label alone.
+  function tabHtml(tabKey, label, journeyState, selected, short) {
     // B-series — per-tab status indicator is now the SINGLE progress display
     // (the head journey ribbon was removed). State comes from deriveJourneyState
     // → c.status → calculate_status. Icon + aria-label, never colour alone:
@@ -2355,9 +2498,10 @@
     else if (journeyState === 'pending') { statusWord = 'pending'; }
     var aria = statusWord ? esc(label + ', ' + statusWord) : esc(label);
     var dot  = statusWord ? '<span class="' + dotClass + '" aria-hidden="true">' + glyph + '</span>' : '';
-    return '<button type="button" class="hdlv2-detail-tab" data-tab="' + tabKey + '" title="' + aria + '" aria-label="' + aria + '">'
+    var tabRole = selected === undefined ? '' : ' role="tab" aria-selected="' + (selected ? 'true' : 'false') + '"';
+    return '<button type="button" class="hdlv2-detail-tab" data-tab="' + tabKey + '"' + tabRole + ' title="' + aria + '" aria-label="' + aria + '">'
       + dot
-      + esc(label)
+      + (short ? '<span class="hdlv2-tab-full">' + esc(label) + '</span><span class="hdlv2-tab-short" aria-hidden="true">' + esc(short) + '</span>' : esc(label))
       + '</button>';
   }
 
@@ -2472,11 +2616,13 @@
   function renderSnapshotShell() {
     // 4 tiles rendered as skeletons until mountSnapshot() resolves.
     // Labels are static so they read correctly even before data arrives.
+    // v0.49.24 (plan 82, A2) — a real skeleton, not "—", until the answer.
+    var sk = HDLV2Loading.skeleton('inline');
     return '<div class="hdlv2-detail-snapshot" data-snapshot-mount>'
-      + snapshotTile('rate',     'Rate of Ageing', '—', '')
-      + snapshotTile('adh',      'Adherence',      '—', '')
-      + snapshotTile('weeks',    'Weeks active',   '—', '')
-      + snapshotTile('next',     'Next milestone', '—', '')
+      + snapshotTile('rate',     'Rate of Ageing', sk, '')
+      + snapshotTile('adh',      'Adherence',      sk, '')
+      + snapshotTile('weeks',    'Weeks active',   sk, '')
+      + snapshotTile('next',     'Next milestone', sk, '')
       + '</div>';
   }
 
@@ -2510,9 +2656,13 @@
       }
     });
 
+    // v0.49.24 (plan 82, A3) — a tile that gets a value carries it in data-value (the chip's words); a
+    // failed request keeps the four tiles so A2's "Could not load" shows.
+    var failed = false;
+
     // 1) Rate of Ageing — prefer Stage 3 (full calc), fall back to Stage 1
     //    (9-question quick rate). Static after first paint per expand.
-    fetchClientRecord(c).then(function (data) {
+    var rateDone = fetchClientRecord(c).then(function (data) {
       var rate = null, source = '';
       if (data) {
         if (data.stage3 && typeof data.stage3.rate === 'number') {
@@ -2527,22 +2677,34 @@
       var sub = tile.querySelector('.hdlv2-snap-tile-sub');
       if (rate !== null) {
         val.innerHTML = rate.toFixed(2) + '<span class="hdlv2-snap-tile-unit">×</span>';
+        tile.setAttribute('data-value', rate.toFixed(2) + '×');
         // Faster/slower/average comparable to 1.00 baseline.
         var verdict = rate > 1.05 ? 'Faster than baseline' : rate < 0.95 ? 'Slower than baseline' : 'On baseline';
         sub.innerHTML = esc(source + ' · ' + verdict);
       } else {
         val.textContent = '—';
-        sub.textContent = c.status === 'not_started' ? 'No Stage 1 yet' : 'Pending';
+        // v0.49.24 (plan 82, A2) — a record that exists but did not answer says so.
+        if (!data && c.progress_id) failed = true;
+        sub.textContent = (!data && c.progress_id) ? 'Could not load' : (c.status === 'not_started' ? 'No Stage 1 yet' : 'Pending');
       }
     });
 
     // 2-4) Adherence / Weeks active / Next milestone — fetch effort-outcomes
     //      once per expand and derive all three from the same payload.
-    fetchEffortOutcomes(c).then(function (eo) {
+    var effortDone = fetchEffortOutcomes(c).then(function (eo) {
       var adhTile   = mount.querySelector('[data-snap="adh"]');
       var weeksTile = mount.querySelector('[data-snap="weeks"]');
       var nextTile  = mount.querySelector('[data-snap="next"]');
-      if (!eo) return;
+      if (!eo) {
+        // v0.49.24 (plan 82, A2) — a failed request says so; no tile is left on its skeleton.
+        failed = true;
+        [adhTile, weeksTile, nextTile].forEach(function (t) {
+          if (!t) return;
+          t.querySelector('.hdlv2-snap-tile-value').textContent = '—';
+          t.querySelector('.hdlv2-snap-tile-sub').textContent = 'Could not load';
+        });
+        return;
+      }
       var adherence = (eo && eo.adherence) || [];
 
       if (adhTile) {
@@ -2551,6 +2713,7 @@
         if (adherence.length) {
           var last = adherence[adherence.length - 1];
           aVal.innerHTML = (last.overall|0) + '<span class="hdlv2-snap-tile-unit">% · Wk ' + (last.week_number|0) + '</span>';
+          adhTile.setAttribute('data-value', (last.overall|0) + '% · Wk ' + (last.week_number|0));
           aSub.textContent = 'Movement ' + (last.movement|0) + ' · Nutrition ' + (last.nutrition|0) + ' · Key ' + (last.key_action|0);
         } else {
           aVal.textContent = '—';
@@ -2564,13 +2727,16 @@
         if (adherence.length) {
           var latestWeek = adherence[adherence.length - 1].week_number || adherence.length;
           wVal.innerHTML = latestWeek + '<span class="hdlv2-snap-tile-unit">/12</span>';
+          weeksTile.setAttribute('data-value', latestWeek + '/12');
           wSub.textContent = 'Plan in week ' + latestWeek;
         } else if (c.has_final_report) {
           wVal.innerHTML = '0<span class="hdlv2-snap-tile-unit">/12</span>';
+          weeksTile.setAttribute('data-value', '0/12');
           wSub.textContent = 'Plan delivered · awaiting first tick';
         } else {
           wVal.textContent = 'Pre-plan';
-          wSub.textContent = c.status === 'awaiting_consult' ? 'Form complete · consult pending' : 'Plan not generated';
+          // v0.49.24 (plan 82, A4) — the step is the paid report, not "Form", with the switch on.
+          wSub.textContent = c.status === 'awaiting_consult' ? (CFG.record_journey ? rn('paid', 'Full Report') + ' done' : 'Form complete') + ' · consult pending' : 'Plan not generated';
         }
       }
 
@@ -2582,15 +2748,37 @@
           var togo  = Math.max(0, 12 - wk);
           nVal.innerHTML = '<span class="hdlv2-snap-tile-next-line">Quarterly</span><span class="hdlv2-snap-tile-next-line">reassessment</span>';
           nSub.textContent = togo > 0 ? ('Week 12 · in ' + togo + ' week' + (togo === 1 ? '' : 's')) : 'Reassessment due now';
+          nextTile.setAttribute('data-value', 'Quarterly reassessment');
         } else if (c.has_final_report) {
           nVal.innerHTML = '<span class="hdlv2-snap-tile-next-line">Quarterly</span><span class="hdlv2-snap-tile-next-line">reassessment</span>';
           nSub.textContent = 'Week 12 · in 12 weeks';
+          nextTile.setAttribute('data-value', 'Quarterly reassessment');
         } else {
           nVal.textContent = '—';
           nSub.textContent = 'Set by ' + rn('consultation', 'Final report');
         }
       }
     });
+
+    if (CFG.record_journey) {
+      Promise.all([rateDone, effortDone]).then(function () { if (!failed) compactSnapshot(mount, panel); });
+    }
+  }
+
+  // v0.49.24 (plan 82, A3, the planner's change) — only the tiles with a value are drawn. Fewer than two: no tile
+  // row; the one value sits beside the client's name in the page's chip, its small line as the title.
+  function compactSnapshot(mount, panel) {
+    var tiles = [].slice.call(mount.querySelectorAll('.hdlv2-snap-tile'));
+    var kept = tiles.filter(function (t) { return t.hasAttribute('data-value'); });
+    tiles.forEach(function (t) { if (!t.hasAttribute('data-value')) t.remove(); });
+    if (kept.length >= 2) return;
+    mount.remove();
+    var name = panel.querySelector('.hdlv2-detail-head-id strong');
+    if (!kept.length || !name) return;
+    var label = kept[0].querySelector('.hdlv2-snap-tile-label').textContent;
+    name.insertAdjacentHTML('afterend', '<span class="hdlv2-progress-next-chip" data-snap-chip title="'
+      + attrEsc(kept[0].querySelector('.hdlv2-snap-tile-sub').textContent) + '">'
+      + esc(label.charAt(0) + label.slice(1).toLowerCase() + ' ' + kept[0].getAttribute('data-value')) + '</span>');
   }
 
   // v0.41.19 — per-client cached fetch for /effort-outcomes. Mirrors the
@@ -2653,7 +2841,7 @@
         var banner = panel.querySelector('.hdlv2-action-banner');
         if (banner) {
           banner.classList.add('hdlv2-action-banner-done');
-          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>WHY released</strong><span>Client has been emailed the link to the ' + rn('paid', 'Full Report') + ' form.</span></div>';
+          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>' + (CFG.record_journey ? rn('paid', 'Full Report') + ' form opened' : 'WHY released') + '</strong><span>Client has been emailed the link to the ' + rn('paid', 'Full Report') + ' form.</span></div>';
         }
         c.status = 'stage3_in_progress';
         c.label = rn('paid', 'Full Report') + ' form in progress';
@@ -2667,24 +2855,63 @@
   }
 
   function loadTab(tab, c, target) {
-    target.innerHTML = HDLV2Loading.skeleton('tab');
+    // v0.49.24 (plan 82, Story 1) — each load draws into its own box. The next load replaces the box, so
+    // a loader whose answer comes after the practitioner moved on writes into a box no longer on the page.
+    var box = document.createElement('div');
+    target.innerHTML = '';
+    target.appendChild(box);
+    box.innerHTML = HDLV2Loading.skeleton('tab');
     // v0.47.13 — stamp the rendered report-tab signature (from the SAME
     // cached record the loader renders from) so the poll refresher
     // (maybeRefreshActiveReportTabs) re-renders only on a genuine change.
     if (reportRecordKey(tab)) {
-      fetchClientRecord(c).then(function (data) { target._reportSig = reportTabSig(data, tab); });
+      fetchClientRecord(c).then(function (data) { if (box.parentNode === target) target._reportSig = reportTabSig(data, tab); });
     }
     // v0.24.0 — journey-order routing. Stage 1/2/3/Final share one cached
     // /dashboard/client-record/{progress_id} fetch, so switching between
     // them is instant after first hit.
-    if (tab === 'progress')      return loadProgress(c, target);
-    if (tab === 'stage1')        return loadStage1(c, target);
-    if (tab === 'stage2')        return loadStage2(c, target);
-    if (tab === 'stage3')        return loadStage3(c, target);
-    if (tab === 'flight-notes')  return loadFlightNotes(c, target);
-    if (tab === 'consultation')  return loadConsultation(c, target);
-    if (tab === 'final')         return loadFinal(c, target);
-    if (tab === 'flight-plan')   return loadFlightPlan(c, target);
+    if (tab === 'progress')      return CFG.record_journey ? loadProgressAll(c, box) : loadProgress(c, box);
+    if (tab === 'stage1')        return loadStage1(c, box);
+    if (tab === 'paid')          return loadPaid(c, box);
+    if (tab === 'stage2')        return loadStage2(c, box);
+    if (tab === 'stage3')        return loadStage3(c, box);
+    if (tab === 'flight-notes')  return loadFlightNotes(c, box);
+    if (tab === 'consultation')  return loadConsultation(c, box);
+    if (tab === 'final')         return loadFinal(c, box);
+    if (tab === 'flight-plan')   return loadFlightPlan(c, box);
+  }
+
+  // v0.49.24 (plan 82, Story 4) — the paid report's tab: the WHY block above the form block, each drawn
+  // by its own tab's loader, unchanged inside.
+  function loadPaid(c, target) {
+    target.innerHTML = '';
+    var why = document.createElement('div');
+    var form = document.createElement('div');
+    form.className = 'hdlv2-paid-form-block';
+    target.appendChild(why);
+    target.appendChild(form);
+    why.innerHTML = HDLV2Loading.skeleton('tab');
+    form.innerHTML = HDLV2Loading.skeleton('tab');
+    loadStage2(c, why);
+    loadStage3(c, form);
+  }
+
+  // v0.49.24 (plan 82, Addendum 1 A2) — the client's check-ins had no tab since v0.24.0 (loadCheckins was left
+  // unrouted): with the switch on they sit under Progress, drawn by their own loader.
+  function loadProgressAll(c, target) {
+    target.innerHTML = '';
+    var prog = document.createElement('div');
+    var checkins = document.createElement('div');
+    checkins.className = 'hdlv2-paid-form-block';
+    target.appendChild(prog);
+    target.appendChild(checkins);
+    prog.innerHTML = HDLV2Loading.skeleton('tab');
+    checkins.innerHTML = '<h4 class="hdlv2-progress-card-title">Check-ins</h4>';
+    var list = document.createElement('div');
+    checkins.appendChild(list);
+    list.innerHTML = HDLV2Loading.skeleton('inline');
+    loadProgress(c, prog);
+    loadCheckins(c, list);
   }
 
   // v0.24.0 — single cached fetcher for the four journey-stage tabs. Each
@@ -3155,7 +3382,7 @@
         +   '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
         +   '<div class="hdlv2-dl-doc-body">'
         +     '<span class="hdlv2-dl-doc-title">' + rn('consultation', 'Trajectory Plan') + '</span>'
-        +     '<span class="hdlv2-dl-doc-meta">Final client report &middot; Generated ' + esc(formatDate(f.generated_at)) + '</span>'
+        +     '<span class="hdlv2-dl-doc-meta">' + (CFG.record_journey ? 'Client copy' : 'Final client report') + ' &middot; Generated ' + esc(formatDate(f.generated_at)) + '</span>'
         +     (f.pdf_url ? '' : '<span class="hdlv2-dl-doc-meta">The PDF has been emailed to ' + esc(c.name || 'the client') + ' and to you.</span>')
         +   '</div>'
         +   (f.pdf_url
@@ -3172,7 +3399,7 @@
   // cached PDFMonkey URL on a transient hit (md5 of payload + AI inputs),
   // job + poll only on a genuine data change. No new generation logic, no
   // new Claude path. fnPollJob stops cleanly if the tab is switched away
-  // mid-poll (btn.isConnected).
+  // mid-poll (btn.isConnected); coming back resumes the wait (fnResume).
   function loadFlightNotes(c, target) {
     if (deriveJourneyState(c)[2] !== 'done') {
       target.innerHTML = '<div class="hdlv2-detail-empty">Flight Notes are prepared once the ' + rn('paid', 'Full Report') + ' form is complete.</div>';
@@ -3189,6 +3416,7 @@
       +   '<div class="hdlv2-dl-doc-body">'
       +     '<span class="hdlv2-dl-doc-title">Flight Consultation Notes</span>'
       +     '<span class="hdlv2-dl-doc-meta">5-page print aid for your consultation &middot; re-uses the prepared PDF, regenerates only if the client&rsquo;s data changed</span>'
+      +     '<span class="hdlv2-fn-status" role="status" aria-live="polite"></span>'
       +   '</div>'
       +   '<button type="button" class="hdlv2-fn-btn hdlv2-fn-btn--solid" title="Download this client\'s FLIGHT consultation notes (PDF)" aria-label="Download ' + esc(c.name) + ' flight consultation notes">'
       +     '<span class="hdlv2-fn-content">' + flightNotesIconSVG() + '<span class="hdlv2-fn-label">Download PDF</span></span>'
@@ -3199,6 +3427,7 @@
     var btn = target.querySelector('.hdlv2-fn-btn');
     if (btn) {
       btn.addEventListener('click', function () { downloadFlightNotes(c, btn); });
+      fnResume(c, btn);
     }
   }
 
@@ -3276,6 +3505,8 @@
     var fpInstance = window.HDLV2_FlightPlan.mount(mountEl, {
       editable_controls: true,
       suppress_download: true,
+      // v0.49.24 (plan 82, Story 5) — the empty state speaks to the practitioner (hdlv2_ff_record_journey).
+      for_practitioner: !!CFG.record_journey,
       cfg: {
         api_base: CFG.api_base + '/flight-plan',
         nonce: CFG.nonce,
@@ -3284,7 +3515,7 @@
     });
     // v0.46.60 — keep a handle so the digest poll can refresh in place
     // (see maybeRefreshActiveFlightPlanTabs) rather than re-mounting.
-    target._hdlv2FpInstance = fpInstance;
+    mountEl._hdlv2FpInstance = fpInstance;
     renderFlightPlanToolbar(c, fpeBar, function () { return fpInstance; });
   }
 
@@ -3345,7 +3576,10 @@
     // (Rule-0). v1 = launch-link only (embedded capture is Phase 2).
     var iris = irisConsultationHtml(c);
     var html;
-    if (!c.progress_id) {
+    // v0.49.24 (plan 82, A2) — switch on: before the form is done there is nothing to record yet; say what comes first.
+    if (CFG.record_journey && c.progress_id && !c.has_final_report && deriveJourneyState(c)[2] !== 'done') {
+      html = '<div class="hdlv2-detail-empty">No consultation yet. It comes after the client’s ' + rn('paid', 'Full Report') + ' form.</div>';
+    } else if (!c.progress_id) {
       html = '<div class="hdlv2-detail-empty">No consultation record yet. The client needs to complete the ' + rn('paid', 'Full Report') + ' form first.</div>';
     } else {
       var url = CFG.consultation_url + '?progress_id=' + c.progress_id;
@@ -3678,8 +3912,9 @@
         var outcomes  = data.outcomes  || [];
 
         if (!adherence.length && !outcomes.length) {
+          // v0.49.24 (plan 82, A3) — with the record switch on, the title runs on the line of its sentence.
           target.innerHTML = '<div class="hdlv2-detail-empty">'
-            + '<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet.</strong>'
+            + (CFG.record_journey ? '<strong>No progress data yet.</strong> ' : '<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet.</strong>')
             + 'Charts populate once the client receives their first Flight Plan and ticks at least one box.'
             + '</div>';
           return;
@@ -3967,28 +4202,20 @@
     var row = document.createElement('tr');
     row.className = 'client-row hdlv2-v2-only-row';
     row.dataset.clientHash = c.email_hash || '';
-    var dash = '—';
     var badgeStyle = 'color:' + c.color + ';background:' + hexToRgba(c.color, 0.12) + ';border:1px solid ' + hexToRgba(c.color, 0.35) + ';';
-    // v0.41.7 (Bug-1) — populate First / Last / Total from V2 data when
-    // available, falling back to em-dash. "Total" = stages completed (1-3).
-    // Last Entry prefers latest_event_at (broadest signal — check-ins,
-    // reports, consultation activity) and falls back to last_checkin_date
-    // then v2_first_event_at, then dash.
-    var firstSortTs = c.v2_first_event_at || '';
-    var lastSortTs  = c.latest_event_at || c.last_checkin_date || c.v2_first_event_at || '';
-    var firstEntry = formatDate(c.v2_first_event_at) || dash;
-    var lastEntry  = formatDate(c.latest_event_at) || formatDate(c.last_checkin_date) || formatDate(c.v2_first_event_at) || dash;
-    var total      = (typeof c.v2_total_stages === 'number' && c.v2_total_stages > 0) ? String(c.v2_total_stages) : dash;
+    // v0.41.7 (Bug-1) — First / Last / Total from V2 data: v2EntryText().
+    var entries    = v2EntryText(c);
+    var firstEntry = entries.first;
+    var lastEntry  = entries.last;
+    var total      = entries.total;
     // v0.41.12 — populate the sort attributes the V1 sortTable() comparator
     // reads via $(row).data('first-entry') / .data('last-entry') / .data('total').
     // Without these, clicking the FIRST ENTRY / LAST ENTRY column header
     // produced Invalid-Date arithmetic for V2-only rows and the rows drifted
-    // randomly through the sorted list. Sort keys are RAW MySQL timestamps
-    // (matching V1 PHP's data-* attribute convention), distinct from the
-    // display strings produced by formatDate() above.
-    row.dataset.firstEntry = firstSortTs;
-    row.dataset.lastEntry  = lastSortTs;
-    row.dataset.total      = (typeof c.v2_total_stages === 'number') ? String(c.v2_total_stages) : '0';
+    // randomly through the sorted list. Sort keys: v2EntryText().
+    row.dataset.firstEntry = entries.firstSort;
+    row.dataset.lastEntry  = entries.lastSort;
+    row.dataset.total      = entries.totalSort;
     // v0.21.0 — 7 cells to match the V1 header (Client · First · Last ·
     // Total · Status · Assessment · Action). Previously 6 cells made the
     // chevron render under the Assessment column.
@@ -4593,12 +4820,15 @@
   // v0.21.0 — tiny label driven by V2 status so the Assessment column isn't
   // blank for V2-only rows. Mirrors the PHP Assessment cell on V1 rows.
   function renderV2Assessment(c) {
+    // v0.49.24 (plan 82, Story 4) — as stepLabel: the WHY and the form are the paid report with the switch on.
+    var why  = CFG.record_journey ? esc(rn('paid', 'Full Report')) : 'WHY';
+    var form = CFG.record_journey ? esc(rn('paid', 'Full Report')) : 'Form';
     switch (c.status) {
       case 'not_started':          return '<span class="status-badge pending">Stage 1</span>';
       case 'low_data':             return '<span class="status-badge info">Stage 1 &#10003;</span>';
-      case 'awaiting_why_release': return '<span class="status-badge info">WHY</span>';
-      case 'stage3_in_progress':   return '<span class="status-badge info">Form</span>';
-      case 'awaiting_consult':     return '<span class="status-badge info">Form &#10003;</span>';
+      case 'awaiting_why_release': return '<span class="status-badge info">' + why + '</span>';
+      case 'stage3_in_progress':   return '<span class="status-badge info">' + form + '</span>';
+      case 'awaiting_consult':     return '<span class="status-badge info">' + form + ' &#10003;</span>';
       case 'active':
       case 'progress_normal':
       case 'needs_attention':
@@ -4765,7 +4995,15 @@
       '.hdlv2-detail-tab:hover { color:#3d8da0; }',
       '.hdlv2-detail-tab.active { color:#3d8da0; border-bottom-color:#3d8da0; }',
       '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #333; }',
+      '.hdlv2-paid-form-block { margin-top: 16px; }',
       '.hdlv2-detail-empty { padding: 24px; text-align: center; color: #888; font-size: 13px; }',
+      // v0.49.24 (plan 82, A3) — switch on: an empty tab is its one or two lines at text size, no 120 px floor; the
+      // five cards take their height from their content (hdlv2-products.css is shared with the client's page).
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-content { min-height:0; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty { padding:4px 0; text-align:left; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty strong { color:#333; font-weight:600; }',
+      '.hdlv2-detail-panel.is-journey .cdp-products .cdp-tile { min-height:0; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-head-id { flex-wrap:wrap; }',
       '.hdlv2-detail-deeplink { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:8px 18px; border:1px solid #3d8da0; border-radius:24px; color:#3d8da0; text-decoration:none; font: 500 13px/1 Inter, -apple-system, sans-serif; transition: all 0.15s; }',
       '.hdlv2-detail-deeplink:hover { background:#3d8da0; color:#fff; }',
       // v0.46.49 — download pills carry the shared download icon (same glyph
@@ -5038,6 +5276,11 @@
       // scrollbar suppression in case any host theme injects an overflow.
       '.hdlv2-detail-tabs { flex-wrap:wrap; overflow-x:visible; overflow-y:visible; scrollbar-width:none; }',
       '.hdlv2-detail-tabs::-webkit-scrollbar { display:none; }',
+      // v0.49.24 (plan 82, A4) — switch on: one line that scrolls; the three long tabs take their short
+      // labels when the strip is narrower than the seven full names.
+      '.hdlv2-detail-tabs.is-journey { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; container-type:inline-size; }',
+      '.hdlv2-tab-short { display:none; }',
+      '@container (max-width: 860px) { .hdlv2-detail-tabs.is-journey .hdlv2-tab-full { display:none; } .hdlv2-detail-tabs.is-journey .hdlv2-tab-short { display:inline; } }',
 
       // ─────────────────────────────────────────────────────────────
       // v0.41.19 — Progress tab — 2-col grid (metrics left, baseline right)
@@ -5208,9 +5451,22 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
 
+  // v0.49.24 (plan 82, Story 6) — a time the server wrote on the site's clock ("Y-m-d H:i:s" or "Y-m-d",
+  // no zone) as a Date. The browser would read it on the viewer's own clock (a lead three minutes old read
+  // "8h ago" in Manila); the site's offset from UTC comes in the config. A time with its own zone, or
+  // anything else, is read as before.
+  // shortcut: one offset for every date (today's); a date across a summer-time change is an hour out.
+  function siteTime(ts) {
+    var s = String(ts || '');
+    var m = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?$/.exec(s);
+    if (!m) return new Date(s.replace(' ', 'T'));
+    var utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    return new Date(utc - (Number(CFG.site_utc_offset_min) || 0) * 60000);
+  }
+
   function formatDate(ts) {
     if (!ts) return '';
-    var d = new Date(String(ts).replace(' ', 'T'));
+    var d = siteTime(ts);
     if (isNaN(d.getTime())) return String(ts);
     var days = Math.floor((Date.now() - d.getTime()) / 86400000);
     if (days < 0) days = 0;
