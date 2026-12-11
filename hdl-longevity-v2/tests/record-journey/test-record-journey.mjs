@@ -144,6 +144,21 @@ function fnPage(jobStatus) {
   check('A8 …and the file arrives', P.downloads.length === 1);
 }
 {
+  // Found in the walk (t7-walk.txt step 6): back on the tab BEFORE the first answer, the wait was lost.
+  const { P, first, F } = fnPage('completed');
+  const content = el('div'); ROOT.appendChild(content);
+  const c = CLIENT(); c.user_id = 8;
+  F.loadTab('flight-notes', c, content);
+  content.querySelector('.hdlv2-fn-btn').click();
+  F.loadTab('stage1', c, content);
+  F.loadTab('flight-notes', c, content); // back while the first answer is still on its way
+  const btn = content.querySelector('.hdlv2-fn-btn');
+  check('A10 back before the first answer: the button shows "Preparing PDF…"', btn && btn.classList.contains('is-loading') && btn.disabled === true);
+  first.resolve({ queued: true, job_id: 7 });
+  await flush();
+  check('A11 …and the file arrives on the new button', P.downloads.length === 1 && !btn.classList.contains('is-loading'));
+}
+{
   const { P, first, F } = fnPage('failed');
   const content = el('div'); ROOT.appendChild(content);
   const c = CLIENT(); c.user_id = 7;
