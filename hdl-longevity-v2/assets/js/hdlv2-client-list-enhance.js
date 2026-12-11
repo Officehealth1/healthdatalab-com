@@ -1236,9 +1236,11 @@
   }
 
   // { confirmed:[…], already:[…], failed:[…] }, 'confirmed' → "37 confirmed · 2 already confirmed · 1 failed". Pure.
-  function bulkSummary(tally, verb) {
-    var parts = [(tally[verb] || []).length + ' ' + verb];
-    if ((tally.already || []).length) parts.push(tally.already.length + (verb === 'confirmed' ? ' already confirmed' : ' already actioned'));
+  // word (plan 82): the word shown for verb, "upgraded" with hdlv2_ff_record_journey on; absent = verb.
+  function bulkSummary(tally, verb, word) {
+    var w = word || verb;
+    var parts = [(tally[verb] || []).length + ' ' + w];
+    if ((tally.already || []).length) parts.push(tally.already.length + (verb === 'confirmed' ? ' already ' + w : ' already actioned'));
     if ((tally.failed || []).length) parts.push(tally.failed.length + ' failed');
     return parts.join(' \u00b7 ');
   }
@@ -1328,6 +1330,7 @@
 
   function runBulk(action, ids, bar) {
     var verb = action === 'confirm' ? 'confirmed' : 'rejected';
+    var word = verb === 'confirmed' && CFG.record_journey ? 'upgraded' : verb;
     var total = ids.length, done = 0;
     var tally = { already: [], failed: [] };
     tally[verb] = [];
@@ -1336,7 +1339,7 @@
     function line(text) { bar.innerHTML = '<span class="hdlv2-aq-bulk-ask" role="status">' + esc(text) + '</span>'; }
     function finish(stopMsg) {
       ids.forEach(function (id) { delete _queuePendingActioning[id]; delete _selectedLeads[id]; });
-      var msg = bulkSummary(tally, verb) + (stopMsg ? '. Stopped: ' + String(stopMsg).replace(/\.+$/, '') + '. The rest are still pending.' : '');
+      var msg = bulkSummary(tally, verb, word) + (stopMsg ? '. Stopped: ' + String(stopMsg).replace(/\.+$/, '') + '. The rest are still pending.' : '');
       line(msg);
       window.HDLV2UI.toast(msg, (stopMsg || tally.failed.length) ? 'error' : 'success');
       try { window.dispatchEvent(new CustomEvent('hdlv2:lead-actioned', { detail: { action: action, bulk: true, ts: Date.now() } })); } catch (e) {}
@@ -1501,11 +1504,13 @@
       var url = CFG.consultation_url + '?progress_id=' + encodeURIComponent(c.progress_id || 0);
       return '<a class="hdlv2-aq-btn hdlv2-aq-btn-consult" href="' + esc(url) + '">Record consultation</a>';
     }
+    // v0.49.24 (plan 82, Addendum 1 A1) — each button names a tab that exists: there is no "timeline" tab,
+    // so the record lands on the step that waits (switch on: "Open record"; off: Progress, as before).
     if (action === 'view_timeline') {
-      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">View timeline</button>';
+      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-tab="' + openingTab(c) + '" data-user-id="' + esc(c.user_id) + '">' + (CFG.record_journey ? 'Open record' : 'View timeline') + '</button>';
     }
     if (action === 'fc_review') {
-      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-user-id="' + esc(c.user_id) + '">Open</button>';
+      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-tab="progress" data-user-id="' + esc(c.user_id) + '">Open</button>';
     }
     return '';
   }
@@ -1552,14 +1557,14 @@
         if (!row) return;
         var expandBtn = row.querySelector('.hdlv2-expand-btn');
         if (expandBtn && expandBtn.getAttribute('aria-expanded') !== 'true') expandBtn.click();
-        // v0.21.0 — the queue button reads "View timeline" so it must land on
-        // the Timeline tab, not the default Flight Plan tab. Activate it now
-        // that the detail panel is rendered.
+        // v0.21.0 — land on the tab the button names, now that the detail panel is rendered; v0.49.24
+        // (plan 82, A1) — the button names a tab that exists, and a tab already shown is not loaded again.
+        var want = btn.getAttribute('data-tab');
         setTimeout(function () {
           var next = row.nextElementSibling;
           if (!next) return;
-          var timelineTab = next.querySelector('.hdlv2-detail-tab[data-tab="timeline"]');
-          if (timelineTab && !timelineTab.classList.contains('active')) timelineTab.click();
+          var wantTab = want && next.querySelector('.hdlv2-detail-tab[data-tab="' + want + '"]');
+          if (wantTab && !wantTab.classList.contains('current')) wantTab.click();
           next.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 150);
       });
@@ -2431,19 +2436,26 @@
         ['flight-notes', 'Flight Notes', notes], ['consultation', 'Consultation', d[3]], ['final', 'Final', d[4]], ['flight-plan', 'Weekly Flight Plan', d[5]]];
     }
     var paid = (d[1] === 'done' && d[2] === 'done') ? 'done' : ((d[1] === 'active' || d[2] === 'active') ? 'active' : 'pending');
+    // Addendum 1 A4 — the label a long tab shows where the strip is narrow: the class's name without its last
+    // word "Report" ("Longevity", "Comprehensive"; none with the names switch off), and "Weekly plan". Its
+    // title and aria-label keep the full name.
+    var SHORT_TAB = { paid: rn('paid', '').replace(/ Report$/, ''), final: rn('consultation', '').replace(/ Report$/, ''), 'flight-plan': 'Weekly plan' };
     return [['stage1', 'Stage 1', d[0]],
       ['paid', rn('paid', 'Full Report'), paid],
       ['flight-notes', 'Flight Notes', notes], ['consultation', 'Consultation', d[3]],
       ['final', rn('consultation', 'Trajectory Plan'), d[4]],
-      ['flight-plan', 'Weekly Flight Plan', d[5]], null, ['progress', 'Progress', '']];
+      ['flight-plan', 'Weekly Flight Plan', d[5]], null, ['progress', 'Progress', '']].map(function (t) {
+        return t && SHORT_TAB[t[0]] ? t.concat(SHORT_TAB[t[0]]) : t;
+      });
   }
 
-  // v0.49.24 (plan 82, Story 4) — the strip; with the switch on each tab is role="tab" and aria-selected.
+  // v0.49.24 (plan 82, Story 4) — the strip; with the switch on each tab is role="tab" and aria-selected, and
+  // the strip is one line (A4: is-journey, short labels when it is narrow).
   function tabStripHtml(c, open) {
     var on = !!CFG.record_journey;
-    return '<nav class="hdlv2-detail-tabs" role="tablist">'
+    return '<nav class="hdlv2-detail-tabs' + (on ? ' is-journey' : '') + '" role="tablist">'
       + recordTabs(c).map(function (t) {
-          return t ? tabHtml(t[0], t[1], t[2], on ? t[0] === open : undefined) : '<span class="hdlv2-detail-tab-sep" aria-hidden="true"></span>';
+          return t ? tabHtml(t[0], t[1], t[2], on ? t[0] === open : undefined, t[3]) : '<span class="hdlv2-detail-tab-sep" aria-hidden="true"></span>';
         }).join('')
       + '</nav>';
   }
@@ -2460,7 +2472,8 @@
   // of 'active' (current selected tab), 'done', 'pending' (journey state), or
   // 'active-stage' (the workflow's current step — amber pulse).
   // selected (plan 82): true/false adds role="tab" and aria-selected; undefined leaves both out.
-  function tabHtml(tabKey, label, journeyState, selected) {
+  // short (plan 82, A4): a shorter label shown when the strip is narrow; absent = the label alone.
+  function tabHtml(tabKey, label, journeyState, selected, short) {
     // B-series — per-tab status indicator is now the SINGLE progress display
     // (the head journey ribbon was removed). State comes from deriveJourneyState
     // → c.status → calculate_status. Icon + aria-label, never colour alone:
@@ -2480,7 +2493,7 @@
     var tabRole = selected === undefined ? '' : ' role="tab" aria-selected="' + (selected ? 'true' : 'false') + '"';
     return '<button type="button" class="hdlv2-detail-tab" data-tab="' + tabKey + '"' + tabRole + ' title="' + aria + '" aria-label="' + aria + '">'
       + dot
-      + esc(label)
+      + (short ? '<span class="hdlv2-tab-full">' + esc(label) + '</span><span class="hdlv2-tab-short" aria-hidden="true">' + esc(short) + '</span>' : esc(label))
       + '</button>';
   }
 
@@ -2595,11 +2608,13 @@
   function renderSnapshotShell() {
     // 4 tiles rendered as skeletons until mountSnapshot() resolves.
     // Labels are static so they read correctly even before data arrives.
+    // v0.49.24 (plan 82, A2) — a real skeleton, not "—", until the answer.
+    var sk = HDLV2Loading.skeleton('inline');
     return '<div class="hdlv2-detail-snapshot" data-snapshot-mount>'
-      + snapshotTile('rate',     'Rate of Ageing', '—', '')
-      + snapshotTile('adh',      'Adherence',      '—', '')
-      + snapshotTile('weeks',    'Weeks active',   '—', '')
-      + snapshotTile('next',     'Next milestone', '—', '')
+      + snapshotTile('rate',     'Rate of Ageing', sk, '')
+      + snapshotTile('adh',      'Adherence',      sk, '')
+      + snapshotTile('weeks',    'Weeks active',   sk, '')
+      + snapshotTile('next',     'Next milestone', sk, '')
       + '</div>';
   }
 
@@ -2655,7 +2670,8 @@
         sub.innerHTML = esc(source + ' · ' + verdict);
       } else {
         val.textContent = '—';
-        sub.textContent = c.status === 'not_started' ? 'No Stage 1 yet' : 'Pending';
+        // v0.49.24 (plan 82, A2) — a record that exists but did not answer says so.
+        sub.textContent = (!data && c.progress_id) ? 'Could not load' : (c.status === 'not_started' ? 'No Stage 1 yet' : 'Pending');
       }
     });
 
@@ -2665,7 +2681,15 @@
       var adhTile   = mount.querySelector('[data-snap="adh"]');
       var weeksTile = mount.querySelector('[data-snap="weeks"]');
       var nextTile  = mount.querySelector('[data-snap="next"]');
-      if (!eo) return;
+      if (!eo) {
+        // v0.49.24 (plan 82, A2) — a failed request says so; no tile is left on its skeleton.
+        [adhTile, weeksTile, nextTile].forEach(function (t) {
+          if (!t) return;
+          t.querySelector('.hdlv2-snap-tile-value').textContent = '—';
+          t.querySelector('.hdlv2-snap-tile-sub').textContent = 'Could not load';
+        });
+        return;
+      }
       var adherence = (eo && eo.adherence) || [];
 
       if (adhTile) {
@@ -2693,7 +2717,8 @@
           wSub.textContent = 'Plan delivered · awaiting first tick';
         } else {
           wVal.textContent = 'Pre-plan';
-          wSub.textContent = c.status === 'awaiting_consult' ? 'Form complete · consult pending' : 'Plan not generated';
+          // v0.49.24 (plan 82, A4) — the step is the paid report, not "Form", with the switch on.
+          wSub.textContent = c.status === 'awaiting_consult' ? (CFG.record_journey ? rn('paid', 'Full Report') + ' done' : 'Form complete') + ' · consult pending' : 'Plan not generated';
         }
       }
 
@@ -2776,7 +2801,7 @@
         var banner = panel.querySelector('.hdlv2-action-banner');
         if (banner) {
           banner.classList.add('hdlv2-action-banner-done');
-          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>WHY released</strong><span>Client has been emailed the link to the ' + rn('paid', 'Full Report') + ' form.</span></div>';
+          banner.innerHTML = '<div class="hdlv2-action-banner-text"><strong>' + (CFG.record_journey ? rn('paid', 'Full Report') + ' form opened' : 'WHY released') + '</strong><span>Client has been emailed the link to the ' + rn('paid', 'Full Report') + ' form.</span></div>';
         }
         c.status = 'stage3_in_progress';
         c.label = rn('paid', 'Full Report') + ' form in progress';
@@ -3299,7 +3324,7 @@
         +   '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
         +   '<div class="hdlv2-dl-doc-body">'
         +     '<span class="hdlv2-dl-doc-title">' + rn('consultation', 'Trajectory Plan') + '</span>'
-        +     '<span class="hdlv2-dl-doc-meta">Final client report &middot; Generated ' + esc(formatDate(f.generated_at)) + '</span>'
+        +     '<span class="hdlv2-dl-doc-meta">' + (CFG.record_journey ? 'Client copy' : 'Final client report') + ' &middot; Generated ' + esc(formatDate(f.generated_at)) + '</span>'
         +     (f.pdf_url ? '' : '<span class="hdlv2-dl-doc-meta">The PDF has been emailed to ' + esc(c.name || 'the client') + ' and to you.</span>')
         +   '</div>'
         +   (f.pdf_url
@@ -5182,6 +5207,11 @@
       // scrollbar suppression in case any host theme injects an overflow.
       '.hdlv2-detail-tabs { flex-wrap:wrap; overflow-x:visible; overflow-y:visible; scrollbar-width:none; }',
       '.hdlv2-detail-tabs::-webkit-scrollbar { display:none; }',
+      // v0.49.24 (plan 82, A4) — switch on: one line that scrolls; the three long tabs take their short
+      // labels when the strip is narrower than the seven full names.
+      '.hdlv2-detail-tabs.is-journey { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; container-type:inline-size; }',
+      '.hdlv2-tab-short { display:none; }',
+      '@container (max-width: 860px) { .hdlv2-detail-tabs.is-journey .hdlv2-tab-full { display:none; } .hdlv2-detail-tabs.is-journey .hdlv2-tab-short { display:inline; } }',
 
       // ─────────────────────────────────────────────────────────────
       // v0.41.19 — Progress tab — 2-col grid (metrics left, baseline right)
