@@ -398,5 +398,62 @@ for (const [on, st, wantLine] of [[true, 'low_data', true], [true, 'stage3_in_pr
   check('K14 runBulk passes "upgraded" only with the switch on (source)', /CFG\.record_journey \? 'upgraded' : verb/.test(take(now, 'runBulk')) && /bulkSummary\(tally, verb, word\)/.test(take(now, 'runBulk')));
 }
 
+// ── (l) Addendum 1, A3 with the planner's change (Quim's "A3: yes, with the planner's change"): fewer than two tile
+// values, no tile row and the one value as a chip beside the name; two or more, only the tiles with a value; a failed
+// request keeps A2's tiles; empty states one or two lines at text size; the cards take their height from their content.
+console.log('(l) Addendum 1, A3');
+function a3Panel() {
+  const mk = (k, label) => ({ k, attrs: {}, removed: false, label: { textContent: label }, v: { innerHTML: '', textContent: '' }, s: { innerHTML: '', textContent: '' },
+    setAttribute(a, v) { this.attrs[a] = String(v); }, getAttribute(a) { return a in this.attrs ? this.attrs[a] : null; }, hasAttribute(a) { return a in this.attrs; },
+    remove() { this.removed = true; },
+    querySelector(q) { return q === '.hdlv2-snap-tile-value' ? this.v : q === '.hdlv2-snap-tile-sub' ? this.s : q === '.hdlv2-snap-tile-label' ? this.label : null; } });
+  const tiles = [mk('rate', 'Rate of Ageing'), mk('adh', 'Adherence'), mk('weeks', 'Weeks active'), mk('next', 'Next milestone')];
+  const name = { after: '', insertAdjacentHTML(where, h) { if (where === 'afterend') this.after += h; } };
+  const mount = { removed: false, remove() { this.removed = true; }, insertAdjacentHTML() {}, previousElementSibling: null,
+    querySelector(q) { const m = /data-snap="([a-z]+)"/.exec(q); return m ? tiles.find((t) => t.k === m[1]) : null; },
+    querySelectorAll(q) { return q === '.hdlv2-snap-tile' ? tiles.filter((t) => !t.removed) : []; } };
+  return { tiles, name, mount, panel: { querySelector: (q) => (q === '[data-snapshot-mount]' ? mount : q === '.hdlv2-detail-head-id strong' ? name : null) } };
+}
+async function a3Run(on, client, record, eo) {
+  const X = a3Panel();
+  const M = load(now, ['mountSnapshot', 'compactSnapshot', 'redflagBannerHtml', 'esc', 'attrEsc', 'rn'],
+    Object.assign(page({ cfg: { record_journey: on } }).scope, { fetchClientRecord: () => Promise.resolve(record), fetchEffortOutcomes: () => Promise.resolve(eo), bindFlagMark() {} }));
+  M.mountSnapshot(client, X.panel);
+  await flush();
+  return X;
+}
+{
+  const b = { user_id: 5, progress_id: 9, status: 'awaiting_consult' }, cl = { user_id: 6, progress_id: 10, status: 'active', has_final_report: 1 };
+  const X = await a3Run(true, b, { stage1: { rate: 1.06 } }, { adherence: [], outcomes: [] });
+  check('L1 switch on, one value (client b): no tile row; "Rate of ageing 1.06×" beside the name, its small line as the title; no "Not yet" line',
+    X.mount.removed && /<span class="hdlv2-progress-next-chip" data-snap-chip title="From Stage 1 quick rate · Faster than baseline">Rate of ageing 1\.06×<\/span>/.test(X.name.after) && !/Not yet/.test(X.name.after));
+  const Y = await a3Run(true, cl, { stage3: { rate: 0.98 } }, { adherence: [], outcomes: [] });
+  check('L2 switch on, three values (final report, no ticks): the tile row stays with only the three that have a value; no chip',
+    !Y.mount.removed && Y.tiles.filter((t) => t.removed).map((t) => t.k).join() === 'adh' && Y.name.after === '');
+  const Z = await a3Run(false, b, { stage1: { rate: 1.06 } }, { adherence: [], outcomes: [] });
+  check('L3 switch off: the four tiles stay, no chip, as today', !Z.mount.removed && !Z.tiles.some((t) => t.removed) && Z.name.after === '');
+  const F = await a3Run(true, b, { stage1: { rate: 1.06 } }, null);
+  check('L4 switch on, a request fails: the tiles stay and say "Could not load" (A2)', !F.mount.removed && !F.tiles.some((t) => t.removed) && /Could not load/.test(F.tiles[1].s.textContent) && F.name.after === '');
+}
+check('L5 the panel carries "is-journey" only with the switch on (source)', /panel\.className = 'hdlv2-detail-panel' \+ \(CFG\.record_journey \? ' is-journey' : ''\);/.test(take(now, 'buildDetailPanel')));
+check('L6 switch on: no 120 px floor, empty states at text size on the left, cards with no minimum height; switch off: today\'s rules stay',
+  /'\.hdlv2-detail-panel\.is-journey \.hdlv2-detail-content \{ min-height:0; \}'/.test(now)
+  && /'\.hdlv2-detail-panel\.is-journey \.hdlv2-detail-empty \{ padding:4px 0; text-align:left; \}'/.test(now)
+  && /'\.hdlv2-detail-panel\.is-journey \.cdp-products \.cdp-tile \{ min-height:0; \}'/.test(now)
+  && /'\.hdlv2-detail-content \{ min-height: 120px;/.test(now) && /'\.hdlv2-detail-empty \{ padding: 24px; text-align: center;/.test(now));
+check('L7 the Weekly Flight Plan\'s practitioner copy is one record empty line, the same words; the client\'s copy is E3',
+  empty(fpNow, true) === '<div class="hdlv2-detail-empty"><strong>No weekly plan yet.</strong> The first one is made after the final report.</div>');
+for (const on of [true, false]) {
+  const P = page({ cfg: { record_journey: on } });
+  const F = load(now, ['loadTab', 'loadProgressAll', 'loadProgress', 'loadCheckins', 'reportRecordKey', 'formatDate', 'siteTime', 'parseJSON'],
+    Object.assign(P.scope, { esc: (v) => String(v), fetchTimeline: () => Promise.resolve([]), fetchClientRecord: () => Promise.resolve({}), fetchEffortOutcomes: () => Promise.resolve({ adherence: [], outcomes: [] }), renderProgressJourneyState: () => '' }));
+  const content = el('div'); ROOT.appendChild(content);
+  F.loadTab('progress', { user_id: 5, progress_id: 9, status: 'awaiting_consult' }, content);
+  await flush();
+  check('L8 switch ' + (on ? 'on: "No progress data yet." on the line of its sentence' : 'off: the block title as today'), on
+    ? /<strong>No progress data yet\.<\/strong> Charts populate/.test(content.innerHTML) && !/display:block/.test(content.innerHTML)
+    : /<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
+}
+
 console.log('\nPASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
