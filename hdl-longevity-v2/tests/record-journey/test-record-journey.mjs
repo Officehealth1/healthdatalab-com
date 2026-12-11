@@ -403,7 +403,8 @@ for (const [on, st, wantLine] of [[true, 'low_data', true], [true, 'stage3_in_pr
 // request keeps A2's tiles; empty states one or two lines at text size; the cards take their height from their content.
 console.log('(l) Addendum 1, A3');
 function a3Panel() {
-  const mk = (k, label) => ({ k, attrs: {}, removed: false, label: { textContent: label }, v: { innerHTML: '', textContent: '' }, s: { innerHTML: '', textContent: '' },
+  const text = () => { let t = ''; return { set innerHTML(v) { t = String(v); }, get innerHTML() { return t; }, set textContent(v) { t = String(v); }, get textContent() { return t; } }; };
+  const mk = (k, label) => ({ k, attrs: {}, removed: false, label: { textContent: label }, v: text(), s: text(),
     setAttribute(a, v) { this.attrs[a] = String(v); }, getAttribute(a) { return a in this.attrs ? this.attrs[a] : null; }, hasAttribute(a) { return a in this.attrs; },
     remove() { this.removed = true; },
     querySelector(q) { return q === '.hdlv2-snap-tile-value' ? this.v : q === '.hdlv2-snap-tile-sub' ? this.s : q === '.hdlv2-snap-tile-label' ? this.label : null; } });
@@ -417,7 +418,7 @@ function a3Panel() {
 async function a3Run(on, client, record, eo) {
   const X = a3Panel();
   const M = load(now, ['mountSnapshot', 'compactSnapshot', 'redflagBannerHtml', 'esc', 'attrEsc', 'rn'],
-    Object.assign(page({ cfg: { record_journey: on } }).scope, { fetchClientRecord: () => Promise.resolve(record), fetchEffortOutcomes: () => Promise.resolve(eo), bindFlagMark() {} }));
+    Object.assign(page({ cfg: { record_journey: on } }).scope, { document: textDoc, fetchClientRecord: () => Promise.resolve(record), fetchEffortOutcomes: () => Promise.resolve(eo), bindFlagMark() {} }));
   M.mountSnapshot(client, X.panel);
   await flush();
   return X;

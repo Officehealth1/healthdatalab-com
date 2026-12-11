@@ -144,10 +144,8 @@
 
   function renderEmpty() {
     if (forPractitioner) {
-      root.innerHTML = '<div class="hdlv2-card"><div style="text-align:center;padding:40px 20px;">'
-        + '<h3 style="margin:0 0 8px;">No weekly plan yet.</h3>'
-        + '<p style="color:#888;font-size:14px;">The first one is made after the final report.</p>'
-        + '</div></div>';
+      // Plan 82 A3: the practitioner's record draws its own empty line (hdlv2-detail-empty, one or two lines).
+      root.innerHTML = '<div class="hdlv2-detail-empty"><strong>No weekly plan yet.</strong> The first one is made after the final report.</div>';
       return;
     }
     root.innerHTML = '<div class="hdlv2-card"><div style="text-align:center;padding:40px 20px;">'

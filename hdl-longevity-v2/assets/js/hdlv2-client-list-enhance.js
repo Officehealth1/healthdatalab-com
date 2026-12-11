@@ -2259,7 +2259,8 @@
 
   function buildDetailPanel(c) {
     var panel = document.createElement('div');
-    panel.className = 'hdlv2-detail-panel';
+    // v0.49.24 (plan 82, A3) — "is-journey" scopes the compact empty states and cards to the switch.
+    panel.className = 'hdlv2-detail-panel' + (CFG.record_journey ? ' is-journey' : '');
     // v0.35.4 — tag the panel with the client's user_id so realtime
     // refreshers (pollNow → maybeRefreshActiveFlightPlanTabs) can map a
     // mounted panel back to a fresh client object from state.clients
@@ -2655,9 +2656,13 @@
       }
     });
 
+    // v0.49.24 (plan 82, A3) — a tile that gets a value carries it in data-value (the chip's words); a
+    // failed request keeps the four tiles so A2's "Could not load" shows.
+    var failed = false;
+
     // 1) Rate of Ageing — prefer Stage 3 (full calc), fall back to Stage 1
     //    (9-question quick rate). Static after first paint per expand.
-    fetchClientRecord(c).then(function (data) {
+    var rateDone = fetchClientRecord(c).then(function (data) {
       var rate = null, source = '';
       if (data) {
         if (data.stage3 && typeof data.stage3.rate === 'number') {
@@ -2672,24 +2677,27 @@
       var sub = tile.querySelector('.hdlv2-snap-tile-sub');
       if (rate !== null) {
         val.innerHTML = rate.toFixed(2) + '<span class="hdlv2-snap-tile-unit">×</span>';
+        tile.setAttribute('data-value', rate.toFixed(2) + '×');
         // Faster/slower/average comparable to 1.00 baseline.
         var verdict = rate > 1.05 ? 'Faster than baseline' : rate < 0.95 ? 'Slower than baseline' : 'On baseline';
         sub.innerHTML = esc(source + ' · ' + verdict);
       } else {
         val.textContent = '—';
         // v0.49.24 (plan 82, A2) — a record that exists but did not answer says so.
+        if (!data && c.progress_id) failed = true;
         sub.textContent = (!data && c.progress_id) ? 'Could not load' : (c.status === 'not_started' ? 'No Stage 1 yet' : 'Pending');
       }
     });
 
     // 2-4) Adherence / Weeks active / Next milestone — fetch effort-outcomes
     //      once per expand and derive all three from the same payload.
-    fetchEffortOutcomes(c).then(function (eo) {
+    var effortDone = fetchEffortOutcomes(c).then(function (eo) {
       var adhTile   = mount.querySelector('[data-snap="adh"]');
       var weeksTile = mount.querySelector('[data-snap="weeks"]');
       var nextTile  = mount.querySelector('[data-snap="next"]');
       if (!eo) {
         // v0.49.24 (plan 82, A2) — a failed request says so; no tile is left on its skeleton.
+        failed = true;
         [adhTile, weeksTile, nextTile].forEach(function (t) {
           if (!t) return;
           t.querySelector('.hdlv2-snap-tile-value').textContent = '—';
@@ -2705,6 +2713,7 @@
         if (adherence.length) {
           var last = adherence[adherence.length - 1];
           aVal.innerHTML = (last.overall|0) + '<span class="hdlv2-snap-tile-unit">% · Wk ' + (last.week_number|0) + '</span>';
+          adhTile.setAttribute('data-value', (last.overall|0) + '% · Wk ' + (last.week_number|0));
           aSub.textContent = 'Movement ' + (last.movement|0) + ' · Nutrition ' + (last.nutrition|0) + ' · Key ' + (last.key_action|0);
         } else {
           aVal.textContent = '—';
@@ -2718,9 +2727,11 @@
         if (adherence.length) {
           var latestWeek = adherence[adherence.length - 1].week_number || adherence.length;
           wVal.innerHTML = latestWeek + '<span class="hdlv2-snap-tile-unit">/12</span>';
+          weeksTile.setAttribute('data-value', latestWeek + '/12');
           wSub.textContent = 'Plan in week ' + latestWeek;
         } else if (c.has_final_report) {
           wVal.innerHTML = '0<span class="hdlv2-snap-tile-unit">/12</span>';
+          weeksTile.setAttribute('data-value', '0/12');
           wSub.textContent = 'Plan delivered · awaiting first tick';
         } else {
           wVal.textContent = 'Pre-plan';
@@ -2737,15 +2748,37 @@
           var togo  = Math.max(0, 12 - wk);
           nVal.innerHTML = '<span class="hdlv2-snap-tile-next-line">Quarterly</span><span class="hdlv2-snap-tile-next-line">reassessment</span>';
           nSub.textContent = togo > 0 ? ('Week 12 · in ' + togo + ' week' + (togo === 1 ? '' : 's')) : 'Reassessment due now';
+          nextTile.setAttribute('data-value', 'Quarterly reassessment');
         } else if (c.has_final_report) {
           nVal.innerHTML = '<span class="hdlv2-snap-tile-next-line">Quarterly</span><span class="hdlv2-snap-tile-next-line">reassessment</span>';
           nSub.textContent = 'Week 12 · in 12 weeks';
+          nextTile.setAttribute('data-value', 'Quarterly reassessment');
         } else {
           nVal.textContent = '—';
           nSub.textContent = 'Set by ' + rn('consultation', 'Final report');
         }
       }
     });
+
+    if (CFG.record_journey) {
+      Promise.all([rateDone, effortDone]).then(function () { if (!failed) compactSnapshot(mount, panel); });
+    }
+  }
+
+  // v0.49.24 (plan 82, A3, the planner's change) — only the tiles with a value are drawn. Fewer than two: no tile
+  // row; the one value sits beside the client's name in the page's chip, its small line as the title.
+  function compactSnapshot(mount, panel) {
+    var tiles = [].slice.call(mount.querySelectorAll('.hdlv2-snap-tile'));
+    var kept = tiles.filter(function (t) { return t.hasAttribute('data-value'); });
+    tiles.forEach(function (t) { if (!t.hasAttribute('data-value')) t.remove(); });
+    if (kept.length >= 2) return;
+    mount.remove();
+    var name = panel.querySelector('.hdlv2-detail-head-id strong');
+    if (!kept.length || !name) return;
+    var label = kept[0].querySelector('.hdlv2-snap-tile-label').textContent;
+    name.insertAdjacentHTML('afterend', '<span class="hdlv2-progress-next-chip" data-snap-chip title="'
+      + attrEsc(kept[0].querySelector('.hdlv2-snap-tile-sub').textContent) + '">'
+      + esc(label.charAt(0) + label.slice(1).toLowerCase() + ' ' + kept[0].getAttribute('data-value')) + '</span>');
   }
 
   // v0.41.19 — per-client cached fetch for /effort-outcomes. Mirrors the
@@ -3879,8 +3912,9 @@
         var outcomes  = data.outcomes  || [];
 
         if (!adherence.length && !outcomes.length) {
+          // v0.49.24 (plan 82, A3) — with the record switch on, the title runs on the line of its sentence.
           target.innerHTML = '<div class="hdlv2-detail-empty">'
-            + '<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet.</strong>'
+            + (CFG.record_journey ? '<strong>No progress data yet.</strong> ' : '<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet.</strong>')
             + 'Charts populate once the client receives their first Flight Plan and ticks at least one box.'
             + '</div>';
           return;
@@ -4963,6 +4997,13 @@
       '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #333; }',
       '.hdlv2-paid-form-block { margin-top: 16px; }',
       '.hdlv2-detail-empty { padding: 24px; text-align: center; color: #888; font-size: 13px; }',
+      // v0.49.24 (plan 82, A3) — switch on: an empty tab is its one or two lines at text size, no 120 px floor; the
+      // five cards take their height from their content (hdlv2-products.css is shared with the client's page).
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-content { min-height:0; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty { padding:4px 0; text-align:left; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty strong { color:#333; font-weight:600; }',
+      '.hdlv2-detail-panel.is-journey .cdp-products .cdp-tile { min-height:0; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-head-id { flex-wrap:wrap; }',
       '.hdlv2-detail-deeplink { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:8px 18px; border:1px solid #3d8da0; border-radius:24px; color:#3d8da0; text-decoration:none; font: 500 13px/1 Inter, -apple-system, sans-serif; transition: all 0.15s; }',
       '.hdlv2-detail-deeplink:hover { background:#3d8da0; color:#fff; }',
       // v0.46.49 — download pills carry the shared download icon (same glyph
