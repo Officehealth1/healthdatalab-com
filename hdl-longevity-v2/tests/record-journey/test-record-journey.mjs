@@ -194,7 +194,9 @@ const TABS = ['tabStripHtml', 'recordTabs', 'openingTab', 'tabHtml', 'deriveJour
 const tOn = load(now, TABS, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
 const tOff = load(now, TABS, Object.assign(page({ cfg: { record_journey: false } }).scope, { document: textDoc }));
 const keys = (html) => [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
-const labels = (html) => [...html.matchAll(/<button[^>]*>(?:<span[^>]*>.*?<\/span>)?([^<]*)<\/button>/g)].map((m) => m[1]);
+// A tab with a short label (Addendum 1, A4) shows its full name here.
+const labels = (html) => [...html.replace(/<span class="hdlv2-tab-short"[^>]*>[^<]*<\/span>/g, '').replace(/<span class="hdlv2-tab-full">([^<]*)<\/span>/g, '$1')
+  .matchAll(/<button[^>]*>(?:<span[^>]*>.*?<\/span>)?([^<]*)<\/button>/g)].map((m) => m[1]);
 const consultC = { status: 'awaiting_consult' };
 const stripOn = tOn.tabStripHtml ? tOn.tabStripHtml(consultC, 'consultation') : '';
 check('D1 switch on: keys in the client\'s order', keys(stripOn).join() === 'stage1,paid,flight-notes,consultation,final,flight-plan,progress');
@@ -287,6 +289,77 @@ console.log('(i) Story 9: the "What needs you today" box');
 // ── (j) switch off = today ──
 console.log('(j) switch off = today (also B5, B6, D6, D7, E3; the cards in scenario-cards.php)');
 check('J1 the record\'s switch reaches the script through the config', /'record_journey'\s*=>/.test(fs.readFileSync(path.join(here, '../../includes/sprint-4/class-hdlv2-practitioner-dashboard.php'), 'utf8')));
+
+// ── (k) Addendum 1: no dead control (A1), a tile never stays "—" for good (A2), step names and short tabs (A4) ──
+console.log('(k) Addendum 1');
+const QB = ['renderActionQueueButton', 'openingTab', 'recordTabs', 'deriveJourneyState', 'esc', 'attrEsc', 'rn'];
+const qOn = load(now, QB, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
+const qOff = load(now, QB, Object.assign(page({ cfg: { record_journey: false } }).scope, { document: textDoc }));
+const tabKeys = (F) => F.recordTabs({ status: 'needs_attention', has_final_report: 1 }).filter(Boolean).map((t) => t[0]);
+const keysOn = tabKeys(qOn), keysOff = tabKeys(qOff);
+const asked = [...now.matchAll(/data-tab="([a-z0-9-]+)"\]/g)].map((m) => m[1]);
+check('K1 every tab a selector asks for is a key of the tab table, switch on and off (' + [...new Set(asked)].join(',') + ')',
+  asked.length > 0 && asked.every((k) => keysOn.includes(k) && keysOff.includes(k)));
+const attn = { user_id: 5, status: 'needs_attention', has_final_report: 1 };
+const btnTab = (html) => (/data-tab="([^"]+)"/.exec(html) || [])[1];
+for (const [F, ks, side] of [[qOn, keysOn, 'on'], [qOff, keysOff, 'off']]) {
+  check('K2 switch ' + side + ': "View timeline"/"Open record" and the six-week "Open" ask for a tab that exists',
+    ks.includes(btnTab(F.renderActionQueueButton('view_timeline', attn))) && btnTab(F.renderActionQueueButton('fc_review', attn)) === 'progress');
+}
+check('K3 switch on: the attention button reads "Open record" and opens the step that waits', />Open record<\/button>/.test(qOn.renderActionQueueButton('view_timeline', attn))
+  && btnTab(qOn.renderActionQueueButton('view_timeline', attn)) === qOn.openingTab(attn) && qOn.openingTab(attn) === 'flight-plan');
+check('K4 switch off: "View timeline" lands on Progress, as today', />View timeline<\/button>/.test(qOff.renderActionQueueButton('view_timeline', attn)) && btnTab(qOff.renderActionQueueButton('view_timeline', attn)) === 'progress');
+check('K5 the expand handler opens the tab the button names, and does not reload a tab already shown (source)',
+  /getAttribute\('data-tab'\)/.test(take(now, 'bindActionQueueButtons')) && /classList\.contains\('current'\)/.test(take(now, 'bindActionQueueButtons')) && !/data-tab="timeline"/.test(now));
+
+// A2: the four tiles are skeletons while loading; a failed request says so.
+function snapPanel() {
+  const tiles = {};
+  for (const k of ['rate', 'adh', 'weeks', 'next']) tiles[k] = { v: { innerHTML: '', textContent: '' }, s: { innerHTML: '', textContent: '' } };
+  const tileOf = (k) => ({ querySelector: (q) => (q === '.hdlv2-snap-tile-value' ? tiles[k].v : tiles[k].s) });
+  const mount = { querySelector: (q) => { const m = /data-snap="([a-z]+)"/.exec(q); return m ? tileOf(m[1]) : null; }, insertAdjacentHTML() {}, previousElementSibling: null };
+  return { tiles, panel: { querySelector: (q) => (q === '[data-snapshot-mount]' ? mount : null) } };
+}
+{
+  const S = load(now, ['renderSnapshotShell', 'snapshotTile', 'esc'], Object.assign(page().scope, { document: textDoc }));
+  const shell = S.renderSnapshotShell();
+  check('K6 the four tiles open as skeletons, not "—"', (shell.match(/skel-inline/g) || []).length === 4 && !/>—</.test(shell));
+  const { tiles, panel } = snapPanel();
+  const M = load(now, ['mountSnapshot', 'redflagBannerHtml', 'esc', 'rn'], Object.assign(page().scope, { fetchClientRecord: () => Promise.resolve(null), fetchEffortOutcomes: () => Promise.resolve(null), bindFlagMark() {} }));
+  M.mountSnapshot({ user_id: 5, progress_id: 9, status: 'awaiting_consult' }, panel);
+  await flush();
+  const said = (k) => tiles[k].s.textContent;
+  check('K7 both requests fail: every tile says it could not load, none is left blank', ['rate', 'adh', 'weeks', 'next'].every((k) => /could not load/i.test(said(k)) && (tiles[k].v.textContent || tiles[k].v.innerHTML)));
+}
+check('K8 switch on: no "WHY", "Form" or "Final" stands alone as a step word on the record (source: tile, release banner, final card)',
+  /CFG\.record_journey \? rn\('paid', 'Full Report'\) \+ ' done' : 'Form complete'/.test(take(now, 'mountSnapshot'))
+  && /CFG\.record_journey \? rn\('paid', 'Full Report'\) \+ ' form opened' : 'WHY released'/.test(take(now, '_doReleaseWhy'))
+  && /CFG\.record_journey \? 'Client copy' : 'Final client report'/.test(take(now, 'loadFinal')));
+
+// A4: short labels where the strip is narrow; full names in title and aria-label; one line.
+const stripK = tOn.tabStripHtml({ status: 'awaiting_consult' }, 'consultation');
+const tabOf = (html, key) => (new RegExp('<button[^>]*data-tab="' + key + '"[\\s\\S]*?</button>').exec(html) || [''])[0];
+check('K9 switch on: "Longevity", "Comprehensive", "Weekly plan" as short labels beside the full names',
+  /hdlv2-tab-full">Longevity Report<\/span><span class="hdlv2-tab-short" aria-hidden="true">Longevity</.test(tabOf(stripK, 'paid'))
+  && /hdlv2-tab-full">Comprehensive Report<\/span><span class="hdlv2-tab-short" aria-hidden="true">Comprehensive</.test(tabOf(stripK, 'final'))
+  && /hdlv2-tab-full">Weekly Flight Plan<\/span><span class="hdlv2-tab-short" aria-hidden="true">Weekly plan</.test(tabOf(stripK, 'flight-plan'))
+  && !/hdlv2-tab-short/.test(tabOf(stripK, 'stage1') + tabOf(stripK, 'flight-notes') + tabOf(stripK, 'consultation') + tabOf(stripK, 'progress')));
+check('K10 each tab\'s title and aria-label carry the full name', /title="Longevity Report, done" aria-label="Longevity Report, done"/.test(tabOf(stripK, 'paid'))
+  && /aria-label="Weekly Flight Plan, pending"/.test(tabOf(stripK, 'flight-plan')));
+check('K11 switch on: the strip is one line that scrolls, short labels under a container query; off: no short labels',
+  /<nav class="hdlv2-detail-tabs is-journey" role="tablist">/.test(stripK)
+  && /'\.hdlv2-detail-tabs\.is-journey \{[^']*flex-wrap:nowrap;[^']*overflow-x:auto;[^']*container-type:inline-size;/.test(now)
+  && /@container \(max-width: \d+px\) \{ \.hdlv2-detail-tabs\.is-journey \.hdlv2-tab-full \{ display:none; \}/.test(now)
+  && !/hdlv2-tab-short|is-journey/.test(tOff.tabStripHtml({ status: 'awaiting_consult' }, 'progress')));
+
+// Fix row (BUILD 82 deviation 4): the bulk tally says "upgraded" with the switch on.
+{
+  const B = load(now, ['bulkSummary'], {}), BO = load(old, ['bulkSummary'], {});
+  const t = { confirmed: [1, 2], already: [3], failed: [4] };
+  check('K12 switch on: "2 upgraded · 1 already upgraded · 1 failed"', B.bulkSummary(t, 'confirmed', 'upgraded') === '2 upgraded · 1 already upgraded · 1 failed');
+  check('K13 switch off: the tally is exactly as at ' + BASE, B.bulkSummary(t, 'confirmed') === BO.bulkSummary(t, 'confirmed') && B.bulkSummary(t, 'rejected') === BO.bulkSummary(t, 'rejected'));
+  check('K14 runBulk passes "upgraded" only with the switch on (source)', /CFG\.record_journey \? 'upgraded' : verb/.test(take(now, 'runBulk')) && /bulkSummary\(tally, verb, word\)/.test(take(now, 'runBulk')));
+}
 
 console.log('\nPASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
