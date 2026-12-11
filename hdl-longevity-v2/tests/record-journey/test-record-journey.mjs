@@ -79,7 +79,7 @@ function page(extra = {}) {
   ROOT.appendChild(document.body);
   const CFG = Object.assign({ nonce: 'n', api_base: '/api', report_names: { paid: 'Longevity Report', consultation: 'Comprehensive Report' } }, extra.cfg || {});
   const window = { hdlv2_client_enhance: CFG, HDLV2UI: { toast: (m, t) => toasts.push([m, t]) }, Chart: function () {}, dispatchEvent() {}, crypto: { randomUUID: () => 'k' } };
-  return { toasts, downloads, scope: Object.assign({ CFG, window, document, HDLV2Loading: { skeleton: (k) => '<i class="skel-' + k + '"></i>' }, CustomEvent: function () {}, setTimeout: (f) => { Promise.resolve().then(f); return 0; } }, extra.scope || {}) };
+  return { toasts, downloads, scope: Object.assign({ CFG, window, document, _fnJobs: {}, HDLV2Loading: { skeleton: (k) => '<i class="skel-' + k + '"></i>' }, CustomEvent: function () {}, setTimeout: (f) => { Promise.resolve().then(f); return 0; } }, extra.scope || {}) };
 }
 const LOADERS = ['loadTab', 'loadProgress', 'loadStage1', 'loadStage2', 'loadStage3', 'loadFinal', 'loadFlightNotes', 'loadPaid',
   'downloadFlightNotes', 'fnPollJob', 'fnFetchAndDownload', 'fnJobStatusUrl', 'fnError', 'fnReset', 'fnTriggerDownload', 'fnResume',
@@ -218,6 +218,19 @@ for (const st of ['not_started', 'low_data', 'stage3_in_progress', 'awaiting_con
 check('D8 the paid report\'s tab draws the WHY block above the form block (source)', /function loadPaid\(c, target\)[\s\S]{0,900}loadStage2\(c, why\)[\s\S]{0,200}loadStage3\(c, form\)/.test(now));
 check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', take(now, 'loadStage2') === take(old, 'loadStage2'));
 check('D10 the poll refresher knows the paid report\'s tab', /tab === 'paid'/.test(take(now, 'reportRecordKey')) && /stage2[\s\S]*stage3/.test(take(now, 'reportTabSig')));
+
+// The other stage words on the list follow the same names (facts § 1).
+const W = ['stepLabel', 'renderV2Assessment', 'rn', 'esc'];
+const wOn = load(now, W, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
+const wOff = load(now, W, page({ cfg: { record_journey: false } }).scope);
+const wOld = load(old, W, page().scope);
+const STATUSES = ['not_started', 'low_data', 'awaiting_why_release', 'stage3_in_progress', 'awaiting_consult', 'active', 'progress_normal', 'needs_attention', 'inactive', 'x'];
+check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE, STATUSES.every((st) => wOff.stepLabel({ status: st }) === wOld.stepLabel({ status: st }) && wOff.renderV2Assessment({ status: st }) === wOld.renderV2Assessment({ status: st })));
+check('D12 switch on: no "WHY" or "Form" step; the paid report is named', STATUSES.every((st) => !/\bWHY\b|\bForm\b/.test(wOn.stepLabel({ status: st }) + wOn.renderV2Assessment({ status: st })))
+  && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && wOn.renderV2Assessment({ status: 'awaiting_consult' }).includes('Longevity Report &#10003;'));
+check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip names the consultation report (source)',
+  /if \(CFG\.record_journey\) \{\s*groups\.release_why\.label = rn\('paid', 'Full Report'\) \+ ': ready to open the form';\s*groups\.awaiting_consult\.label = rn\('paid', 'Full Report'\) \+ ': ready to record consultation';/.test(now)
+  && /CFG\.record_journey \? rn\('consultation', 'Trajectory Plan'\) : 'Final'/.test(take(now, 'injectMiniStages')));
 
 // ── (e) Story 5, script part: the flight plan's empty state ──
 console.log('(e) Story 5: the Weekly Flight Plan before any plan');

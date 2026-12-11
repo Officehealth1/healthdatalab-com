@@ -28,6 +28,13 @@ class HDLV2_Practitioner_Dashboard {
 
     private static $instance = null;
 
+    /** v0.49.24 (plan 82) — the client's record in the client's order and the practitioner's words; absent = off. */
+    const FLAG_RECORD_JOURNEY = 'hdlv2_ff_record_journey';
+
+    public static function record_journey_on() {
+        return (bool) get_option( self::FLAG_RECORD_JOURNEY, false );
+    }
+
     public static function get_instance() {
         if ( null === self::$instance ) self::$instance = new self();
         return self::$instance;
@@ -245,6 +252,11 @@ class HDLV2_Practitioner_Dashboard {
             'redflag_scan_enabled'       => (bool) get_option( 'hdlv2_ff_redflag_scan', false ),
             'stalled_filter_enabled'     => (bool) get_option( 'hdlv2_ff_stalled_filter', false ),
             'products_enabled'           => $products_on,
+            // v0.49.24 (plan 82) — the record's tabs and the lead's words (hdlv2_ff_record_journey).
+            'record_journey'             => self::record_journey_on(),
+            // v0.49.24 (plan 82, Story 6) — the site's clock in minutes from UTC, for times the server writes
+            // with no zone (current_time( 'mysql' )).
+            'site_utc_offset_min'        => (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 ),
             'automation_hold_for_review' => (bool) get_option( 'hdlv2_automation_hold_for_review', false ),
             // Iridology add-on (IrisMapper) — Rule-0 booleans. No email here.
             'iris_feature_enabled'       => $iris_on,
