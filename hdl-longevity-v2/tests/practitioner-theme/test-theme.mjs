@@ -125,5 +125,16 @@ const shell = take(ENH, 'renderSnapshotShell') + take(ENH, 'snapshotTile');
 check('g1 the four tiles start as skeletons, not "—"', /skeleton|hdlv2-skel/.test(shell) && !/'—'|&mdash;/.test(take(ENH, 'renderSnapshotShell')));
 check('g2 a tile whose data failed says so', /Could not load|Not available/.test(take(ENH, 'mountSnapshot')));
 
+// Plan 100, Story 11 (Planner's addition 1): Client Tools' own colours join the palette, with no switch, as plan 87
+// did for the list. Its 108 off-palette uses at fb1dd24 are mapped in evidence/2026-12-13_plan_100/t7-mapping.md.
+console.log('(h) Client Tools wears the theme (plan 100)');
+const offD = offPalette(code(DASH));
+check('h1 Client Tools: no colour off the palette', offD.length === 0, offD.length + ' off: ' + [...new Set(offD)].slice(0, 20).join(' '));
+const pills = (DASH.match(/var colors = \{ pending:[^\n]*/) || [''])[0];
+check('h2 Client Tools\' invite pills: navy words on the status tints', pills !== '' && (pills.match(/color:'#2c3e50'/g) || []).length === 5
+  && !/color:'#(?!2c3e50)/.test(pills.replace(/bg:'#[0-9a-f]+'|dot:'#[0-9a-f]+'/gi, '')));
+const barsD = (code(DASH).match(/border-left\s*:\s*[2-9]px[^;'"]*/g) || []);
+check('h3 Client Tools: no coloured side bar', barsD.length === 0, barsD.join(' '));
+
 console.log('\nPASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
