@@ -100,6 +100,7 @@ const drain = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.reso
     fetch: () => { throw new Error('fetch must not fire while recorder busy'); },
     saveNotes: (raw) => { saveCalls.push(raw); return Promise.resolve(false); },
     setOrganiseStatus: (kind, msg) => statuses.push([kind, msg]),
+    paintBox: () => {}, // plan 92 Addendum 8: the one-column box's paint; nothing in the two columns
     renderActionStage: () => '',
     esc: (s) => s,
     window: { scrollTo() {} },

@@ -23,7 +23,7 @@ const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', impo
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
 const line = (head) => cut(head, '\n');
-const NAMES = ['liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions'];
+const NAMES = ['drawsFlags', 'liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions']; // drawsFlags: plan 92 Addendum 8, Story 9
 const SRC = [line('  function esc('), line('  var liveAsked = '), line('  var liveBusyTimer = '), ...NAMES.map(fn)].join('\n');
 ok(NAMES.every((n) => fn(n) !== '') && line('  var liveAsked = ') !== '', 'the card functions are top-level in the consultation script');
 
@@ -134,6 +134,8 @@ w.settle().drop(); await tick(); await tick();
 ok(w.p.reg['hdlv2-liveq-body'].innerHTML === shown && w.p.reg['hdlv2-liveq-error'].textContent === 'Could not get questions. Try again.', 'K.7b no answer at all: the same');
 
 // K.9
+// v0.49.04 (plan 15): with live_listen the same setting draws the pinned card instead (tests/live-listen/test-listen-dock.mjs).
+// plan 92: in the two columns the card's place is drawn only with the setting; the one-column page draws the questions' place in its box
 ok(js.includes("(CFG.live_questions ? '<div class=\"hdlv2-consult-section hdlv2-liveq\" id=\"hdlv2-liveq\"></div>' : '')") && js.includes('if (CFG.live_questions) mountLiveQuestions();'), 'K.9 the card and its mount only with the live_questions setting');
 ok(!/window\.(alert|confirm|prompt)\(/.test(NAMES.map(fn).join('\n')), 'K.9b no native pop-up in the card');
 

@@ -1203,6 +1203,206 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-liveq-q { font-weight: 500; } /* inline, so the number sits beside the first line */
 .hdlv2-liveq-why { display: block; font-size: 12px; color: #666; }
 
+/* Plan 92 Addendum 8 (v0.49.30) — with "Listen" on (hdlv2_ff_live_listen) the page is ONE column of four parts and
+   nothing is pinned to the window: the client's report on the soft fill, Health Data, the brief, then the consultation
+   as one box with a switch. Parts are parted by a hairline. DESIGN.md's colours only; no bar beside anything; the
+   chosen view is a filled pill and nothing else marks it; exactly one filled button (the script's paintBox). */
+.hdlv2-onecol { display: block; max-width: 1200px; margin: 0 auto; background: #fff; border: 1px solid #e4e6ea; border-radius: 14px; overflow: hidden; }
+.hdlv2-consultation-page-title:has(+ .hdlv2-consultation-root .hdlv2-onecol) { max-width: 1264px; margin-left: auto; margin-right: auto; }
+.hdlv2-oc-band { padding: 24px 32px; background: #fff; }
+.hdlv2-oc-band + .hdlv2-oc-band { border-top: 1px solid #e4e6ea; }
+.hdlv2-oc-band[hidden], .hdlv2-oc-band:empty { display: none; }
+.hdlv2-oc-band.hdlv2-consult-section { margin: 0; }
+/* a link that jumps to a part or the red card lands below the site's own sticky top bar (seen on the test site) */
+.hdlv2-oc-band[tabindex="-1"], .hdlv2-oc-flags { scroll-margin-top: 72px; }
+.hdlv2-oc-band:focus { outline: none; }
+.hdlv2-oc-band:focus-visible { outline: 2px solid #3d8da0; outline-offset: -2px; }
+
+/* the top line and the four links */
+.hdlv2-oc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.hdlv2-oc-name { margin: 0; font: 700 20px/1.2 'Poppins', sans-serif; color: #004f59; }
+.hdlv2-oc-go, .hdlv2-oc-flagchip { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 18px; border-radius: 999px; font: 600 14px/1.3 'Inter', sans-serif; text-decoration: none; }
+.hdlv2-oc-go { margin-left: auto; border: 1px solid #e4e6ea; background: #fff; color: #2c3e50; }
+.hdlv2-oc-go:hover { background: #f8f9fb; }
+.hdlv2-oc-flagchip { border: 1px solid #fecaca; background: #fef2f2; color: #dc2626; }
+.hdlv2-oc-flagchip:hover { background: #fff; }
+.hdlv2-oc-flagchip[hidden] { display: none; }
+.hdlv2-oc-toc { padding-top: 14px; padding-bottom: 14px; }
+.hdlv2-oc-toc ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
+.hdlv2-oc-toc a { display: inline-flex; align-items: baseline; gap: 6px; min-height: 28px; padding: 4px 0; font: 500 13px/1.4 'Inter', sans-serif; color: #3d8da0; text-decoration: none; }
+.hdlv2-oc-toc a:hover { color: #004f59; text-decoration: underline; }
+.hdlv2-oc-toc .hdlv2-oc-num { font-weight: 600; color: #004f59; }
+.hdlv2-onecol :is(.hdlv2-oc-go, .hdlv2-oc-flagchip, .hdlv2-oc-toc a, .hdlv2-oc-switch [role="tab"], button):focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
+
+/* one heading system: each part opens the same way, numbered; titles inside a part are one small label */
+.hdlv2-oc-part { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; font: 700 18px/1.3 'Poppins', sans-serif; color: #2c3e50; }
+.hdlv2-oc-part .hdlv2-oc-num { color: #3d8da0; }
+.hdlv2-oc-part small { font: 400 13px/1.4 'Inter', sans-serif; color: #555; }
+.hdlv2-onecol :is(.hdlv2-organised-sec h3, .hdlv2-oc-wrote h3, .hdlv2-flag-title) { margin: 0 0 6px; font: 600 11px/1.4 'Inter', sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #004f59; }
+.hdlv2-onecol .hdlv2-liveq-title { margin: 0 0 2px; font: 600 16px/1.35 'Poppins', sans-serif; color: #2c3e50; }
+
+/* 1 the client's report, as the client sees it: in rows from 1200 px wide (the script's reportRows), each spider
+   chart in a row of its own and larger than on the client's own page; running text at a reading width */
+.hdlv2-oc-report { background: #f8f9fb; }
+.hdlv2-oc-report .hdlv2-dr { background: transparent; padding: 0; }
+.hdlv2-oc-row { margin: 0 0 20px; }
+.hdlv2-oc-row:last-child { margin-bottom: 0; }
+.hdlv2-oc-row > * { margin-left: 0; margin-right: 0; max-width: none; }
+@media (min-width: 1200px) { .hdlv2-oc-row.is-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; } }
+.hdlv2-onecol .hdlv2-dr-radar-wrap { max-width: 820px; }
+.hdlv2-onecol .hdlv2-dr-abilities-wrap { max-width: 560px; }
+.hdlv2-onecol :is(p, li, .hdlv2-organised-body) { max-width: 55ch; }
+.hdlv2-onecol :is(.hdlv2-dr-legal, .hdlv2-dr-stat-card p, .hdlv2-oc-toc li, .hdlv2-oc-chips, .hdlv2-oc-why, .hdlv2-save-status) { max-width: none; }
+.hdlv2-onecol .hdlv2-dr-pace-head p { margin-left: auto; margin-right: auto; }
+.hdlv2-onecol :is(.hdlv2-consult-notes-bar, .hdlv2-listen-heard, .hdlv2-addendum-reminder, .hdlv2-oc-paper, .hdlv2-liveq-list) { max-width: 60ch; }
+
+/* 2 Health Data, compact: the groups three across from 1200 px, two from 768 px, one below; label and value side by side */
+.hdlv2-onecol #hdlv2-health-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 768px) { .hdlv2-onecol #hdlv2-health-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .hdlv2-onecol #hdlv2-health-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hdlv2-onecol .hdlv2-field-group { margin: 0; padding: 10px 12px; border: 1px solid #e4e6ea; border-radius: 10px; background: #fff; }
+.hdlv2-onecol .hdlv2-consult-field-row { justify-content: space-between; }
+
+/* 3 the brief: its parts two across from 768 px; then the client's own three answers, once */
+.hdlv2-oc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -8px 0 12px; font: 400 12px/1.4 'Inter', sans-serif; color: #555; }
+.hdlv2-onecol #hdlv2-client-brief-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 768px) { .hdlv2-onecol #hdlv2-client-brief-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hdlv2-onecol #hdlv2-client-brief-body .hdlv2-organised-sec { margin: 0; }
+.hdlv2-oc-wrote { margin: 16px 0 12px; padding: 12px 14px; border: 1px solid #e4e6ea; border-radius: 10px; background: #f8f9fb; }
+.hdlv2-oc-wrote .hdlv2-background-row { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 4px 12px; padding: 6px 0; border: 0; }
+.hdlv2-oc-wrote .hdlv2-background-row + .hdlv2-background-row { border-top: 1px solid #e4e6ea; }
+
+/* 4 the consultation: the switch, the views, the buttons by job */
+.hdlv2-oc-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 4px; border: 1px solid #e4e6ea; border-radius: 999px; background: #f8f9fb; }
+.hdlv2-oc-switch [role="tab"] { display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; font: 600 14px/1.3 'Inter', sans-serif; color: #2c3e50; cursor: pointer; }
+.hdlv2-oc-switch [role="tab"]:hover { background: #fff; }
+.hdlv2-oc-switch [role="tab"][aria-selected="true"] { background: #004f59; color: #fff; }
+.hdlv2-oc-view[hidden] { display: none; }
+.hdlv2-oc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; font: 400 12px/1.4 'Inter', sans-serif; color: #555; }
+.hdlv2-oc-chips label { margin: 0; font: 600 14px/1.4 'Inter', sans-serif; color: #2c3e50; }
+.hdlv2-oc-who { padding: 2px 8px; border: 1px solid #e4e6ea; border-radius: 12px; background: #f8f9fb; font: 600 11px/1.4 'Inter', sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #004f59; }
+.hdlv2-oc-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 1000px) { .hdlv2-oc-two { grid-template-columns: minmax(0, 60ch) minmax(0, 1fr); gap: 32px; align-items: start; } }
+.hdlv2-oc-two .hdlv2-liveq-body:empty { display: none; }
+.hdlv2-onecol .hdlv2-addendum-reminder { border: 1px solid #bfdbfe; border-radius: 8px; }
+.hdlv2-oc-consult .hdlv2-health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; }
+.hdlv2-oc-consult .hdlv2-health-actions button, .hdlv2-oc-finish button { width: auto; margin: 0; }
+.hdlv2-onecol button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.hdlv2-oc-why { margin: 10px 0 0; font: 400 13px/1.4 'Inter', sans-serif; color: #555; }
+.hdlv2-oc-why[hidden] { display: none; }
+.hdlv2-oc-empty { margin: 0; padding: 18px 16px; border: 1px dashed #e4e6ea; border-radius: 10px; background: #f8f9fb; font: 400 14px/1.5 'Inter', sans-serif; color: #555; }
+.hdlv2-oc-paper { background: #fff; font: 400 15px/1.7 'Inter', sans-serif; color: #2c3e50; }
+.hdlv2-oc-paper[readonly] { border-color: #e4e6ea; }
+.hdlv2-oc-paper:not([readonly]) { border-color: #3d8da0; }
+/* the base box drops the outline (its bar draws the ring); the paper boxes stand alone, so they draw their own */
+.hdlv2-oc-paper:focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
+/* the questions: one line each, a tick box labelled by the question */
+.hdlv2-onecol .hdlv2-liveq-list { margin: 0; padding: 0; list-style: none; }
+.hdlv2-onecol .hdlv2-liveq-list li { padding: 8px 0; border-top: 1px solid #e4e6ea; }
+.hdlv2-onecol .hdlv2-liveq-list li:first-child { border-top: 0; }
+.hdlv2-onecol .hdlv2-liveq-list label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; font: 400 14px/1.45 'Inter', sans-serif; color: #2c3e50; cursor: pointer; }
+.hdlv2-onecol .hdlv2-liveq-list input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #3d8da0; }
+/* the red card: under the box whatever it shows; one row a red flag, every word */
+.hdlv2-oc-flags { margin: 18px 0 0; padding: 16px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; }
+.hdlv2-oc-flags[hidden] { display: none; }
+.hdlv2-oc-flags #hdlv2-flags-rows:empty, .hdlv2-oc-flags #hdlv2-flags-line:empty { display: none; }
+.hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0 0 12px; padding: 0; border: 0; background: transparent; font-size: 14px; line-height: 1.5; color: #2c3e50; }
+.hdlv2-oc-flags .hdlv2-liveq-flag:last-child { margin-bottom: 0; }
+.hdlv2-oc-flags .hdlv2-liveq-flag-label { display: table; margin: 0 0 6px; padding: 3px 8px; border: 1px solid #fecaca; border-radius: 12px; background: #fff; color: #dc2626; }
+.hdlv2-flag-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 0 0 12px; padding: 16px; border: 1px solid #fecaca; border-radius: 10px; background: #fff; }
+.hdlv2-flag-row p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: #2c3e50; }
+.hdlv2-flag-row p:last-child { margin-bottom: 0; }
+.hdlv2-flag-row .hdlv2-flag-head { grid-column: 1 / -1; font-weight: 600; color: #dc2626; }
+.hdlv2-onecol .hdlv2-flag-row .hdlv2-flag-title { color: #dc2626; }
+.hdlv2-flag-row .hdlv2-flag-when { display: inline-block; padding: 6px 10px; border: 1px solid #fecaca; border-radius: 8px; color: #dc2626; font-weight: 600; }
+/* the last line of the part: "Finalize consultation" */
+.hdlv2-oc-finish { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid #e4e6ea; }
+.hdlv2-oc-finish #hdlv2-action-wrap { margin: 0; padding: 0; border: 0; }
+.hdlv2-oc-finish .hdlv2-consult-generate-btn, .hdlv2-oc-finish #hdlv2-action-btn { padding: 14px 28px; }
+.hdlv2-oc-finish #hdlv2-action-status:empty { display: none; }
+@media (max-width: 700px) {
+  .hdlv2-oc-band { padding: 16px; }
+  .hdlv2-oc-go { margin-left: 0; }
+  .hdlv2-oc-switch { display: flex; border-radius: 16px; }
+  .hdlv2-oc-switch [role="tab"] { flex: 1 1 auto; justify-content: center; }
+  .hdlv2-flag-row, .hdlv2-oc-wrote .hdlv2-background-row { grid-template-columns: minmax(0, 1fr); }
+}
+/* End of plan 92 Addendum 8 */
+
+/* v0.49.04 (plan 15) — "Listen". v0.49.14 (plan 17): its card sits in the page, above the transcript box. */
+.hdlv2-listen-card .hdlv2-health-actions { margin-top: 0; }
+.hdlv2-listen-card #hdlv2-listen[aria-pressed="true"] { background: #004F59; }
+.hdlv2-listen-card .hdlv2-consult-hint:empty { display: none; }
+.hdlv2-liveq-done .hdlv2-liveq-q,
+.hdlv2-liveq-done .hdlv2-liveq-why { text-decoration: line-through; color: #888; }
+
+/* v0.49.06 (plan 15, after Quim's own voice test) — two signs that the card hears, and a tidy set.
+   The bars beside "Listening" take their height from --hdlv2-listen-level (0 to 1, set by the script from the
+   microphone's real loudness; 0 in silence). The strip shows the newest words in a window three lines high,
+   held at its lower edge so the last line is always the one on show. Rows part by a hairline, "Asked" sits at
+   the right, the red flag's label has its own line. No bar beside anything. */
+.hdlv2-listen-statusrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.hdlv2-listen-statusrow .hdlv2-consult-hint { margin: 0; padding: 0; font-size: 12px; color: #555; }
+.hdlv2-listen-meter { display: inline-flex; align-items: center; gap: 2px; height: 16px; flex: none; }
+.hdlv2-listen-meter span {
+  width: 3px;
+  height: calc(3px + var(--hdlv2-listen-level, 0) * 13px);
+  border-radius: 2px;
+  background: #3d8da0;
+  transition: height 0.12s ease-out;
+}
+.hdlv2-listen-meter span:nth-child(2),
+.hdlv2-listen-meter span:nth-child(4) { height: calc(3px + var(--hdlv2-listen-level, 0) * 9px); }
+.hdlv2-listen-meter span:nth-child(1),
+.hdlv2-listen-meter span:nth-child(5) { height: calc(3px + var(--hdlv2-listen-level, 0) * 5px); }
+.hdlv2-listen-heard {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #f8f9fb;
+  border: 1px solid #e4e6ea;
+  border-radius: 8px;
+}
+.hdlv2-listen-heard-label,
+.hdlv2-liveq-flag-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.hdlv2-listen-heard-label { color: #555; }
+.hdlv2-liveq-flag-label { margin-bottom: 2px; }
+.hdlv2-listen-heard-clip {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* longer than three lines: the first lines leave at the top */
+  max-height: 4.5em;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hdlv2-listen-heard-clip p { margin: 0; padding: 0; color: #2c3e50; overflow-wrap: anywhere; }
+.hdlv2-listen-card.is-listening .hdlv2-listen-heard-clip p::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: #3d8da0;
+  animation: hdlv2-pulse 1s infinite;
+}
+/* padding by name: the site theme gives every paragraph but the last one 1em below (seen in the walk) */
+.hdlv2-liveq-updated { margin: 0 0 8px; padding: 0; font-size: 12px; color: #555; }
+@media (prefers-reduced-motion: reduce) {
+  /* the pseudo-elements by name: "*" does not reach the strip's caret */
+  .hdlv2-listen-card *,
+  .hdlv2-listen-card *::before,
+  .hdlv2-listen-card *::after { animation: none !important; transition: none !important; }
+  .hdlv2-listen-meter span { height: 3px !important; } /* the bars do not move; the word "Listening" stays */
+}
+
 /* ──────────────────────────────────────────────────────────────────────
    CONSULTATIONS LIST VIEW — /consultation/ with no ?progress_id
    v0.47.96: one table in the Clients-page theme. Measurements are the
