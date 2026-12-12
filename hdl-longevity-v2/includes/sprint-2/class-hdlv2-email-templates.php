@@ -128,12 +128,13 @@ class HDLV2_Email_Templates {
     /**
      * The Reply-To header line, or '' when the address is not one address. The name is quoted (an apostrophe,
      * "Matthew D'haemer", survives RFC 5322 parsing, v0.36.23) and loses line breaks, so no header can ride in.
+     * It also loses commas: wp_mail() splits a Reply-To line on every comma, quoted or not.
      */
     public static function reply_to_line( $name, $email ) {
         if ( ! is_string( $email ) || ! is_email( $email ) ) {
             return '';
         }
-        $name = self::header_safe( $name );
+        $name = self::header_safe( str_replace( ',', '', (string) $name ) );
         return 'Reply-To: ' . ( '' === $name ? '' : '"' . addcslashes( $name, '\\"' ) . '" ' ) . '<' . $email . '>';
     }
 

@@ -230,7 +230,7 @@ class HDLV2_Timeline_Links {
         }
 
         $owner = $wpdb->get_row( $wpdb->prepare(
-            "SELECT id, client_name, client_email, token FROM {$wpdb->prefix}hdlv2_form_progress WHERE id = %d AND deleted_at IS NULL LIMIT 1",
+            "SELECT id, client_name, client_email, token, practitioner_user_id FROM {$wpdb->prefix}hdlv2_form_progress WHERE id = %d AND deleted_at IS NULL LIMIT 1",
             (int) $link->owner_progress_id
         ) );
         if ( ! $owner ) {
