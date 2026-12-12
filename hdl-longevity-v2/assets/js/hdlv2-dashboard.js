@@ -953,7 +953,7 @@
       +   '<h4 style="margin:0;font-size:13px;font-weight:600;color:#2c3e50;">Pending widget submissions<span id="hdlv2-pending-count" style="display:none;background:' + S.teal + ';color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;margin-left:8px;vertical-align:middle;line-height:1.3;"></span></h4>'
       +   '<span id="hdlv2-pending-freshness" style="font-size:11px;color:#888;">&nbsp;</span>'
       + '</div>'
-      + '<p style="font-size:11px;color:#888;margin:0 0 10px;line-height:1.45;"><strong style="color:#2c3e50;">Confirm</strong> to email the client their next-step magic link, or <strong style="color:#2c3e50;">Reject</strong> to silently drop spam.</p>'
+      + '<p style="font-size:11px;color:#888;margin:0 0 10px;line-height:1.45;"><strong style="color:#2c3e50;">' + (CFG.dashboard_layout ? 'Upgrade' : 'Confirm') + '</strong> to email the client their next-step magic link, or <strong style="color:#2c3e50;">Reject</strong> to silently drop spam.</p>'
       + '<div id="hdlv2-pending-list" style="font-size:13px;color:#888;">' + HDLV2Loading.skeleton('list') + '</div>'
       + '</div>';
   }

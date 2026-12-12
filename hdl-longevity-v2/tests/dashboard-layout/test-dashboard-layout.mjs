@@ -292,6 +292,9 @@ console.log('Story 9: the report step');
 console.log('Story 11: Client Tools');
 check('11a Pending Leads says the lead row\'s word with the switch on', /CFG.dashboard_layout \? 'Upgrade' : 'Confirm'/.test(dashNow) && /'dashboard_layout' => class_exists/.test(fs.readFileSync(path.join(ROOTDIR, 'hdl-longevity-v2/includes/sprint-1/class-hdlv2-widget-config.php'), 'utf8')));
 
+// Found on the test site (T8): the part's intro sentence still named "Confirm" above "Upgrade" buttons.
+check('11b Pending Leads\' intro sentence names the same word as its button', /<strong style="color:#2c3e50;">' \+ \(CFG\.dashboard_layout \? 'Upgrade' : 'Confirm'\) \+ '<\/strong> to email the client/.test(dashNow));
+
 // ── Story 12 (Should): the page foot is one line ──
 console.log('Story 12: the page foot');
 {
