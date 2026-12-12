@@ -20,6 +20,10 @@
   var CFG = window.hdlv2_client_enhance || {};
   // v0.48.96 — a report's name: the class's (report_names, hdlv2_ff_report_names on) or today's words.
   function rn(key, today) { var c = window.hdlv2_client_enhance, n = c && c.report_names; return (n && n[key]) || today; }
+  // Plan 100 — the client page in the new layout (hdlv2_ff_dashboard_layout; the server turns it on only with
+  // hdlv2_ff_record_journey) and, inside it, the red-flag hide switch. The one reader of each in this script.
+  function layoutOn() { return !!CFG.dashboard_layout; }
+  function flagsHidden() { return layoutOn() && !!CFG.redflags_hidden; }
   if (!CFG.nonce || !CFG.api_base) return;
 
   var state = {
@@ -49,7 +53,13 @@
   var _openPendingDetails = {};
   // v0.48.15 — ticked pending leads (bulk Confirm). Same reason: survives the rebuild.
   var _selectedLeads = {};
+  // Plan 100 — the new layout shows five new widget people until "Show all <n>" is pressed; kept across rebuilds.
+  var _showAllLeads = false;
   var BULK_CHUNK = 20; // the server's per-call limit (both bulk routes)
+
+  // Plan 100 — the new layout's styles, only with its switch on. Here and not in init(), whose tests run it in
+  // a fixed scope (tests/rl-idle-poll).
+  if (layoutOn()) injectLayoutStyles();
 
   // Wait for the V1 table to render (it's server-side PHP so it's usually
   // present immediately, but some themes defer). Give up after ~10s.
@@ -1003,11 +1013,13 @@
       groups.release_why.label = rn('paid', 'Full Report') + ': ready to open the form';
       groups.awaiting_consult.label = rn('paid', 'Full Report') + ': ready to record consultation';
     }
+    if (layoutOn()) groups.pending_leads.label = 'Stage 1: new widget submissions';
 
     list.forEach(function (c) {
       if (c.status === 'awaiting_why_release') groups.release_why.items.push(c);
       else if (c.status === 'awaiting_consult') groups.awaiting_consult.items.push(c);
-      else if (c.status === 'needs_attention')   groups.needs_attention.items.push(c);
+      // Plan 100, Story 3 — with red flags hidden, a client whose only reason is a red flag has no row here.
+      else if (c.status === 'needs_attention' && (!flagsHidden() || !(c.reasons || []).length || attentionReasons(c).length)) groups.needs_attention.items.push(c);
       if (c.fc_review_due) groups.fc_review.items.push(c);
     });
     // Pending leads come from a separate state slice (different REST
@@ -1046,7 +1058,7 @@
     applyCollapseState();
 
     var html = '';
-    Object.keys(groups).forEach(function (key) {
+    (layoutOn() ? queueKeys() : Object.keys(groups)).forEach(function (key) {
       var g = groups[key];
       if (!g.items.length) return;
 
@@ -1071,6 +1083,7 @@
         var liveIds = {};
         if (bulkOn) ownLeads.forEach(function (lead) { liveIds[lead.id] = true; });
         Object.keys(_selectedLeads).forEach(function (id) { if (!liveIds[id]) delete _selectedLeads[id]; });
+        if (layoutOn()) { html += leadsGroupLayout(g, ownLeads, bulkOn); return; }
         html += '<div class="hdlv2-aq-group hdlv2-aq-group-' + g.cls + '">'
           +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span>'
           +     (bulkOn ? '<span class="hdlv2-aq-bulk">' + bulkBarHtml(ownLeads.length) + '</span>' : '')
@@ -1151,6 +1164,89 @@
       + '</li>';
   }
 
+  // Plan 100, Story 6 — the box's order in the new layout: what needs the practitioner first, the new widget
+  // people last.
+  function queueKeys() {
+    return ['needs_attention', 'awaiting_consult', 'release_why', 'fc_review', 'pending_leads'];
+  }
+
+  // Plan 100, Story 3 — the reasons a client needs attention, as the new layout shows them: with red flags
+  // hidden the assessment's flag is not a reason and the check-in's reads without the word. Otherwise the
+  // server's reasons as they are.
+  function attentionReasons(c) {
+    var r = (c && c.reasons) || [];
+    if (!flagsHidden()) return r;
+    return r.filter(function (x) { return x !== 'Red flag detected in assessment'; })
+      .map(function (x) { return x === 'CRITICAL flag in latest check-in' ? 'Latest check-in needs your attention' : x; });
+  }
+
+  function leadsSentence() {
+    return 'Not clients yet. Upgrade creates their account and sends their ' + rn('paid', 'Full Report') + ' link.';
+  }
+
+  // Plan 100, Stories 6 and 7 — the new widget people in the new layout: one sentence above, five rows, then
+  // "Show all <n>". Rows past five stay in the page (hidden), so "Select all" ticks every lead, as today.
+  function leadsGroupLayout(g, ownLeads, bulkOn) {
+    var n = g.items.length, FIRST = 5;
+    var html = '<div class="hdlv2-aq-group hdlv2-aq-group-' + g.cls + '">'
+      + '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + n + '</span>'
+      + (bulkOn ? '<span class="hdlv2-aq-bulk">' + bulkBarHtml(ownLeads.length) + '</span>' : '')
+      + '</div>'
+      + '<p class="hdlv2-lay-say">' + esc(leadsSentence()) + '</p>'
+      + '<ul class="hdlv2-aq-list">';
+    g.items.forEach(function (lead, i) {
+      html += renderLeadRowLayout(lead, bulkOn && lead.own !== false, i >= FIRST && !_showAllLeads);
+    });
+    html += '</ul>';
+    if (n > FIRST) {
+      html += '<div class="hdlv2-lay-more"><button type="button" class="hdlv2-lay-link" data-aq="lead-show-all" aria-expanded="' + (_showAllLeads ? 'true' : 'false') + '">'
+        + (_showAllLeads ? 'Show the first ' + FIRST + ' only' : 'Show all ' + n) + '</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  // Plan 100 — a lead's facts line. The same facts as renderPendingLeadAQRow's meta line, which stays as it is
+  // because the switch-off tests bind it (plan 100 rule 11).
+  function leadMeta(lead) {
+    var rate = (lead.rate_of_ageing !== null && lead.rate_of_ageing !== undefined) ? Number(lead.rate_of_ageing).toFixed(2) : '—';
+    var when = '';
+    if (lead.created_at) {
+      var d = siteTime(lead.created_at);
+      if (!isNaN(d.getTime())) {
+        var diffMin = Math.round((Date.now() - d.getTime()) / 60000);
+        if (diffMin < 1)         when = 'just now';
+        else if (diffMin < 60)   when = diffMin + 'm ago';
+        else if (diffMin < 1440) when = Math.round(diffMin / 60) + 'h ago';
+        else when = d.toLocaleDateString();
+      }
+    }
+    return esc(lead.visitor_email || '') + (lead.visitor_age ? ' &middot; age ' + esc(lead.visitor_age) : '') + ' &middot; ' + rate + '&times;'
+      + (when ? ' &middot; ' + esc(when) : '')
+      + (lead.location ? ' &middot; ' + uiIcon('pin') + ' ' + esc(lead.location) : '')
+      + (lead.own === false && lead.owner_name ? ' &middot; for ' + esc(lead.owner_name) : '');
+  }
+
+  // Plan 100, Story 7 — a new widget person in the new layout: tick box, name, facts, "Upgrade" and an arrow
+  // that opens the details; "Reject this lead" sits under the details. The data-aq hooks are today's, so
+  // bindPendingLeadQueueActions sends the same requests.
+  function renderLeadRowLayout(lead, withCheck, hide) {
+    var who = lead.visitor_name || lead.visitor_email || 'New lead';
+    var id = attrEsc(lead.id);
+    var isOpen = !!_openPendingDetails[lead.id];
+    return '<li class="hdlv2-aq-item hdlv2-aq-item-lead hdlv2-lay-lead' + (isOpen ? ' hdlv2-aq-item-open' : '') + '" data-lead-id="' + id + '"' + (hide ? ' hidden data-lay-rest' : '') + '>'
+      + (withCheck ? '<input type="checkbox" class="hdlv2-aq-check" data-aq="lead-select" data-lead-id="' + id + '" aria-label="Select ' + attrEsc(who) + '"' + (_selectedLeads[lead.id] ? ' checked' : '') + '>' : '')
+      + '<span class="hdlv2-aq-item-name">' + esc(who) + '</span>'
+      + '<span class="hdlv2-aq-item-meta">' + leadMeta(lead) + '</span>'
+      + '<span class="hdlv2-aq-item-action">'
+      +   '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + id + '" title="Send the client their next-step magic link">' + (CFG.record_journey ? 'Upgrade' : 'Confirm') + '</button>'
+      +   '<button type="button" class="hdlv2-lay-ico" data-aq="lead-details" data-lead-id="' + id + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Details" aria-label="Details for ' + attrEsc(who) + '">' + uiIcon('chevronDown') + '</button>'
+      + '</span>'
+      + '<div class="hdlv2-aq-lead-detail"' + (isOpen ? '' : ' hidden') + '>' + buildPendingLeadDetailHTML(lead)
+      +   '<p class="hdlv2-lay-detfoot"><button type="button" class="hdlv2-aq-btn hdlv2-lay-quiet" data-aq="lead-reject" data-lead-id="' + id + '">Reject this lead</button></p>'
+      + '</div>'
+      + '</li>';
+  }
+
   // v0.35.1 — Bind Confirm/Reject + "+ N more" handlers inside the action
   // queue's pending-leads group. Reuses the same REST endpoints as the
   // modal tab so behaviour is identical regardless of where the action
@@ -1173,7 +1269,7 @@
         if (willOpen) { panel.removeAttribute('hidden'); _openPendingDetails[leadId] = true; }
         else { panel.setAttribute('hidden', ''); delete _openPendingDetails[leadId]; }
         btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        btn.textContent = willOpen ? 'Hide details' : 'View details';
+        if (!btn.classList.contains('hdlv2-lay-ico')) btn.textContent = willOpen ? 'Hide details' : 'View details';
         if (li) li.classList.toggle('hdlv2-aq-item-open', willOpen);
       });
     });
@@ -1195,6 +1291,16 @@
         }
       });
     });
+    // Plan 100 — "Show all <n>" / "Show the first 5 only" in the new layout's lead group.
+    var more = state.actionQueueEl.querySelector('[data-aq="lead-show-all"]');
+    if (more) {
+      more.addEventListener('click', function () {
+        _showAllLeads = !_showAllLeads;
+        renderActionQueue(state.clients);
+        var again = state.actionQueueEl.querySelector('[data-aq="lead-show-all"]');
+        if (again) again.focus();
+      });
+    }
   }
 
   // v0.48.16 — the bulk controls show from bulkMin pending leads (10 when the
@@ -1498,7 +1604,7 @@
     // ~413, so <strong> renders. Static string only — no esc() needed.
     if (action === 'release')       return 'Their WHY data was sent to your email. <strong>Practitioner Action:</strong> Open the ' + rn('paid', 'Full Report') + ' form.';
     if (action === 'open_consult')  return rn('paid', 'Full Report') + ' form complete — record your consultation notes';
-    if (action === 'view_timeline' && c.reasons && c.reasons.length) return esc(c.reasons[0]);
+    if (action === 'view_timeline' && c.reasons && c.reasons.length) return esc((flagsHidden() ? attentionReasons(c) : c.reasons)[0] || '');
     if (action === 'fc_review')     return 'Six-week review ready';
     return '';
   }
@@ -1635,7 +1741,7 @@
       var cell = row.querySelector('.status-badge-cell');
       if (!cell) return;
       var existing = cell.querySelector('.hdlv2-inline-badge');
-      var newLabel = 'V2 · ' + c.label;
+      var newLabel = (layoutOn() ? '' : 'V2 · ') + c.label;
       // v0.41.19 — also reconcile the mini-stages strip when the journey
       // state shifts (e.g. practitioner releases WHY in another tab → S3
       // dot flips from amber to teal on the next 4-s digest poll). Hash
@@ -1660,9 +1766,152 @@
       var newlyRendered = cell.querySelector('.hdlv2-mini-stages');
       if (newlyRendered) newlyRendered.setAttribute('data-state-hash', newStripHash);
     });
+    if (layoutOn()) layoutList();
     // Re-apply active filters so a poll-driven status change is immediately
     // reflected in the filtered view (e.g. client moves to needs_attention).
     applyFilters();
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  //  Plan 100 — the client list in the new layout (hdlv2_ff_dashboard_layout). Today's rows, V1's and V2's,
+  //  are dressed after they are drawn and after every poll; nothing in V1's file changes.
+  // ──────────────────────────────────────────────────────────────────
+
+  function layoutList() {
+    if (!state.table || !state.tbody) return;
+    layoutTable();
+    var words = Array.prototype.map.call(state.table.querySelectorAll('thead th'), function (th) {
+      return ((th.querySelector('.status-header-content') || th).textContent || '').replace(/\?/g, '').replace(/\s+/g, ' ').trim();
+    });
+    state.tbody.querySelectorAll('tr.client-row').forEach(function (row) { layoutRow(row, words); });
+    bindLayoutMenus();
+  }
+
+  // Stories 4 and 5 — the list keeps its table meaning when it is drawn as blocks (roles; the head row is hidden
+  // from sight only), and "Show status guide" opens V1's own guide above the list when the head row is not drawn.
+  function layoutTable() {
+    var t = state.table;
+    if (t.classList.contains('is-layout')) return;
+    t.classList.add('is-layout');
+    t.setAttribute('role', 'table');
+    t.querySelectorAll('thead, tbody').forEach(function (g) { g.setAttribute('role', 'rowgroup'); });
+    t.querySelectorAll('thead tr').forEach(function (tr) { tr.setAttribute('role', 'row'); });
+    t.querySelectorAll('thead th').forEach(function (th) { th.setAttribute('role', 'columnheader'); });
+    var legend = t.querySelector('.status-tooltip');
+    var box = t.closest('.clients-table-container') || t;
+    if (!legend || !box.parentNode) return;
+    var guide = document.createElement('div');
+    guide.className = 'hdlv2-lay-guide';
+    guide.innerHTML = '<button type="button" class="hdlv2-lay-link" aria-expanded="false" aria-controls="hdlv2-lay-guide-box">Show status guide</button>'
+      + '<div class="hdlv2-lay-guide-box" id="hdlv2-lay-guide-box" hidden></div>';
+    var copy = legend.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.removeAttribute('role');
+    copy.removeAttribute('aria-hidden');
+    guide.lastChild.appendChild(copy);
+    guide.firstChild.addEventListener('click', function () {
+      var open = guide.lastChild.hidden;
+      guide.lastChild.hidden = !open;
+      guide.firstChild.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    box.parentNode.insertBefore(guide, box);
+  }
+
+  // Stories 4, 5, 7 and 10 — one client row. Today's own buttons are moved, so their handlers go with them: the
+  // row's one action stays as a word, the arrow opens the record, "⋯" holds the rest. Each cell carries its role
+  // and its column's word (data-l, shown above the value when the row is a block). Idempotent.
+  function layoutRow(row, words) {
+    row.setAttribute('role', 'row');
+    Array.prototype.forEach.call(row.children, function (td, i) {
+      td.setAttribute('role', 'cell');
+      if (i > 0 && i < 6 && words[i]) td.setAttribute('data-l', words[i]);
+    });
+    // "–" where there are no entries (V1 writes "N/A" and a total of 0).
+    var dates = row.querySelectorAll('.date-cell'), none = true;
+    dates.forEach(function (td) {
+      var t = td.textContent.trim();
+      if (!t || t === 'N/A') td.textContent = '–'; else if (t !== '–') none = false;
+    });
+    var tot = row.querySelector('.total-cell');
+    if (tot && none && tot.textContent.trim() === '0') tot.textContent = '–';
+    // V1's own assessment cell still prints the old stage names; the report's name stands for them.
+    row.querySelectorAll('.assessment-cell .status-badge').forEach(function (b) {
+      if (/^(why|form|stage [23])$/i.test(b.textContent.trim())) b.textContent = rn('paid', 'Full Report');
+    });
+    var cell = row.querySelector('.action-cell') || row.lastElementChild;
+    if (!cell) return;
+    var c = state.byHash[row.dataset.clientHash];
+    var send = cell.querySelector('.hdlv2-resend-link-btn, .send-form-btn');
+    if (send && !send.querySelector('.hdlv2-act-word')) {
+      var word = send.classList.contains('hdlv2-resend-link-btn') ? actionWord(resendState(c))
+        : (/assessment/i.test(send.getAttribute('title') || '') ? 'Send assessment' : actionWord({ enabled: true, label: send.getAttribute('title') || '' }));
+      send.insertAdjacentHTML('beforeend', '<span class="hdlv2-act-word">' + esc(word) + '</span>');
+    }
+    var menu = cell.querySelector('.hdlv2-lay-menu');
+    if (!menu) {
+      menu = document.createElement('details');
+      menu.className = 'hdlv2-lay-menu';
+      menu.innerHTML = '<summary class="hdlv2-lay-ico" title="More actions" aria-label="More actions for ' + attrEsc(row.dataset.clientName || (c && c.name) || 'this client') + '">'
+        + '<span aria-hidden="true">⋯</span></summary><div class="hdlv2-lay-menu-list"></div>';
+      cell.appendChild(menu);
+    }
+    var list = menu.querySelector('.hdlv2-lay-menu-list');
+    Array.prototype.forEach.call(cell.querySelectorAll('.action-icon-btn, .hdlv2-delete-client-btn'), function (b) {
+      if (b === send || list.contains(b)) return;
+      list.appendChild(b);
+      if (!b.querySelector('.hdlv2-menu-word')) b.insertAdjacentHTML('beforeend', '<span class="hdlv2-menu-word">' + esc(menuWord(b)) + '</span>');
+    });
+    // The family pack's "Grant family pack" stays where hdlv2-timeline-pack-row.js draws it (its two-step asks
+    // there); the menu item presses it.
+    var grant = row.querySelector('.hdlv2-pack-line [data-pack="grant"]');
+    var proxy = list.querySelector('.hdlv2-lay-pack');
+    if (grant && !proxy) {
+      list.insertAdjacentHTML('beforeend', '<button type="button" class="hdlv2-lay-pack"><span class="hdlv2-menu-word">Grant family pack</span></button>');
+      list.lastChild.addEventListener('click', function () {
+        var g = row.querySelector('.hdlv2-pack-line [data-pack="grant"]');
+        if (g) g.click();
+      });
+    } else if (!grant && proxy) proxy.remove();
+    var expand = cell.querySelector('.hdlv2-expand-btn');
+    if (expand && expand.nextSibling !== menu) cell.insertBefore(expand, menu);
+    if (send && send.parentNode === cell && cell.firstChild !== send) cell.insertBefore(send, cell.firstChild);
+  }
+
+  // The word a moved button shows inside "⋯" (Words: today's titles, in short).
+  function menuWord(b) {
+    var cl = b.classList;
+    if (cl.contains('message-btn') || cl.contains('hdlv2-message-off')) return 'Message';
+    if (cl.contains('hdlv2-progress-btn')) return 'View progress';
+    if (cl.contains('view-tracker-btn')) return 'View Tracker';
+    if (cl.contains('details-btn') || /profile/i.test(b.getAttribute('title') || '')) return 'View Profile';
+    if (cl.contains('delete-client-btn') || cl.contains('hdlv2-delete-client-btn')) return 'Remove from your list';
+    return b.getAttribute('title') || b.getAttribute('aria-label') || '';
+  }
+
+  // Story 5 — "⋯" opens below its button inside the screen, closes on Escape (focus back on "⋯"), on a press
+  // outside, on scroll, and after an item is pressed. One menu open at a time. Bound once.
+  var _layMenusBound = false;
+  function bindLayoutMenus() {
+    if (_layMenusBound) return;
+    _layMenusBound = true;
+    var openOnes = function () { return Array.prototype.slice.call(document.querySelectorAll('details.hdlv2-lay-menu[open]')); };
+    document.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (!d.matches || !d.matches('details.hdlv2-lay-menu') || !d.open) return;
+      openOnes().forEach(function (x) { if (x !== d) x.open = false; });
+      var r = d.querySelector('summary').getBoundingClientRect(), l = d.querySelector('.hdlv2-lay-menu-list');
+      l.style.left = Math.max(8, Math.min(window.innerWidth - l.offsetWidth - 8, r.right - l.offsetWidth)) + 'px';
+      l.style.top = (r.bottom + 4 + l.offsetHeight > window.innerHeight ? Math.max(8, r.top - l.offsetHeight - 4) : r.bottom + 4) + 'px';
+    }, true);
+    document.addEventListener('click', function (e) {
+      var inMenu = e.target.closest && e.target.closest('details.hdlv2-lay-menu');
+      openOnes().forEach(function (x) { if (x !== inMenu || (e.target.closest('.hdlv2-lay-menu-list'))) x.open = false; });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      openOnes().forEach(function (x) { x.open = false; x.querySelector('summary').focus(); });
+    });
+    window.addEventListener('scroll', function () { openOnes().forEach(function (x) { x.open = false; }); }, true);
   }
 
   // ──────────────────────────────────────────────────────────────────
@@ -1863,6 +2112,7 @@
       newRow.dataset.status = c.status || '';
       state.tbody.appendChild(newRow);
     });
+    if (layoutOn()) layoutList();
   }
 
   // v0.48.35 — the family pack line under the name; the script loads only with hdlv2_ff_timeline_pack on.
@@ -1888,7 +2138,7 @@
     var pill = document.createElement('span');
     pill.className = 'hdlv2-inline-badge';
     pill.setAttribute('style', statusPillStyle(c));
-    pill.textContent = 'V2 · ' + c.label;
+    pill.textContent = (layoutOn() ? '' : 'V2 · ') + c.label; // plan 100: no "V2 ·" in the new layout
     cell.appendChild(pill);
 
     // v0.41.19 — append a 6-dot journey strip alongside the badge so the
@@ -1988,7 +2238,7 @@
     // Compact step label (e.g. "Wk 1" / "Stage 3" / "Stage 1") so the
     // strip is self-explanatory without a tooltip. Driven by status,
     // not free text — always accurate.
-    html += '<span class="hdlv2-mini-stages-label">' + esc(stepLabel(c)) + (c.status === 'needs_attention' ? ' ' + uiIcon('warn') : '') + '</span>';
+    html += '<span class="hdlv2-mini-stages-label">' + esc(stepLabel(c)) + (c.status === 'needs_attention' && !flagsHidden() ? ' ' + uiIcon('warn') : '') + '</span>';
     wrap.innerHTML = html;
     cell.appendChild(wrap);
   }
@@ -2057,7 +2307,8 @@
     btn.type = 'button';
     btn.className = 'hdlv2-expand-btn';
     btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('title', 'Show V2 detail');
+    btn.setAttribute('title', layoutOn() ? 'Open record' : 'Show V2 detail');
+    if (layoutOn()) btn.setAttribute('aria-label', 'Open ' + (c.name || 'client') + '\u2019s record');
     btn.innerHTML = chevronSVG();
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -2316,6 +2567,7 @@
       releaseBtn.addEventListener('click', function () { releaseWhy(c, releaseBtn, panel); });
     }
 
+    if (layoutOn()) layoutRecord(panel, c);
     // v0.24.0 — default landing tab is Progress (was Flight Plan); v0.49.24 (plan 82) — with
     // hdlv2_ff_record_journey on, the client's current step (openingTab).
     loadTab(open, c, content);
@@ -2326,6 +2578,30 @@
     mountProducts(c, panel);
     mountViewAs(c, panel);
     return panel;
+  }
+
+  // Plan 100, Story 8 — the open record in the new layout, top to bottom: the name line (name, address, status,
+  // "See it as …"), the four numbers, what the client has, the six steps as buttons. The steps move with the
+  // arrow keys (one tab stop for the strip, selection follows focus).
+  function layoutRecord(panel, c) {
+    panel.classList.add('is-layout');
+    var nav = panel.querySelector('.hdlv2-detail-tabs');
+    if (!nav) return;
+    nav.setAttribute('aria-label', 'Steps for ' + (c.name || 'this client'));
+    var tabs = function () { return Array.prototype.slice.call(nav.querySelectorAll('.hdlv2-detail-tab')); };
+    var stops = function () { tabs().forEach(function (t) { t.tabIndex = t.classList.contains('current') ? 0 : -1; }); };
+    stops();
+    nav.addEventListener('click', stops);
+    nav.addEventListener('keydown', function (e) {
+      var all = tabs(), at = all.indexOf(document.activeElement);
+      if (at < 0) return;
+      var to = e.key === 'ArrowRight' ? (at + 1) % all.length : e.key === 'ArrowLeft' ? (at + all.length - 1) % all.length
+        : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      all[to].focus();
+      all[to].click();
+    });
   }
 
   // v0.48.40 — "See it as <first name> sees it →": the client's own dashboard, read-only. The link is
@@ -2349,7 +2625,9 @@
     slot.setAttribute('aria-busy', 'true');
     slot.innerHTML = '<div class="cdp-products" aria-hidden="true">'
       + new Array(6).join('<span class="hdlv2-skel cdp-skel-tile"></span>') + '</div>';
-    panel.insertBefore(slot, panel.firstChild);
+    // Plan 100 — in the new layout the strip sits under the four numbers, above the steps.
+    if (layoutOn()) slot.className = 'hdlv2-lay-strip';
+    panel.insertBefore(slot, layoutOn() ? panel.querySelector('.hdlv2-detail-tabs') : panel.firstChild);
     function load() {
       fetch(CFG.api_base + '/dashboard/client/' + encodeURIComponent(c.user_id) + '/products', {
         headers: { 'X-WP-Nonce': CFG.nonce }, credentials: 'same-origin', cache: 'no-store'
@@ -2360,6 +2638,7 @@
           slot.innerHTML = j.products_html;
           slot.removeAttribute('aria-busy');
           bindTimelineGrant(slot, load);
+          if (layoutOn()) placeSixWeeks(panel);
         })
         .catch(function () { slot.remove(); });
     }
@@ -2440,6 +2719,9 @@
       ['final', rn('consultation', 'Trajectory Plan'), d[4]],
       ['flight-plan', 'Weekly Flight Plan', d[5]], null, ['progress', 'Progress', '']].map(function (t) {
         return t && SHORT_TAB[t[0]] ? t.concat(SHORT_TAB[t[0]]) : t;
+      }).filter(function (t) {
+        // Plan 100 — six steps in the new layout: Flight Notes sits inside Consultation, no divider.
+        return !layoutOn() || (t && t[0] !== 'flight-notes');
       });
   }
 
@@ -2636,7 +2918,8 @@
     // so no banner is inserted for healthy clients.
     fetchClientRecord(c).then(function (data) {
       var bannerHtml = redflagBannerHtml(data);
-      if (bannerHtml) {
+      // Plan 100, Story 3 — with red flags hidden (new layout only) the record draws no red-flag box.
+      if (bannerHtml && !flagsHidden()) {
         mount.insertAdjacentHTML('beforebegin', bannerHtml);
         bindFlagMark(mount.previousElementSibling, c, data);
       }
@@ -2854,6 +3137,10 @@
     // v0.24.0 — journey-order routing. Stage 1/2/3/Final share one cached
     // /dashboard/client-record/{progress_id} fetch, so switching between
     // them is instant after first hit.
+    // Plan 100 — three steps draw differently in the new layout.
+    if (layoutOn() && tab === 'paid')          return loadPaidLayout(c, box);
+    if (layoutOn() && tab === 'consultation')  return loadConsultLayout(c, box);
+    if (layoutOn() && tab === 'flight-plan')   return loadPlanLayout(c, box);
     if (tab === 'progress')      return CFG.record_journey ? loadProgressAll(c, box) : loadProgress(c, box);
     if (tab === 'stage1')        return loadStage1(c, box);
     if (tab === 'paid')          return loadPaid(c, box);
@@ -2878,6 +3165,93 @@
     form.innerHTML = HDLV2Loading.skeleton('tab');
     loadStage2(c, why);
     loadStage3(c, form);
+  }
+
+  // Plan 100, Story 9 — the paid report's step in the new layout: one switch, "What they chose · Health data",
+  // each part drawn by its own loader, unchanged inside; one part shows at a time. Arrow keys move the switch.
+  // shortcut: the folds inside each part and "each value once" are plan 100's T6, not built yet (handoff).
+  function loadPaidLayout(c, target) {
+    target.innerHTML = '<div class="hdlv2-lay-switch" role="tablist" aria-label="' + attrEsc(rn('paid', 'Full Report')) + ': which part">'
+      + '<button type="button" role="tab" data-lay-part="why" aria-selected="true" tabindex="0">What they chose</button>'
+      + '<button type="button" role="tab" data-lay-part="form" aria-selected="false" tabindex="-1">Health data</button></div>';
+    var why = document.createElement('div');
+    var form = document.createElement('div');
+    why.setAttribute('role', 'tabpanel');
+    why.setAttribute('data-lay-panel', 'why');
+    form.setAttribute('role', 'tabpanel');
+    form.setAttribute('data-lay-panel', 'form');
+    form.hidden = true;
+    target.appendChild(why);
+    target.appendChild(form);
+    why.innerHTML = HDLV2Loading.skeleton('tab');
+    form.innerHTML = HDLV2Loading.skeleton('tab');
+    loadStage2(c, why);
+    loadStage3(c, form);
+    var parts = Array.prototype.slice.call(target.querySelectorAll('[data-lay-part]'));
+    var pick = function (b) {
+      parts.forEach(function (x) { var on = x === b; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
+      why.hidden = b.getAttribute('data-lay-part') !== 'why';
+      form.hidden = !why.hidden;
+    };
+    parts.forEach(function (b, i) {
+      b.addEventListener('click', function () { pick(b); });
+      b.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        var n = parts[(i + 1) % parts.length];
+        n.focus();
+        pick(n);
+      });
+    });
+  }
+
+  // Plan 100, Story 8 — Consultation in the new layout: the consultation, then Flight Notes (its print aid),
+  // each drawn by its own loader, unchanged inside.
+  function loadConsultLayout(c, target) {
+    target.innerHTML = '';
+    var consult = document.createElement('div');
+    var notes = document.createElement('div');
+    notes.className = 'hdlv2-paid-form-block';
+    target.appendChild(consult);
+    target.appendChild(notes);
+    consult.innerHTML = HDLV2Loading.skeleton('tab');
+    notes.innerHTML = HDLV2Loading.skeleton('tab');
+    loadConsultation(c, consult);
+    loadFlightNotes(c, notes);
+  }
+
+  // Plan 100, Stories 8 and 9 — Weekly Flight Plan in the new layout: the six-week control (moved out of the
+  // strip above, where the layout hides it), the plan's own head card, then the client's plan itself under
+  // "Show the plan as the client sees it". "Edit plan" opens the fold, since the editing happens inside it.
+  function loadPlanLayout(c, target) {
+    target.innerHTML = '';
+    var six = document.createElement('div');
+    six.setAttribute('data-lay-six', '');
+    var plan = document.createElement('div');
+    target.appendChild(six);
+    target.appendChild(plan);
+    loadFlightPlan(c, plan);
+    var mountEl = plan.querySelector('.hdlv2-assessment-root');
+    if (mountEl) {
+      var fold = document.createElement('details');
+      fold.className = 'hdlv2-lay-fold';
+      fold.innerHTML = '<summary>Show the plan as the client sees it</summary>';
+      plan.insertBefore(fold, mountEl);
+      fold.appendChild(mountEl);
+      plan.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.hdlv2-fpe-toggle')) fold.open = true; });
+    }
+    var panel = target.closest('.hdlv2-detail-panel');
+    if (panel) placeSixWeeks(panel);
+  }
+
+  // The six-week control (.hdlv2-fc-panel, server-built inside the strip) into the open plan step. The strip
+  // rebuilds it after "Start"/"Pause" (mountProducts calls this again), so the newest copy wins.
+  function placeSixWeeks(panel) {
+    var holder = panel.querySelector('[data-lay-six]');
+    var fc = panel.querySelector('.hdlv2-lay-strip .hdlv2-fc-panel') || panel._layFc;
+    if (!fc) return;
+    panel._layFc = fc;
+    if (holder && fc.parentNode !== holder) { holder.innerHTML = ''; holder.appendChild(fc); }
   }
 
   // v0.49.24 (plan 82, Addendum 1 A2) — the client's check-ins had no tab since v0.24.0 (loadCheckins was left
@@ -4196,7 +4570,7 @@
       '<td class="date-cell">' + esc(firstEntry) + '</td>',
       '<td class="date-cell">' + esc(lastEntry) + '</td>',
       '<td class="total-cell">' + esc(total) + '</td>',
-      '<td class="status-badge-cell"><span class="hdlv2-inline-badge" style="' + badgeStyle + '">V2 · ' + esc(c.label) + '</span></td>',
+      '<td class="status-badge-cell"><span class="hdlv2-inline-badge" style="' + badgeStyle + '">' + (layoutOn() ? '' : 'V2 · ') + esc(c.label) + '</span></td>',
       '<td class="assessment-cell">' + renderV2Assessment(c) + '</td>',
       '<td class="action-cell">' + renderV2ActionButtons(c) + renderV2DeleteButton(c) + '</td>',
     ].join('');
@@ -4515,6 +4889,18 @@
       + '</button>';
   }
 
+  // Plan 100 (Words) — the row's one action as a word; the button's title keeps today's full sentence.
+  function actionWord(st) {
+    var l = (st && st.enabled && st.label) || '';
+    if (!l) return 'Nothing to send';
+    if (/form link/i.test(l)) return 'Send form link';
+    if (/assessment/i.test(l)) return 'Send assessment';
+    if (/^resend flight plan/i.test(l)) return 'Resend plan';
+    if (/^resend report/i.test(l)) return 'Resend report';
+    if (/link/i.test(l)) return 'Send report link';
+    return l;
+  }
+
   function renderMessageButton(c) {
     if (!c || !c.email_hash) return '';
     var enabled = !!c.email;
@@ -4814,6 +5200,120 @@
 
   function chevronSVG() {
     return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  }
+
+  // Plan 100 — the new layout's styles, on the page only with hdlv2_ff_dashboard_layout on (Stories 4 to 10).
+  // Colours are DESIGN.md's only; no rails; every control 40 px tall at least, with the teal focus ring.
+  // Under 1,241 px each client row is a block: the same seven things, each value under its column's word.
+  function injectLayoutStyles() {
+    if (document.getElementById('hdlv2-layout-styles')) return;
+    var s = document.createElement('style');
+    s.id = 'hdlv2-layout-styles';
+    s.textContent = [
+      // the box
+      '.hdlv2-aq-banner .hdlv2-aq-btn{min-height:40px;}',
+      '.hdlv2-aq-banner .hdlv2-lay-say{margin:0 0 6px;font-size:14px;color:#2c3e50;}',
+      '.hdlv2-aq-banner .hdlv2-aq-item.hdlv2-lay-lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 0;border-top:1px solid #e4e6ea;min-height:52px;}',
+      '.hdlv2-lay-lead .hdlv2-aq-check{width:18px;height:18px;accent-color:#3d8da0;}',
+      '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-name{flex:0 1 190px;min-width:110px;font-weight:600;color:#2c3e50;}',
+      '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-meta{flex:1 1 240px;color:#2c3e50;font-size:14px;}',
+      '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-action{display:flex;gap:6px;align-items:center;margin-left:auto;}',
+      '.hdlv2-lay-lead .hdlv2-aq-lead-detail{flex:1 1 100%;border-top:1px solid #e4e6ea;padding:10px 0 4px;}',
+      // the details repeat neither the sentence above the rows nor the facts on the row (name, address, rate, age, place)
+      '.hdlv2-lay-lead .hdlv2-pending-detail-note,.hdlv2-lay-lead .hdlv2-pending-detail-grid:first-of-type .hdlv2-pending-kv:not(:nth-child(5)){display:none;}',
+      '.hdlv2-lay-detfoot{margin:10px 0 0;}',
+      '.hdlv2-lay-more{padding:4px 0;border-top:1px solid #e4e6ea;}',
+      // shared controls
+      '.hdlv2-lay-ico{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1px solid #e4e6ea;background:#fff;color:#004F59;padding:0;cursor:pointer;}',
+      '.hdlv2-lay-ico:hover{background:#f8f9fb;}',
+      '.hdlv2-lay-ico[aria-expanded="true"] svg{transform:rotate(180deg);}',
+      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-lay-quiet{border-color:transparent;color:#2c3e50;}',
+      '.hdlv2-lay-link{background:none;border:0;padding:8px 0;min-height:40px;color:#004F59;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;}',
+      '.hdlv2-lay-link:hover{text-decoration:underline;}',
+      '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
+      // the list: one line for dates, the row's word button, the arrow, "⋯"
+      '.clients-table.is-layout td.date-cell{white-space:nowrap;}',
+      '.hdlv2-v2-only-row td.client-name::after{content:none;}',
+      '.clients-table.is-layout td.action-cell{white-space:nowrap;}',
+      '.clients-table.is-layout td.action-cell>*{vertical-align:middle;margin:0 3px 0 0;}',
+      '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout .send-form-btn{display:inline-flex;align-items:center;justify-content:center;width:136px;height:auto;min-height:40px;padding:8px 6px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}',
+      '.clients-table.is-layout .hdlv2-resend-link-btn svg,.clients-table.is-layout .send-form-btn svg{display:none;}',
+      '.clients-table.is-layout .hdlv2-btn-off{opacity:.55;cursor:default;}',
+      '.clients-table.is-layout .hdlv2-expand-btn{width:40px;height:40px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;}',
+      '.clients-table.is-layout .hdlv2-expand-btn.open{background:#004F59;border-color:#004F59;color:#fff;}',
+      '.hdlv2-lay-menu{display:inline-block;position:relative;}',
+      '.hdlv2-lay-menu>summary{list-style:none;font-size:20px;line-height:1;position:relative;}',
+      '.hdlv2-lay-menu>summary::-webkit-details-marker{display:none;}',
+      // a message waiting behind "⋯": a dot on it; the count shows beside "Message" inside
+      '.hdlv2-lay-menu:has(.msg-unread-badge:not([hidden]))>summary::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;}',
+      '.hdlv2-lay-menu-list{position:fixed;z-index:1000;min-width:220px;background:#fff;border:1px solid #e4e6ea;border-radius:10px;padding:6px;}',
+      '.hdlv2-lay-menu-list>*{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:40px;padding:8px 12px;margin:0;border:0;border-radius:6px;background:none;text-align:left;font:400 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;text-decoration:none;cursor:pointer;}',
+      '.hdlv2-lay-menu-list>*:hover{background:#f8f9fb;}',
+      '.hdlv2-lay-menu-list svg{width:16px;height:16px;flex:0 0 16px;}',
+      '.hdlv2-lay-menu-list .delete-client-btn,.hdlv2-lay-menu-list .hdlv2-delete-client-btn{color:#dc2626;}',
+      '.hdlv2-lay-menu-list .msg-unread-badge{position:static;margin-left:auto;}',
+      '.clients-table.is-layout .hdlv2-pack-line [data-pack="grant"]{display:none;}',
+      // the open row and its record: grey well, white boxes, the name dark teal
+      '.clients-table.is-layout tr.hdlv2-row-active td{background:#e4e6ea;}',
+      '.clients-table.is-layout tr.hdlv2-row-active .client-name{color:#004F59;}',
+      '.clients-table.is-layout tr.hdlv2-detail-row>td{background:#e4e6ea;padding:0;}',
+      '.hdlv2-detail-panel.is-layout{background:#e4e6ea;padding:6px 20px 22px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;}',
+      // the name line: the head and "See it as …" share the first row (the link stays where mountViewAs puts it)
+      '.hdlv2-detail-panel.is-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:start;}',
+      '.hdlv2-detail-panel.is-layout>*{grid-column:1/-1;min-width:0;}',
+      '.hdlv2-detail-panel.is-layout>.hdlv2-detail-head{grid-column:1;grid-row:1;}',
+      '.hdlv2-detail-panel.is-layout>.hdlv2-view-as{grid-column:2;grid-row:1;align-self:center;min-height:40px;display:inline-flex;align-items:center;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile,.hdlv2-detail-panel.is-layout .hdlv2-lay-strip,.hdlv2-detail-panel.is-layout .hdlv2-detail-content{background:#fff;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .hdlv2-fc-panel{display:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-content{border:1px solid #e4e6ea;border-radius:10px;padding:14px 16px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 12px;padding:0;border:0;overflow:visible;background:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab-sep{display:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;margin:0;border:1px solid #e4e6ea;border-radius:20px;background:#fff;color:#2c3e50;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;box-shadow:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab.current{background:#004F59;border-color:#004F59;color:#fff;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-tab-short{display:none!important;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-tab-full{display:inline!important;}',
+      '.hdlv2-lay-switch{display:inline-flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}',
+      '.hdlv2-lay-switch button{min-height:40px;padding:8px 14px;border:1px solid #e4e6ea;border-radius:20px;background:#fff;color:#2c3e50;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;}',
+      '.hdlv2-lay-switch button[aria-selected="true"]{background:#004F59;border-color:#004F59;color:#fff;}',
+      '.hdlv2-lay-fold{margin-top:10px;}',
+      '.hdlv2-lay-fold>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#004F59;font-weight:500;}',
+      '[data-lay-six]:not(:empty){margin:0 0 12px;}',
+      // the status guide above the list, for the block layout only
+      '.hdlv2-lay-guide{display:none;}',
+      '.hdlv2-lay-guide .status-tooltip{position:static;display:block;opacity:1;visibility:visible;transform:none;width:auto;max-width:none;margin:6px 0 12px;box-shadow:none;border:1px solid #e4e6ea;border-radius:10px;background:#fff;}',
+      '@media (max-width:1240px){'
+        + '.hdlv2-lay-guide{display:block;}'
+        + '.clients-table.is-layout thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}'
+        + '.clients-table.is-layout,.clients-table.is-layout tbody,.clients-table.is-layout tr.hdlv2-detail-row,.clients-table.is-layout tr.hdlv2-detail-row>td{display:block;width:100%;}'
+        + '.clients-table.is-layout tr.client-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;grid-template-areas:"nm st as ac" "fe le to ac";gap:8px 16px;padding:12px 16px;border-top:1px solid #e4e6ea;}'
+        + '.clients-table.is-layout tr.client-row>td{display:block!important;height:auto;padding:0;border:0;white-space:normal;min-width:0;max-width:none;}'
+        + '.clients-table.is-layout tr.client-row>td:nth-child(1){grid-area:nm;}.clients-table.is-layout tr.client-row>td:nth-child(2){grid-area:fe;}'
+        + '.clients-table.is-layout tr.client-row>td:nth-child(3){grid-area:le;}.clients-table.is-layout tr.client-row>td:nth-child(4){grid-area:to;}'
+        + '.clients-table.is-layout tr.client-row>td:nth-child(5){grid-area:st;}.clients-table.is-layout tr.client-row>td:nth-child(6){grid-area:as;}'
+        + '.clients-table.is-layout tr.client-row>td:nth-child(7){grid-area:ac;align-self:center;white-space:nowrap;}'
+        + '.clients-table.is-layout td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#2c3e50;margin-bottom:2px;}'
+        + '.hdlv2-detail-panel.is-layout{width:auto!important;}'
+      + '}',
+      '@media (max-width:900px){.clients-table.is-layout tr.client-row{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"nm st as" "fe le to" "ac ac ac";}}',
+      '@media (max-width:640px){'
+        + '.clients-table.is-layout tr.client-row{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"nm nm nm nm nm nm" "st st st as as as" "fe fe le le to to" "ac ac ac ac ac ac";padding:12px;}'
+        + '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout .send-form-btn{width:auto;flex:1;}'
+        + '.clients-table.is-layout tr.client-row>td:nth-child(7){display:flex!important;gap:6px;}'
+        + '.hdlv2-detail-panel.is-layout{padding:4px 12px 18px;}'
+        + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{display:grid;grid-template-columns:1fr 1fr;}'
+        + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab{white-space:normal;line-height:1.25;}'
+        + '.hdlv2-detail-panel.is-layout>.hdlv2-view-as{grid-column:1/-1;grid-row:2;}'
+        + '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-action{margin-left:0;flex:1 1 100%;}'
+      + '}',
+      '@media (max-width:379px){.clients-table.is-layout tr.client-row{grid-template-areas:"nm nm nm nm nm nm" "st st st st st st" "as as as as as as" "fe fe le le to to" "ac ac ac ac ac ac";}}',
+      // the page foot (server-built, plan 100 Story 12): one line that opens on a press
+      '.hdlv2-pdt-unfold{border:1px solid #e4e6ea;border-radius:10px;padding:0 16px;margin:24px 0;}',
+      '.hdlv2-pdt-unfold>summary{min-height:48px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;cursor:pointer;font-weight:600;color:#2c3e50;}',
+      '.hdlv2-pdt-unfold>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
+      '@media (prefers-reduced-motion:no-preference){.hdlv2-lay-ico svg{transition:transform .15s;}}'
+    ].join('\n');
+    document.head.appendChild(s);
   }
 
   function injectStyles() {
