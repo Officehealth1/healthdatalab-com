@@ -173,9 +173,9 @@ class HDLV2_Rate_Limit_Middleware {
                 return null;
             }
 
-            // v0.49.04 (plan 15) — the two "Listen" groups are practitioner-only: one bucket per signed-in user.
+            // v0.49.04 (plan 15) — the "Listen" group is practitioner-only: one bucket per signed-in user.
             // Anyone signed out already paid the IP backstop above and is refused by the route itself.
-            if ( HDLV2_Rate_Limit_Policy::TIER_LISTEN === $tier || HDLV2_Rate_Limit_Policy::TIER_LISTEN_ASK === $tier ) {
+            if ( HDLV2_Rate_Limit_Policy::TIER_LISTEN === $tier ) {
                 if ( ! is_user_logged_in() ) {
                     return null;
                 }

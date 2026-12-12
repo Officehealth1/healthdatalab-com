@@ -23,7 +23,7 @@ const ok = (c, l) => { c ? PASS++ : FAIL++; console.log((c ? '  PASS  ' : '  FAI
 const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', import.meta.url), 'utf8');
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
-const NAMES = ['redFlags', 'flagRows', 'healthStatus', 'healthWord', 'healthPanel'];
+const NAMES = ['redFlags', 'flagRows', 'healthStatus', 'healthWord', 'healthButton', 'healthPanel'];
 const missing = NAMES.filter((n) => fn(n) === '');
 ok(missing.length === 0, 'redFlags, flagRows and the panel are top-level in the consultation script' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
 if (missing.length) { console.log(`\nPASS=${PASS} FAIL=${FAIL}`); process.exit(1); }

@@ -37,6 +37,9 @@
   var CATEGORIES = ['Diet', 'Exercise', 'Sleep', 'Stress', 'Supplements', 'Medical Follow-up', 'Lifestyle', 'Other'];
   var PRIORITIES = ['High', 'Medium', 'Low'];
   var FREQUENCIES = ['Daily', 'Weekly', 'Monthly', 'As needed'];
+  // Plan 92 Addendum 8 — in the one-column page the parts are h2, so the titles inside them are h3 (no level skipped);
+  // the two columns keep their h5.
+  var SUB = CFG.live_listen ? 'h3' : 'h5';
 
   // ── INIT ──
   // v0.25.2 — branches on ?progress_id:
@@ -173,6 +176,7 @@
     if (CFG.health_analysis) mountHealth(data.health_analysis || {});
     if (CFG.live_questions) mountLiveQuestions();
     bindAddendumForm();
+    if (CFG.live_listen) bindBox();
 
     // v0.22.7 — Mount the SAME premium draft-report renderer the client
     // sees on /longevity-draft-report/?t=<token>. Self-contained: it polls
@@ -194,6 +198,7 @@
           }
         : null;
       window.HDLV2DraftRenderer.start(draftRoot, data.token, editOpts);
+      if (CFG.live_listen) reportRows(draftRoot);
     }
 
     // Initialize audio component for consultation recording
@@ -275,39 +280,231 @@
   }
 
   // ── ONE COLUMN (v0.49.14, plan 17; with hdlv2_ff_live_listen) ──
-  //   The page reads down one column and nothing is pinned to the window: the report data on the soft fill, the
-  //   consultation on white ("Listen", the transcript, the suggested questions under it), the analysis on the
-  //   info tint, red flags on the error tint, then the buttons. Hairlines part the sections; no bar beside any.
+  //   v0.49.30 (plan 92 Addendum 8) — one page, four parts, nothing pinned to the window: a top line (the client's
+  //   name, a red link while a red flag is on show, "Go to the consultation"), four links, then 1 the client's report,
+  //   2 Health Data, 3 Before you start (the brief), 4 the consultation: ONE box whose switch picks what it shows
+  //   (Transcript, Analysis, Note for the client), the red card under it, "Finalize consultation" last.
   function oneColumn(data, consult) {
+    var parts = [['hdlv2-oc-report', 'The client\'s report'], ['hdlv2-oc-data', 'Health Data'], ['hdlv2-oc-brief', 'Before you start'], ['hdlv2-oc-work', 'The consultation']];
     return '<div class="hdlv2-consult-layout hdlv2-onecol">'
-      + '<section class="hdlv2-oc-band hdlv2-oc-report" aria-label="Report data">'
+      + '<header class="hdlv2-oc-band hdlv2-oc-top" aria-label="Client">'
+      +   '<p class="hdlv2-oc-name">' + esc(data.client_name || '') + '</p>'
+      +   '<a class="hdlv2-oc-flagchip" id="hdlv2-oc-flagchip" href="#hdlv2-flags" hidden></a>'
+      +   '<a class="hdlv2-oc-go" href="#hdlv2-oc-work">Go to the consultation</a>'
+      + '</header>'
+      + '<nav class="hdlv2-oc-band hdlv2-oc-toc" aria-label="On this page"><ol>' + parts.map(function (p, i) {
+          return '<li><a href="#' + p[0] + '"><span class="hdlv2-oc-num">' + (i + 1) + '</span>' + p[1] + '</a></li>';
+        }).join('') + '</ol></nav>'
+      + '<section class="hdlv2-oc-band hdlv2-oc-report" id="hdlv2-oc-report" tabindex="-1">' + partTitle(1, parts[0][1], '')
       +   '<div id="hdlv2-draft-report-root" class="hdlv2-dr">' + HDLV2Loading.skeleton('report') + '</div>'
-      +   '<div class="hdlv2-oc-card">'
-      +     '<div class="hdlv2-consult-section"><h4>Health Data <small>(click to edit)</small></h4>'
-      +       '<div id="hdlv2-health-fields">' + renderHealthFields(data) + '</div></div>'
-      +     '<div class="hdlv2-consult-section hdlv2-client-brief">' + renderClientBrief(data) + '</div>'
+      + '</section>'
+      + '<section class="hdlv2-oc-band hdlv2-consult-section hdlv2-oc-data" id="hdlv2-oc-data" tabindex="-1">' + partTitle(2, parts[1][1], '(click to edit)')
+      +   '<div id="hdlv2-health-fields">' + renderHealthFields(data) + '</div>'
+      + '</section>'
+      + '<section class="hdlv2-oc-band hdlv2-consult-section hdlv2-client-brief" id="hdlv2-oc-brief" tabindex="-1">' + briefPart(data) + '</section>'
+      + '<section class="hdlv2-oc-band hdlv2-oc-consult" id="hdlv2-oc-work" tabindex="-1">' + partTitle(4, parts[3][1], '')
+      +   consultBox(data, consult)
+      // The red card: the analysis's red-flag rows and a set's red line, every word, whatever the box shows.
+      +   '<div class="hdlv2-oc-flags" id="hdlv2-flags" role="region" aria-label="Red flags" tabindex="-1" hidden>'
+      +     '<div id="hdlv2-flags-rows"></div>'
+      +     '<div id="hdlv2-flags-line" aria-live="polite"></div>'
       +   '</div>'
-      + '</section>'
-      // The consultation, until the report is made: afterwards the summary below is the one record.
-      + (data.final_report ? '' : '<section class="hdlv2-oc-band hdlv2-oc-consult">'
-      +   '<h3>Consultation</h3>'
-      +   '<div class="hdlv2-liveq hdlv2-listen-card" id="hdlv2-listen-card"></div>'
-      +   '<h4><label for="hdlv2-consult-notes">Consultation transcript</label></h4>'
-      +   notesBox(consult)
-      +   '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div>'
-      + '</section>')
-      + (CFG.health_analysis ? '<section class="hdlv2-oc-band hdlv2-oc-analysis hdlv2-health" id="hdlv2-health"></section>' : '')
-      + '<section class="hdlv2-oc-band hdlv2-oc-flags" id="hdlv2-flags" aria-label="Red flags" hidden>'
-      +   '<div id="hdlv2-flags-rows"></div>'
-      +   '<div id="hdlv2-flags-line" aria-live="polite"></div>'
-      + '</section>'
-      + '<section class="hdlv2-oc-band hdlv2-oc-actions">'
-      +   (CFG.health_analysis ? '<div id="hdlv2-health-ask" class="hdlv2-health-actions"></div>' : '')
-      +   '<div class="hdlv2-consult-section" id="hdlv2-action-wrap">' + renderActionStage(consult) + '</div>'
-      +   '<p id="hdlv2-action-status" class="hdlv2-save-status" role="status"></p>'
+      +   '<div class="hdlv2-oc-finish">'
+      +     '<div class="hdlv2-consult-section" id="hdlv2-action-wrap">' + renderActionStage(consult) + '</div>'
+      +     '<p id="hdlv2-action-status" class="hdlv2-save-status" role="status"></p>'
+      +   '</div>'
       + '</section>'
       + '<section class="hdlv2-oc-band hdlv2-consult-section hdlv2-addenda-wrap" id="hdlv2-addenda-wrap">' + renderAddendaSection(data) + '</section>'
       + '</div>';
+  }
+
+  function partTitle(n, title, small) {
+    return '<h2 class="hdlv2-oc-part"><span class="hdlv2-oc-num">' + n + '</span>' + title + (small ? ' <small>' + small + '</small>' : '') + '</h2>';
+  }
+
+  // Part 3: the brief as part 2 of the two-column page draws it (its own places, so its saving and refresh are
+  // today's), then the client's three typed answers, once, outside the brief's body: a refresh never touches them.
+  function briefPart(data) {
+    var brief = (data && data.pre_consult_summary) || null;
+    return partTitle(3, 'Before you start', 'Click any section to edit. Your changes save automatically.')
+      + '<p class="hdlv2-oc-meta"><span class="hdlv2-client-brief-meta">' + renderBriefMeta(data) + '</span>'
+      +   '<span id="hdlv2-brief-savestatus" class="hdlv2-save-pill" aria-live="polite"></span></p>'
+      + '<div id="hdlv2-client-brief-body">' + (brief ? renderBriefBody(brief) : BRIEF_EMPTY) + '</div>'
+      + '<div class="hdlv2-oc-wrote"><h3>The client wrote</h3>' + backgroundRows((data && data.stage3_data) || {}) + '</div>'
+      + '<button type="button" id="hdlv2-refresh-brief" class="hdlv2-btn-secondary">Refresh summary</button>';
+  }
+
+  // Part 4's one box. A switch picks the view; each view carries only its own buttons. Until the report is made the
+  // transcript is the first view; with the health analysis off it is the only one (no switch).
+  function consultBox(data, consult) {
+    var views = [];
+    if (!data.final_report) views.push(['transcript', 'Transcript', transcriptView(consult)]);
+    if (CFG.health_analysis) views.push(['analysis', 'Analysis', '<div class="hdlv2-health" id="hdlv2-health"></div>'], ['note', 'Note for the client', '<div id="hdlv2-oc-note"></div>']);
+    if (!views.length) return '';
+    var tabs = views.length > 1;
+    return (tabs ? '<div class="hdlv2-oc-switch" role="tablist" aria-label="What the box shows">' + views.map(function (v) {
+        return '<button type="button" role="tab" id="hdlv2-oc-tab-' + v[0] + '" aria-controls="hdlv2-oc-view-' + v[0] + '" aria-selected="false" tabindex="-1">' + v[1] + '</button>';
+      }).join('') + '</div>' : '')
+      + views.map(function (v) {
+        return '<div class="hdlv2-oc-view"' + (tabs ? ' role="tabpanel"' : '') + ' id="hdlv2-oc-view-' + v[0] + '"' + (tabs ? ' aria-labelledby="hdlv2-oc-tab-' + v[0] + '"' : '') + ' hidden>' + v[2] + '</div>';
+      }).join('')
+      + '<p id="hdlv2-oc-why" class="hdlv2-oc-why" hidden></p>';
+  }
+
+  // The transcript (Matthew's name for the box Listen fills, plan 17 J54), its buttons under it, the questions after
+  // it: beside it on a wide screen.
+  function transcriptView(consult) {
+    return '<div class="hdlv2-oc-two"><div class="hdlv2-oc-main">'
+      +   '<p class="hdlv2-oc-chips"><label for="hdlv2-consult-notes">Consultation transcript</label><span class="hdlv2-oc-who">For you</span></p>'
+      +   notesBox(consult)
+      +   '<div class="hdlv2-liveq hdlv2-listen-card" id="hdlv2-listen-card"></div>'
+      + '</div>'
+      + '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div></div>';
+  }
+
+  // Plan 92 Addendum 5 row 1 (bound by Addendum 8): on this page the client's report reads in rows. A chart, the
+  // opening, the narrative and the legal lines take a row of their own; the other sections pair up in their own order,
+  // two across from 1200 px (the stylesheet). The client's renderer draws as on the client's own page; once it has
+  // drawn (and after each redraw) its sections are moved into row boxes, never changed inside.
+  function reportRows(el) {
+    var full = function (k) {
+      return k.style.display === 'none' || k.matches('.hdlv2-dr-hero, .hdlv2-dr-narrative, .hdlv2-dr-legal')
+        || !!k.querySelector('canvas, svg, img, #hdlv2-dr-trajectory-container, .hdlv2-dr-radar-wrap, .hdlv2-dr-abilities-wrap');
+    };
+    var arrange = function () {
+      var kids = Array.prototype.slice.call(el.children);
+      if (!kids.some(function (k) { return k.matches('.hdlv2-dr-hero'); }) || kids.some(function (k) { return k.classList.contains('hdlv2-oc-row'); })) return;
+      var rows = [];
+      kids.forEach(function (k) {
+        var last = rows[rows.length - 1];
+        if (!full(k) && last && last.pair && last.length === 1) { last.push(k); return; }
+        var r = [k];
+        r.pair = !full(k);
+        rows.push(r);
+      });
+      rows.forEach(function (r) {
+        var row = document.createElement('div');
+        row.className = 'hdlv2-oc-row' + (r.length === 2 ? ' is-pair' : '');
+        r.forEach(function (k) { row.appendChild(k); });
+        el.appendChild(row);
+      });
+    };
+    var watch = new MutationObserver(function () { watch.disconnect(); arrange(); watch.observe(el, { childList: true }); });
+    watch.observe(el, { childList: true });
+    arrange();
+  }
+
+  // ── THE BOX'S STATE (plan 92 Addendum 8) ──
+  //   boxState() reads the page; boxOpens, boxLead and boxOff are the addendum's state table as plain functions of it:
+  //   the view a state opens on, the one filled button (the next thing to do; none while the analysis is written),
+  //   and the buttons that are off, each with the reason shown under the box.
+  var BOX_VIEWS = { transcript: ['hdlv2-listen', 'hdlv2-liveq-ask', 'hdlv2-oc-analyze'], analysis: ['hdlv2-oc-to-note', 'hdlv2-health-write'],
+    note: ['hdlv2-health-approve', 'hdlv2-oc-note-edit', 'hdlv2-health-withdraw'] };
+  var boxView = null;
+  var healthWriting = false;
+  var healthFailed = false;
+
+  function boxState() {
+    var ta = document.getElementById('hdlv2-consult-notes');
+    var nt = document.getElementById('hdlv2-health-note');
+    var h = health || {};
+    return {
+      transcript: !!ta,
+      text: !!(ta && ta.value.trim()),
+      listening: !!(listen && listen.isOn()),
+      analysis: !CFG.health_analysis ? 'off' : healthWriting ? 'wait' : healthFailed ? 'failed' : h.analysis_html ? 'done' : 'none',
+      note: !!(h.analysis_html || h.note),
+      approved: !!(h.approved && nt && nt.value === h.note),
+      review: state.actionStage === 'review'
+    };
+  }
+
+  function boxOpens(s) {
+    if (s.analysis === 'wait' || s.analysis === 'failed') return 'analysis';
+    if (s.approved) return 'note';
+    if (s.analysis === 'done' || !s.transcript) return 'analysis';
+    return 'transcript';
+  }
+
+  function boxLead(view, s) {
+    if (s.analysis === 'wait' || s.review) return null;
+    if (s.analysis === 'failed' && view === 'analysis') return 'hdlv2-health-write';
+    if (s.approved) return 'hdlv2-action-btn';
+    if (view === 'transcript') return s.listening || !s.text ? 'hdlv2-listen' : s.analysis === 'off' ? 'hdlv2-action-btn' : 'hdlv2-oc-analyze';
+    if (view === 'analysis') return s.analysis === 'done' ? 'hdlv2-oc-to-note' : 'hdlv2-health-write';
+    return s.note ? 'hdlv2-health-approve' : null;
+  }
+
+  function boxOff(s) {
+    var off = {};
+    var why = function (ids, text) { ids.forEach(function (id) { off[id] = text; }); };
+    if (s.transcript && !s.text) why(['hdlv2-liveq-ask', 'hdlv2-oc-analyze', 'hdlv2-health-write', 'hdlv2-action-btn'], 'Nothing to analyse yet. Press "Listen", or type in the box.');
+    if (!s.note) why(['hdlv2-health-approve', 'hdlv2-oc-note-edit'], 'No note yet. It is written with the analysis.');
+    if (s.approved) why(['hdlv2-health-approve'], 'Approved. Change the note to approve it again.');
+    if (s.analysis === 'wait') why(['hdlv2-oc-analyze', 'hdlv2-health-write', 'hdlv2-action-btn', 'hdlv2-oc-to-note', 'hdlv2-health-approve', 'hdlv2-oc-note-edit'], 'The analysis is being written. This can take a minute.');
+    return off;
+  }
+
+  // Draw the state: one filled button (the page's own two filled styles; every other one the outline style), the
+  // buttons that are off (aria-disabled: the busy lock of each button stays its own `disabled`), and the reasons.
+  function paintBox() {
+    if (!CFG.live_listen || !boxView) return;
+    var s = boxState(), off = boxOff(s), lead = boxLead(boxView, s);
+    if (lead && off[lead]) lead = null;
+    var shown = BOX_VIEWS[boxView].concat(['hdlv2-action-btn']), reasons = [];
+    Object.keys(BOX_VIEWS).reduce(function (all, v) { return all.concat(BOX_VIEWS[v]); }, ['hdlv2-action-btn']).forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) return;
+      b.className = id !== lead ? 'hdlv2-btn-secondary' : id === 'hdlv2-action-btn' ? 'hdlv2-btn hdlv2-consult-generate-btn' : 'hdlv2-consult-organise-btn';
+      if (off[id]) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'hdlv2-oc-why'); }
+      else { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
+      if (off[id] && shown.indexOf(id) > -1 && reasons.indexOf(off[id]) === -1) reasons.push(off[id]);
+    });
+    var line = document.getElementById('hdlv2-oc-why');
+    if (line) { line.textContent = reasons.join(' '); line.hidden = !reasons.length; }
+  }
+
+  function showView(view, focus) {
+    if (!document.getElementById('hdlv2-oc-view-' + view)) return;
+    boxView = view;
+    Object.keys(BOX_VIEWS).forEach(function (v) {
+      var panel = document.getElementById('hdlv2-oc-view-' + v), tab = document.getElementById('hdlv2-oc-tab-' + v);
+      if (panel) panel.hidden = v !== view;
+      if (!tab) return;
+      tab.setAttribute('aria-selected', v === view ? 'true' : 'false');
+      tab.tabIndex = v === view ? 0 : -1;
+      if (focus && v === view) tab.focus();
+    });
+    paintBox();
+  }
+
+  // The switch by click and by the arrow keys; an "off" button does nothing (its reason is on show); the box opens
+  // on the view its state calls for.
+  var boxBound = false;
+  function bindBox() {
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('.hdlv2-oc-switch [role="tab"]'));
+    tabs.forEach(function (t, i) {
+      var view = t.id.replace('hdlv2-oc-tab-', '');
+      t.addEventListener('click', function () { showView(view); });
+      t.addEventListener('keydown', function (e) {
+        var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        showView(tabs[(i + step + tabs.length) % tabs.length].id.replace('hdlv2-oc-tab-', ''), true);
+      });
+    });
+    var ta = document.getElementById('hdlv2-consult-notes');
+    if (ta) ta.addEventListener('input', paintBox);
+    if (!boxBound) {
+      boxBound = true;
+      root.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('[aria-disabled="true"]') : null;
+        if (b) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+    }
+    boxView = null;
+    var s = boxState(), first = document.querySelector('.hdlv2-oc-view');
+    showView(document.getElementById('hdlv2-oc-view-' + boxOpens(s)) ? boxOpens(s) : first ? first.id.replace('hdlv2-oc-view-', '') : '');
   }
 
   // ── ACTION STAGE (v0.15.1, v0.24.8) — single button → auto-organise →
@@ -347,8 +544,13 @@
       return '<p class="hdlv2-consult-hint">' + rn('consultation', 'Trajectory Plan') + ' already generated. Use the <strong>Consultation Addenda</strong> section below to add follow-up notes and refresh the plan.</p>';
     }
 
-    return '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">Generate ' + rn('consultation', 'Trajectory Plan') + '</button>'
+    return '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">' + actionWord() + '</button>'
       + '<p class="hdlv2-consult-hint">Your notes will be organised into a structured summary for the report.</p>';
+  }
+
+  // Plan 17 A2.4: the main button reads "Finalize consultation" on the one-column page; the road after it is the same.
+  function actionWord() {
+    return CFG.live_listen ? 'Finalize consultation' : 'Generate ' + rn('consultation', 'Trajectory Plan');
   }
 
   function renderReviewPanel(org) {
@@ -677,6 +879,7 @@
     var stage = state.actionStage || 'edit';
     var wrap = document.getElementById('hdlv2-action-wrap');
     if (wrap) wrap.classList.toggle('is-review', stage === 'review'); // one column: the review panel takes the row's whole width
+    paintBox(); // plan 92 Addendum 8: the redrawn button takes its place in the box's state
     if (stage === 'edit') {
       var actionBtn = document.getElementById('hdlv2-action-btn');
       if (!actionBtn) return;
@@ -702,7 +905,7 @@
         saveNotes(raw).then(function (savedOK) {
           if (!savedOK) {
             actionBtn.disabled = false;
-            actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
+            actionBtn.textContent = actionWord();
             setOrganiseStatus('error', 'Could not save your notes. Please try again.');
             return;
           }
@@ -724,13 +927,13 @@
               window.scrollTo({ top: document.getElementById('hdlv2-action-wrap').offsetTop - 24, behavior: 'smooth' });
             } else {
               actionBtn.disabled = false;
-              actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
+              actionBtn.textContent = actionWord();
               setOrganiseStatus('error', (res && res.message) || 'Something went wrong. Please try again.');
             }
           })
           .catch(function () {
             actionBtn.disabled = false;
-            actionBtn.textContent = 'Generate ' + rn('consultation', 'Trajectory Plan');
+            actionBtn.textContent = actionWord();
             setOrganiseStatus('error', 'Connection error. Please try again.');
           });
         });
@@ -1062,11 +1265,11 @@
       return '<li contenteditable="true">' + esc(a) + '</li>';
     }).join('');
     var h = '';
-    if (brief.health_summary)   h += '<div class="hdlv2-organised-sec"><h5>Consultation Summary</h5><div class="hdlv2-organised-body hdlv2-rich-text" data-field="health_summary" contenteditable="true">' + formatRichText(brief.health_summary) + '</div></div>';
-    if (brief.health_history)   h += '<div class="hdlv2-organised-sec"><h5>Health History</h5><div class="hdlv2-organised-body hdlv2-rich-text" data-field="health_history" contenteditable="true">' + formatRichText(brief.health_history) + '</div></div>';
-    if (recs)                   h += '<div class="hdlv2-organised-sec"><h5>Recommendations</h5><ul class="hdlv2-organised-recs">' + recs + '</ul></div>';
-    if (followUps)              h += '<div class="hdlv2-organised-sec"><h5>Follow-Up Actions</h5><ul class="hdlv2-organised-followups">' + followUps + '</ul></div>';
-    if (brief.additional_notes) h += '<div class="hdlv2-organised-sec"><h5>Additional Notes</h5><div class="hdlv2-organised-body hdlv2-rich-text" data-field="additional_notes" contenteditable="true">' + formatRichText(brief.additional_notes) + '</div></div>';
+    if (brief.health_summary)   h += '<div class="hdlv2-organised-sec"><' + SUB + '>Consultation Summary</' + SUB + '><div class="hdlv2-organised-body hdlv2-rich-text" data-field="health_summary" contenteditable="true">' + formatRichText(brief.health_summary) + '</div></div>';
+    if (brief.health_history)   h += '<div class="hdlv2-organised-sec"><' + SUB + '>Health History</' + SUB + '><div class="hdlv2-organised-body hdlv2-rich-text" data-field="health_history" contenteditable="true">' + formatRichText(brief.health_history) + '</div></div>';
+    if (recs)                   h += '<div class="hdlv2-organised-sec"><' + SUB + '>Recommendations</' + SUB + '><ul class="hdlv2-organised-recs">' + recs + '</ul></div>';
+    if (followUps)              h += '<div class="hdlv2-organised-sec"><' + SUB + '>Follow-Up Actions</' + SUB + '><ul class="hdlv2-organised-followups">' + followUps + '</ul></div>';
+    if (brief.additional_notes) h += '<div class="hdlv2-organised-sec"><' + SUB + '>Additional Notes</' + SUB + '><div class="hdlv2-organised-body hdlv2-rich-text" data-field="additional_notes" contenteditable="true">' + formatRichText(brief.additional_notes) + '</div></div>';
     return h || '<p style="color:#888;font-size:13px;">No brief available.</p>';
   }
 
@@ -1282,16 +1485,24 @@
   function liveList(res) {
     // v0.49.06 — with the listen switch on a set says when it landed.
     // v0.49.14 (plan 17) — and its red line is drawn in the page's red section instead (flagLine), in the same words.
-    var html = CFG.live_listen ? '<h4 class="hdlv2-liveq-title">Suggested questions</h4><p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
+    var html = CFG.live_listen ? '<h3 class="hdlv2-liveq-title">Suggested questions</h3><p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
     if (res.red_flag && !CFG.live_listen) {
       html += '<p class="hdlv2-liveq-flag"><strong>Red flag:</strong> ' + esc(res.red_flag) + '</p>';
+    }
+    // v0.49.30 (plan 17 T3) — one line a question, each a tick box labelled by it: the ticked ones stay, above the
+    // first four of the new set (the prompt still writes up to five).
+    if (CFG.live_listen) {
+      var fresh = res.questions.map(function (q) { return q.question; }).filter(function (q) { return liveAsked.indexOf(q) === -1; });
+      liveShown = liveAsked.concat(fresh.slice(0, 4));
+      return html + (liveShown.length ? '<ol class="hdlv2-liveq-list">' + liveShown.map(function (q, i) {
+        var on = liveAsked.indexOf(q) > -1;
+        return '<li id="hdlv2-liveq-row-' + i + '"' + (on ? ' class="hdlv2-liveq-done"' : '') + '><label><input type="checkbox" id="hdlv2-liveq-tick-' + i + '"' + (on ? ' checked' : '') + '> <span class="hdlv2-liveq-q">' + esc(q) + '</span></label></li>';
+      }).join('') + '</ol>' : (res.red_flag ? '' : '<p class="hdlv2-consult-hint">Nothing to add yet.</p>'));
     }
     if (res.questions.length) {
       html += '<ol class="hdlv2-liveq-list">' + res.questions.map(function (q, i) {
         return '<li><span class="hdlv2-liveq-q">' + esc(q.question) + '</span>'
           + (q.why ? '<span class="hdlv2-liveq-why">Why: ' + esc(q.why) + '</span>' : '')
-          // v0.49.04 (plan 15) — while listening the sets replace each other; "Asked" keeps a question from coming back.
-          + (CFG.live_listen ? '<button type="button" class="hdlv2-liveq-asked" data-asked="' + i + '" aria-pressed="false">Asked</button>' : '')
           + '</li>';
       }).join('') + '</ol>';
     } else if (!res.red_flag) {
@@ -1311,12 +1522,16 @@
     var rows = document.getElementById('hdlv2-flags-rows');
     var line = document.getElementById('hdlv2-flags-line');
     if (box) box.hidden = !((rows && rows.innerHTML) || (line && line.innerHTML));
+    // v0.49.30 (plan 92 Addendum 8) — the red link in the top line: how many the card holds; hidden with none.
+    var chip = document.getElementById('hdlv2-oc-flagchip');
+    if (!chip) return;
+    var n = (rows ? rows.innerHTML.split('class="hdlv2-flag-row"').length - 1 : 0) + (line && line.innerHTML ? 1 : 0);
+    chip.textContent = n + ' red flag' + (n === 1 ? '' : 's');
+    chip.hidden = !n;
   }
 
-  // auto === true: asked by itself while listening (v0.49.04, plan 15), on its own path and rate-limit group; the
-  // questions on show stay until the new set lands (a skeleton only when there are none).
-  function askLiveQuestions(auto) {
-    auto = auto === true;
+  // v0.49.30 (plan 17 T3) — asked on a click only: nothing is asked by itself while listening.
+  function askLiveQuestions() {
     var btn = document.getElementById('hdlv2-liveq-ask');
     var body = document.getElementById('hdlv2-liveq-body');
     var err = document.getElementById('hdlv2-liveq-error');
@@ -1324,18 +1539,13 @@
     var before = body.innerHTML;
     btn.disabled = true;
     err.textContent = '';
-    if (!auto || !before) body.innerHTML = HDLV2Loading.skeleton('brief');
-    listenAsking = true;
-    listenWords = 0;
-    listenAskedAt = Date.now();
+    body.innerHTML = HDLV2Loading.skeleton('brief');
     var key = (window.hdlv2RateLimit && window.hdlv2RateLimit.idempotencyKey)
       ? window.hdlv2RateLimit.idempotencyKey()
       : 'lq-' + state.progressId + '-' + Date.now();
-    var headers = { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key };
-    if (auto) headers['X-HDLV2-Bg'] = '1'; // its limit is said on the card, not in the site's "Give us a moment" box
-    fetch(CFG.api_base + (auto ? '/live-questions/auto' : '/live-questions'), {
+    fetch(CFG.api_base + '/live-questions', {
       method: 'POST',
-      headers: headers,
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key },
       body: JSON.stringify({ progress_id: state.progressId, heard: notes ? notes.value : '', asked: liveAsked })
     })
       .then(function (r) { return r.json(); })
@@ -1344,17 +1554,13 @@
         body.innerHTML = liveList(res);
         var flag = document.getElementById('hdlv2-flags-line');
         if (flag) { flag.innerHTML = flagLine(res.red_flag); showFlags(); }
-        liveShown = res.questions.map(function (q) { return q.question; });
-        // Without "Listen" every question shown goes back as asked, so none repeats; with it, only those marked.
-        if (!CFG.live_listen) res.questions.forEach(function (q) { liveAsked.push(q.question); });
+        // Without "Listen" every question shown goes back as asked, so none repeats; with it, only those ticked.
+        if (!CFG.live_listen) { liveShown = res.questions.map(function (q) { return q.question; }); res.questions.forEach(function (q) { liveAsked.push(q.question); }); }
         btn.disabled = false;
-        listenAsking = false;
       })
-      .catch(function (res) {
+      .catch(function () {
         body.innerHTML = before;
         btn.disabled = false;
-        listenAsking = false;
-        if (auto && res && res.code === 'rate_limit_exceeded') { listenAutoOff = true; listenState('limit'); return; }
         err.textContent = 'Could not get questions. Try again.';
       });
   }
@@ -1362,8 +1568,8 @@
 
   // ── LISTEN (v0.49.04, plan 15; hdlv2_ff_live_listen with hdlv2_ff_live_questions) ──
   //   "Listen" hands the microphone to HDLV2LiveListen (its own script: pieces of speech to our server, then
-  //   Deepgram). Each piece's words go at the end of the notes box, which saves itself as typing does; questions
-  //   are asked by themselves once 40 new words and 45 s have passed since the last ask.
+  //   Deepgram). Each piece's words go at the end of the notes box, which saves itself as typing does. v0.49.30
+  //   (plan 17 T3): questions only on a click of "Suggest questions"; none are asked by themselves.
   //   v0.49.14 (plan 17) — the card sits in the page, above the transcript box (oneColumn draws its place and the
   //   questions' place under the box); nothing is pinned to the window.
   //   v0.49.06 — two signs that it hears: five bars beside "Listening" that follow the microphone's real loudness
@@ -1380,10 +1586,6 @@
     off: ''
   };
   var listen = null;
-  var listenWords = 0;
-  var listenAskedAt = 0;
-  var listenAsking = false;
-  var listenAutoOff = false;
   var listenKey = 'off';
   var listenTail = '';
 
@@ -1391,6 +1593,8 @@
     return '<div class="hdlv2-health-actions">'
       +   '<button type="button" id="hdlv2-listen" class="hdlv2-consult-organise-btn" aria-pressed="false">Listen</button>'
       +   '<button type="button" id="hdlv2-liveq-ask" class="hdlv2-btn-secondary">Suggest questions</button>'
+      // v0.49.30 (plan 92 Addendum 8) — "Analyze" sits with the transcript's buttons and opens the analysis's view.
+      +   (CFG.health_analysis ? '<button type="button" id="hdlv2-oc-analyze" class="hdlv2-btn-secondary">Analyze</button>' : '')
       + '</div>'
       + '<div class="hdlv2-listen-statusrow">'
       +   '<span id="hdlv2-listen-meter" class="hdlv2-listen-meter" aria-hidden="true" hidden><span></span><span></span><span></span><span></span><span></span></span>'
@@ -1416,9 +1620,11 @@
     card.innerHTML = listenCard();
     document.getElementById('hdlv2-liveq-ask').addEventListener('click', askLiveQuestions);
     document.getElementById('hdlv2-listen').addEventListener('click', toggleListen);
-    document.getElementById('hdlv2-liveq-body').addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('[data-asked]') : null;
-      if (b) markAsked(parseInt(b.getAttribute('data-asked'), 10));
+    var an = document.getElementById('hdlv2-oc-analyze');
+    if (an) an.addEventListener('click', analyzeNow);
+    document.getElementById('hdlv2-liveq-body').addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && /^hdlv2-liveq-tick-\d+$/.test(t.id)) tickQuestion(parseInt(t.id.slice(17), 10), t.checked);
     });
     listenStrip(); // a redraw keeps the heard words
     listenState(listen && listen.isOn() ? 'listening' : 'off'); // a redraw while listening keeps it on
@@ -1432,7 +1638,6 @@
     if (!listen) {
       listen = window.HDLV2LiveListen.create({ url: CFG.listen_url, nonce: CFG.nonce, progressId: state.progressId, onText: listenHeard, onState: listenState, onLevel: listenLevel });
     }
-    listenAutoOff = false;
     listen.start();
   }
 
@@ -1453,6 +1658,7 @@
     var meter = document.getElementById('hdlv2-listen-meter');
     if (meter) meter.hidden = !on || key === 'starting';
     listenLevel(0);
+    paintBox();
   }
 
   // The bars: one number from 0 to 1 for the stylesheet. The engine hands 0 unless it counts the tick as sound, so
@@ -1483,8 +1689,6 @@
     listenTail = (listenTail + ' ' + text).trim();
     if (listenTail.length > 320) listenTail = '… ' + listenTail.slice(-320).replace(/^\S*\s+/, '');
     listenStrip();
-    listenWords += String(text).split(/\s+/).filter(Boolean).length;
-    listenMaybeAsk();
   }
 
   // "Heard just now": the words as text (never as HTML), hidden until there are some.
@@ -1496,24 +1700,16 @@
     strip.hidden = !listenTail;
   }
 
-  // 40 new words and 45 s since the last ask, and none in flight.
-  function listenMaybeAsk() {
-    if (listenAutoOff || listenAsking || listenWords < 40 || Date.now() - listenAskedAt < 45000) return;
-    if (!document.getElementById('hdlv2-liveq-body')) return;
-    askLiveQuestions(true);
-  }
-
-  function markAsked(i) {
+  // A tick: the question goes back as asked (it does not come again) and stays on show above the next set; unticked,
+  // it may come again.
+  function tickQuestion(i, on) {
     var q = liveShown[i];
     if (!q) return;
-    if (liveAsked.indexOf(q) === -1) liveAsked.push(q);
-    var body = document.getElementById('hdlv2-liveq-body');
-    var btn = body && body.querySelector ? body.querySelector('[data-asked="' + i + '"]') : null;
-    if (!btn) return;
-    btn.setAttribute('aria-pressed', 'true');
-    btn.disabled = true;
-    var li = btn.closest ? btn.closest('li') : null;
-    if (li) li.classList.add('hdlv2-liveq-done');
+    var at = liveAsked.indexOf(q);
+    if (on && at === -1) liveAsked.push(q);
+    if (!on && at > -1) liveAsked.splice(at, 1);
+    var row = document.getElementById('hdlv2-liveq-row-' + i);
+    if (row) row.classList.toggle('hdlv2-liveq-done', !!on);
   }
   // ── END LISTEN ──
 
@@ -1531,6 +1727,20 @@
   }
 
   function healthPanel(h) {
+    // v0.49.30 (plan 92 Addendum 8) — the one-column page: the analysis is one view of the consultation box, its
+    // buttons under it; a red flag in the prompt's own shape goes to the red card (redFlags), every word, once.
+    if (CFG.live_listen) {
+      var f = redFlags(h.analysis_html || '');
+      return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">Only you see this</span>' + (h.written ? '<span>Written ' + esc(h.written) + '</span>' : '') + '</p>'
+        + '<div id="hdlv2-health-body" class="hdlv2-health-body" role="region" aria-label="Consultation analysis">'
+        +   (h.analysis_html ? '<div class="hdlv2-organised-body hdlv2-rich-text">' + (f ? f.rest : h.analysis_html) + '</div>' : '<p class="hdlv2-oc-empty">No analysis yet. It is written when you press "Analyze".</p>')
+        + '</div>'
+        + '<p id="hdlv2-health-error" class="hdlv2-health-error" role="alert"></p>'
+        + '<div id="hdlv2-health-ask" class="hdlv2-health-actions">'
+        +   (h.analysis_html ? '<button type="button" id="hdlv2-oc-to-note" class="hdlv2-btn-secondary">Note for the client</button>' : '')
+        +   healthButton(h)
+        + '</div>';
+    }
     var text = h.analysis_html
       ? '<div class="hdlv2-organised-body hdlv2-rich-text">' + h.analysis_html + '</div>'
         + '<p class="hdlv2-consult-hint">Written ' + esc(h.written) + '</p>'
@@ -1548,13 +1758,71 @@
       + '<p class="hdlv2-consult-hint">For you only. The client never sees this part.</p>'
       + '<div id="hdlv2-health-body" class="hdlv2-health-body">' + text + '</div>'
       + '<p id="hdlv2-health-error" class="hdlv2-health-error" role="alert"></p>'
-      // v0.49.14 (plan 17) — in the one-column page the button sits in the page's button row (mountHealth draws it there).
-      + (CFG.live_listen ? '' : '<div id="hdlv2-health-ask" class="hdlv2-health-actions">' + healthButton(h) + '</div>')
+      + '<div id="hdlv2-health-ask" class="hdlv2-health-actions">' + healthButton(h) + '</div>'
       + note;
   }
 
+  // The note's view (one-column page): the same field, its id and limit, read-only until "Edit the note"; it is saved
+  // only by "Approve for the report" or "Take out of the report", as in the two columns.
+  function notePanel(h) {
+    if (!(h.analysis_html || h.note)) return '<p class="hdlv2-oc-empty">No note yet. It is written with the analysis.</p>';
+    return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">The client reads this</span><span id="hdlv2-health-status" class="hdlv2-health-status" role="status">' + esc(healthStatus(h, h.note)) + '</span></p>'
+      + '<textarea id="hdlv2-health-note" class="hdlv2-consult-notes-input hdlv2-health-note hdlv2-oc-paper" rows="8" maxlength="4000" readonly aria-label="Note for the client\'s report">' + esc(h.note) + '</textarea>'
+      + '<div class="hdlv2-health-actions">'
+      +   '<button type="button" id="hdlv2-health-approve" class="hdlv2-btn-secondary">Approve for the report</button>'
+      +   '<button type="button" id="hdlv2-oc-note-edit" class="hdlv2-btn-secondary" aria-pressed="false">Edit the note</button>'
+      +   (h.approved ? '<button type="button" id="hdlv2-health-withdraw" class="hdlv2-btn-secondary">Take out of the report</button>' : '')
+      + '</div>';
+  }
+
+  // Plan 17 A2.4: "Analyze", then "Analyze again", in the one-column page; plan 13's words in the two columns.
+  function healthWord(h) {
+    if (CFG.live_listen) return h.analysis_html ? 'Analyze again' : 'Analyze';
+    return h.analysis_html ? 'Write again' : 'Write health analysis';
+  }
+
   function healthButton(h) {
-    return '<button type="button" id="hdlv2-health-write" class="hdlv2-btn-secondary">' + (h.analysis_html ? 'Write again' : 'Write health analysis') + '</button>';
+    return '<button type="button" id="hdlv2-health-write" class="hdlv2-btn-secondary">' + healthWord(h) + '</button>';
+  }
+
+  // Plan 17 A2.3: a red flag is recognised only in the prompt's own shape, at the top of the analysis: the heading
+  // "RED FLAG" (or "RED FLAG:", "RED FLAGS"), then What, Why, When, Who, How in that order, one block or more. The
+  // lines are kept exactly as written. Any other shape: null, and the analysis shows whole (nothing is cut).
+  function redFlags(html) {
+    var LABELS = ['What', 'Why', 'When', 'Who', 'How'];
+    var plain = function (line) { return line.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim(); };
+    var isHead = function (line) { return /^RED FLAGS?:?$/.test(plain(line)); };
+    var label = function (line) { var m = plain(line).match(/^-?\s*(What|Why|When|Who|How):/); return m ? m[1] : null; };
+    var rest = String(html || ''), lines = [], m;
+    while ((m = rest.match(/^\s*<p>([\s\S]*?)<\/p>/))) {
+      var ls = m[1].split(/<br\s*\/?>/);
+      if (!ls.every(function (l) { return isHead(l) || label(l); })) break;
+      lines = lines.concat(ls);
+      rest = rest.slice(m[0].length);
+    }
+    if (!lines.length || !isHead(lines[0])) return null;
+    var flags = [], head = '', i = 0;
+    while (i < lines.length) {
+      if (isHead(lines[i])) { head = lines[i]; i++; continue; }
+      var five = lines.slice(i, i + 5);
+      if (five.length < 5 || !five.every(function (l, k) { return label(l) === LABELS[k]; })) return null;
+      flags.push({ head: head, lines: five });
+      head = '';
+      i += 5;
+    }
+    return flags.length && !head ? { flags: flags, rest: rest } : null;
+  }
+
+  // One row a red flag: what and why on the left; "Recommended actions" on the right, the When line first and set apart.
+  function flagRows(flags) {
+    return flags.map(function (f) {
+      var L = f.lines;
+      return '<div class="hdlv2-flag-row">'
+        + (f.head ? '<p class="hdlv2-flag-head">' + f.head + '</p>' : '')
+        + '<div class="hdlv2-flag-cell"><p>' + L[0] + '</p><p>' + L[1] + '</p></div>'
+        + '<div class="hdlv2-flag-cell"><h3 class="hdlv2-flag-title">Recommended actions</h3><p class="hdlv2-flag-when">' + L[2] + '</p><p>' + L[3] + '</p><p>' + L[4] + '</p></div>'
+        + '</div>';
+    }).join('');
   }
 
   function mountHealth(h) {
@@ -1562,18 +1830,46 @@
     var box = document.getElementById('hdlv2-health');
     if (!box) return;
     box.innerHTML = healthPanel(h);
-    if (CFG.live_listen) document.getElementById('hdlv2-health-ask').innerHTML = healthButton(h);
-    document.getElementById('hdlv2-health-write').addEventListener('click', function () {
-      if (health.approved) askWriteAgain(); else writeHealth();
-    });
+    if (CFG.live_listen) {
+      var np = document.getElementById('hdlv2-oc-note');
+      if (np) np.innerHTML = notePanel(h);
+      var f = redFlags(h.analysis_html || ''), rows = document.getElementById('hdlv2-flags-rows');
+      if (rows) { rows.innerHTML = f ? flagRows(f.flags) : ''; showFlags(); }
+      var toNote = document.getElementById('hdlv2-oc-to-note');
+      if (toNote) toNote.addEventListener('click', function () { showView('note', true); });
+    }
+    document.getElementById('hdlv2-health-write').addEventListener('click', analyzeNow);
     var ta = document.getElementById('hdlv2-health-note');
-    if (!ta) return;
+    if (!ta) { paintBox(); return; }
     ta.addEventListener('input', function () {
       document.getElementById('hdlv2-health-status').textContent = healthStatus(health, ta.value);
+      paintBox();
+    });
+    var edit = document.getElementById('hdlv2-oc-note-edit');
+    if (edit) edit.addEventListener('click', function () {
+      ta.readOnly = !ta.readOnly;
+      edit.setAttribute('aria-pressed', ta.readOnly ? 'false' : 'true');
+      if (!ta.readOnly) ta.focus();
     });
     document.getElementById('hdlv2-health-approve').addEventListener('click', function () { saveHealthNote(true); });
     var out = document.getElementById('hdlv2-health-withdraw');
     if (out) out.addEventListener('click', function () { saveHealthNote(false); });
+    paintBox();
+  }
+
+  // "Analyze" (the transcript's) and "Analyze again" (the analysis's): an approved note is replaced only after the
+  // in-page question; the one-column page shows the analysis's view while it is written.
+  function analyzeNow() {
+    if (CFG.live_listen) showView('analysis');
+    if (health && health.approved) askWriteAgain(); else writeHealth();
+  }
+
+  // Plan 17 T4: the analysis reads the transcript the server holds, so the newest words are sent first and the
+  // analysis waits for them (the same save as typing's; a save already under way is followed by this one).
+  function notesNow() {
+    if (state.notesSaveTimer) { clearTimeout(state.notesSaveTimer); state.notesSaveTimer = null; }
+    var ta = document.getElementById('hdlv2-consult-notes');
+    return ta && notesUnsaved() ? saveNotes(ta.value) : Promise.resolve(true);
   }
 
   // Redrawing the panel drops the keyboard's place; put it back on the control that was used.
@@ -1602,24 +1898,33 @@
     var err = document.getElementById('hdlv2-health-error');
     var before = body.innerHTML;
     // The note cannot be approved while it is being rewritten.
-    var locked = ['hdlv2-health-write', 'hdlv2-health-note', 'hdlv2-health-approve', 'hdlv2-health-withdraw']
+    var locked = ['hdlv2-health-write', 'hdlv2-health-note', 'hdlv2-health-approve', 'hdlv2-health-withdraw', 'hdlv2-oc-analyze', 'hdlv2-oc-to-note', 'hdlv2-oc-note-edit']
       .map(function (id) { return document.getElementById(id); }).filter(Boolean);
     locked.forEach(function (el) { el.disabled = true; });
     err.textContent = '';
     body.innerHTML = HDLV2Loading.skeleton('brief') + '<p id="hdlv2-health-wait" class="hdlv2-consult-hint" role="status" tabindex="-1">Writing. This can take a minute.</p>';
     focusHealth('hdlv2-health-wait');
+    healthWriting = true;
+    healthFailed = false;
+    paintBox();
     var key = (window.hdlv2RateLimit && window.hdlv2RateLimit.idempotencyKey)
       ? window.hdlv2RateLimit.idempotencyKey()
       : 'ha-' + state.progressId + '-' + Date.now();
-    fetch(CFG.api_base + '/health-analysis', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key },
-      body: JSON.stringify({ progress_id: state.progressId })
-    })
-      // No answer, or an answer that is not WordPress's JSON (a proxy's timeout page): the server may still
-      // have finished, so read back what it saved. WordPress's own JSON errors keep the line below.
-      .then(function (r) { return r.json().catch(function () { return { dropped: true }; }); }, function () { return { dropped: true }; })
+    var send = function () {
+      return fetch(CFG.api_base + '/health-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce, 'Idempotency-Key': key },
+        body: JSON.stringify({ progress_id: state.progressId })
+      })
+        // No answer, or an answer that is not WordPress's JSON (a proxy's timeout page): the server may still
+        // have finished, so read back what it saved. WordPress's own JSON errors keep the line below.
+        .then(function (r) { return r.json().catch(function () { return { dropped: true }; }); }, function () { return { dropped: true }; });
+    };
+    // The one-column page sends the newest words of the transcript first (notesNow); the two columns as before.
+    (CFG.live_listen ? notesNow().then(function (saved) { return saved ? send() : { notes: false }; }) : send())
       .then(function (res) {
+        healthWriting = false;
+        if (res && res.notes === false) throw res;
         if (res && res.dropped) return readBackHealth();
         if (!res || !res.analysis_html) throw res;
         mountHealth(res);
@@ -1628,11 +1933,16 @@
           document.getElementById('hdlv2-health-error').textContent = 'The analysis is ready. The client\'s note could not be written. Please try again.';
         }
       })
-      .catch(function () {
+      .catch(function (res) {
+        healthWriting = false;
+        healthFailed = true;
         body.innerHTML = before;
         locked.forEach(function (el) { el.disabled = false; });
         focusHealth('hdlv2-health-write');
-        err.textContent = 'The analysis could not be written. Nothing was changed. Please try again.';
+        err.textContent = res && res.notes === false
+          ? 'The transcript could not be saved, so the analysis was not written. Nothing was changed. Please try again.'
+          : 'The analysis could not be written. Nothing was changed. Please try again.';
+        paintBox();
       });
   }
 
@@ -1743,7 +2053,7 @@
     var h = '';
     groups.forEach(function (g) {
       h += '<div class="hdlv2-field-group">';
-      h +=   '<h5 class="hdlv2-field-group-title">' + esc(g.title) + '</h5>';
+      h +=   '<' + SUB + ' class="hdlv2-field-group-title">' + esc(g.title) + '</' + SUB + '>';
       g.fields.forEach(function (f) {
         var raw     = (f.stage === 1 ? s1[f.key] : s3[f.key]);
         var changed = changedFields[f.key];
@@ -1771,32 +2081,32 @@
     // Practitioner can take their own notes during consultation or amend
     // via the addenda flow if needed; the client-typed text stays as the
     // canonical record of what the client said before the consult.
-    var bgFields = [
-      { key: 'family_history',      label: 'Family history' },
-      { key: 'medications',         label: 'Current medications' },
-      { key: 'existing_conditions', label: 'Existing conditions / diagnoses' }
-    ];
-    var hasAnyBackground = bgFields.some(function (f) {
-      var v = s3[f.key];
-      return typeof v === 'string' && v.trim() !== '';
-    });
-    if (hasAnyBackground || /* always show the group so the practitioner sees the empty state too */ true) {
+    // v0.49.30 (plan 92 Addendum 8) — the one-column page shows them once, in the brief (briefPart).
+    if (!CFG.live_listen) {
       h += '<div class="hdlv2-field-group hdlv2-background-group">';
       h +=   '<h5 class="hdlv2-field-group-title">Health Background</h5>';
       h +=   '<p class="hdlv2-background-helper">Captured in the ' + rn('paid', 'Full Report') + ' form \u2014 short notes the client typed; expand during your consultation.</p>';
-      bgFields.forEach(function (f) {
-        var v = s3[f.key];
-        var hasVal = typeof v === 'string' && v.trim() !== '';
-        h += '<div class="hdlv2-background-row">'
-          +    '<div class="hdlv2-background-label">' + esc(f.label) + '</div>'
-          +    '<div class="hdlv2-background-value' + (hasVal ? '' : ' hdlv2-background-empty') + '">'
-          +      (hasVal ? esc(v).replace(/\n/g, '<br>') : '\u2014 not provided')
-          +    '</div>'
-          +  '</div>';
-      });
+      h +=   backgroundRows(s3);
       h += '</div>';
     }
     return h;
+  }
+
+  function backgroundRows(s3) {
+    return [
+      { key: 'family_history',      label: 'Family history' },
+      { key: 'medications',         label: 'Current medications' },
+      { key: 'existing_conditions', label: 'Existing conditions / diagnoses' }
+    ].map(function (f) {
+      var v = s3[f.key];
+      var hasVal = typeof v === 'string' && v.trim() !== '';
+      return '<div class="hdlv2-background-row">'
+        +    '<div class="hdlv2-background-label">' + esc(f.label) + '</div>'
+        +    '<div class="hdlv2-background-value' + (hasVal ? '' : ' hdlv2-background-empty') + '">'
+        +      (hasVal ? esc(v).replace(/\n/g, '<br>') : '\u2014 not provided')
+        +    '</div>'
+        +  '</div>';
+    }).join('');
   }
 
   function bindHealthFieldEdits() {

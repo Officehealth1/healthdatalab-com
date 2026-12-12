@@ -106,6 +106,7 @@ function boot() {
     root: { set innerHTML(h) { for (const id of ['hdlv2-consult-notes', 'hdlv2-listen-card', 'hdlv2-liveq-body', 'hdlv2-flags', 'hdlv2-flags-rows', 'hdlv2-flags-line', 'hdlv2-listen', 'hdlv2-listen-status', 'hdlv2-listen-meter', 'hdlv2-listen-heard', 'hdlv2-listen-heard-text']) delete d.reg[id]; } },
     rn: (a, b) => b, REPORT_PREP_MESSAGES: ['x'], startReportPrepTicker: () => {},
     window: { hdlv2RateLimit: { idempotencyKey: () => 'key-' + (++n) }, HDLV2LiveListen: { create: (o) => { engine.opts = o; return engine; } } },
+    paintBox: () => {}, analyzeNow: () => {}, // the box's state (plan 92 Addendum 8) is test-one-box's
     setTimeout: () => 0, clearTimeout: () => {} };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);

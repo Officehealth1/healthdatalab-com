@@ -490,18 +490,12 @@ class HDLV2_Consultation {
             ) );
         }
 
-        // v0.49.04 (plan 15) — "Listen": only with hdlv2_ff_live_listen AND hdlv2_ff_live_questions on (off, both
-        // answer 404). The pieces of speech, and the questions asked by themselves on the same callback as the
-        // button (its own path, so its own rate-limit group).
+        // v0.49.04 (plan 15) — "Listen": only with hdlv2_ff_live_listen AND hdlv2_ff_live_questions on (off, it
+        // answers 404). The pieces of speech. v0.49.30 (plan 17 T3): questions come from the button only.
         if ( HDLV2_Live_Listen::on() ) {
             register_rest_route( $ns, '/audio/listen-piece', array(
                 'methods'             => 'POST',
                 'callback'            => array( 'HDLV2_Live_Listen', 'rest_piece' ),
-                'permission_callback' => array( $this, 'check_practitioner_auth' ),
-            ) );
-            register_rest_route( $ns, '/consultation/live-questions/auto', array(
-                'methods'             => 'POST',
-                'callback'            => array( 'HDLV2_Live_Questions', 'rest_suggest' ),
                 'permission_callback' => array( $this, 'check_practitioner_auth' ),
             ) );
         }

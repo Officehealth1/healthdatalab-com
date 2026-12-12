@@ -7,9 +7,8 @@
  * posts each piece here. This class sends the piece straight to Deepgram (nova-3, the service the recorder already
  * uses), with the client's own medicine and condition names as hint words, and hands the words back. The page
  * puts them at the end of the notes box, which saves itself as typing does. The sound is not kept: the upload's
- * temporary file is the only copy and PHP removes it when the request ends. The questions themselves come from
- * "Suggest questions" (HDLV2_Live_Questions, unchanged), asked by the page on its own path
- * /consultation/live-questions/auto.
+ * temporary file is the only copy and PHP removes it when the request ends. The questions come only from a click
+ * of "Suggest questions" (HDLV2_Live_Questions, unchanged; v0.49.30, plan 17 T3).
  *
  * Money: each practitioner has 600 pieces an hour (rate-limit group `listen`: the most the page can cut, so an
  * hour of talk is never stopped by it); what holds Deepgram's bill is the day guard: the whole site has DAY_MINUTES of

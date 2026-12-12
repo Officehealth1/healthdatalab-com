@@ -107,6 +107,7 @@ ok(T(S({ analysis: 'done', note: true }), 'note').lead === 'hdlv2-health-approve
 ok(T(S({ analysis: 'done', note: true }), 'transcript').lead === 'hdlv2-oc-analyze' && T(S({ listening: true, analysis: 'done', note: true }), 'transcript').lead === 'hdlv2-listen', 'O3.t back on the transcript: "Analyze" (or "Listen" while listening)');
 ok(T(S({ analysis: 'off' })).lead === 'hdlv2-action-btn' && T(S({ analysis: 'off' })).view === 'transcript', 'O3.o with the analysis off: after the words, "Finalize consultation" is the filled one');
 ok(T(S({ analysis: 'done', note: true, review: true })).lead === null, 'O3.r while the summary is reviewed (after "Finalize consultation"), the review\'s own buttons lead');
+ok(T(S({ analysis: 'failed', note: true, approved: true })).view === 'analysis' && T(S({ analysis: 'failed', note: true, approved: true })).lead === 'hdlv2-health-write', 'O3.f a failed analysis over an approved note: the analysis\'s view, "Analyze again" filled');
 ok(T(S({ analysis: 'wait', approved: true })).lead === null, 'O3.w none filled while the analysis is written, whatever else holds');
 
 console.log('── O4 Health Data ──');
