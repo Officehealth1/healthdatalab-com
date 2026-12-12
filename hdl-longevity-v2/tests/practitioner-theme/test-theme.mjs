@@ -95,6 +95,14 @@ check('e3 the new invite link is shown in the page: set as text, never as HTML, 
   box !== '' && /\.textContent\s*=\s*link/.test(box) && !/innerHTML[^;]*link/.test(box) && /Copy link/.test(box));
 check('e4 "Client Tools" loads the screen\'s own dialog script', /'hdlv2-dashboard'[\s\S]{0,200}array\(\s*'hdlv2-loading',\s*'hdlv2-ui-modal'\s*\)/.test(WCFG));
 
+// Found in the walk (T7): Client Tools' popup (V1) sits at z-index 999999, so the page's own dialog and messages
+// must sit above it or they open unseen behind it.
+const UI = read('assets/js/hdlv2-ui-modal.js');
+const z = (re, src) => Number((src.match(re) || [])[1] || 0);
+check('e5 the page\'s dialog, its messages and the invite-link box open above Client Tools (z-index over 999999)',
+  z(/\.hdlv2-ui-overlay\{[^}]*z-index:(\d+)/, UI) > 999999 && z(/\.hdlv2-ui-toast-stack\{[^}]*z-index:(\d+)/, UI) > 999999
+  && z(/z-index:(\d+)/, take(DASH, 'showInviteLinkBox')) > 999999);
+
 console.log('(f) icons, not emoji');
 const markup = ENH_NO_IRIS.replace(take(ENH_NO_IRIS, 'redflagBannerHtml'), ''); // #90's test pins that function's markup
 const glyphs = [['map pin', /\u{1F4CD}|&#128205;|\\ud83d\\udccd/u], ['warning sign in markup', /'[^']*(⚠|&#9888;)[^']*'/], ['tick', /✓|&#10003;|&check;/],

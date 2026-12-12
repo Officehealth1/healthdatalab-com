@@ -1106,7 +1106,7 @@
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'hdlv2-invite-linkbox-title');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;';
     var card = document.createElement('div');
     card.style.cssText = 'background:#fff;border:1px solid #e4e6ea;border-radius:12px;padding:24px;width:calc(100% - 32px);max-width:480px;box-sizing:border-box;color:#2c3e50;';
     var title = document.createElement('h3');
