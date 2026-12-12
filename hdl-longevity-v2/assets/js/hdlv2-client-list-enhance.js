@@ -417,39 +417,35 @@
       + '.hdlv2-aq-banner.hdlv2-aq-collapsed{padding:12px 18px;}'
       + '.hdlv2-aq-banner.hdlv2-aq-collapsed .hdlv2-aq-body{display:none;}'
       + '.hdlv2-aq-banner.hdlv2-aq-collapsed .hdlv2-aq-header{margin-bottom:0;cursor:pointer;}'
-      + '.hdlv2-aq-banner.hdlv2-aq-collapsed .hdlv2-aq-header:hover .hdlv2-aq-title{color:#1f2937;}'
+      + '.hdlv2-aq-banner.hdlv2-aq-collapsed .hdlv2-aq-header:hover .hdlv2-aq-title{color:#2c3e50;}'
       + '.hdlv2-aq-banner .hdlv2-aq-header{display:flex;align-items:center;gap:12px;margin-bottom:10px;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-title{font-size:15px;font-weight:600;margin:0;color:#111;flex:0 0 auto;transition:color .15s ease;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-title{font-size:15px;font-weight:600;margin:0;color:#2c3e50;flex:0 0 auto;transition:color .15s ease;}'
       // v0.22.25 — total count pill in the header so the practitioner
       // always knows there are pending items even when collapsed.
-      + '.hdlv2-aq-banner .hdlv2-aq-header-count{display:inline-flex;align-items:center;gap:6px;background:#f3f4f6;border:1px solid #e4e6ea;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;color:#374151;line-height:1.5;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-header-count{display:inline-flex;align-items:center;gap:6px;background:#f8f9fb;border:1px solid #e4e6ea;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;color:#2c3e50;line-height:1.5;}'
       + '.hdlv2-aq-banner .hdlv2-aq-header-count[hidden]{display:none;}'
       + '.hdlv2-aq-banner .hdlv2-aq-freshness{font-size:12px;color:#888;margin-left:auto;}'
       // v0.22.25 — toggle replaces the old × close. ▾ when expanded, ▸
       // when collapsed. Tooltip flips to match. aria-expanded reflects
       // state for assistive tech.
       + '.hdlv2-aq-banner .hdlv2-aq-toggle{background:transparent;border:0;color:#888;font-size:18px;line-height:1;cursor:pointer;padding:4px 8px;margin-left:0;border-radius:6px;transition:background .15s ease,color .15s ease;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-toggle:hover{color:#111;background:#f3f4f6;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-toggle:hover{color:#2c3e50;background:#f8f9fb;}'
       + '.hdlv2-aq-banner .hdlv2-aq-group{border-radius:8px;padding:10px 12px;margin-bottom:8px;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-group-release{background:#fff8ee;border:1px solid #f5d28a;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-group-consult{background:#eef6fa;border:1px solid #b8d9e6;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-group-attn{background:#fdecec;border:1px solid #e8b4b4;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-group-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#444;margin-bottom:6px;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-group-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#2c3e50;margin-bottom:6px;}'
       // v0.21.0 — themed status dots replacing emoji semaphores.
       + '.hdlv2-aq-banner .hdlv2-aq-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px rgba(255,255,255,.5) inset;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-count{margin-left:auto;background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;color:#555;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-count{margin-left:auto;background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;color:#2c3e50;}'
       + '.hdlv2-aq-banner .hdlv2-aq-list{list-style:none;padding:0;margin:0;}'
       + '.hdlv2-aq-banner .hdlv2-aq-item{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:13px;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-item-name{font-weight:600;color:#111;min-width:160px;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-item-meta{color:#555;flex:1;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-item-name{font-weight:600;color:#2c3e50;min-width:160px;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-item-meta{color:#2c3e50;flex:1;}'
       + '.hdlv2-aq-banner .hdlv2-aq-item-action{margin-left:auto;}'
       // v0.20.1 — use a CSS custom property for the tint so hover can set
       // background:var(--hdl-btn-c); color:#fff without the classic
       // currentColor self-reference bug (background:currentColor re-reads the
       // new hover color:#fff → white-on-white, unreadable).
       + '.hdlv2-aq-banner .hdlv2-aq-btn{--hdl-btn-c:#3d8da0;display:inline-block;padding:6px 14px;border-radius:999px;border:1px solid var(--hdl-btn-c);background:#fff;color:var(--hdl-btn-c);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .15s ease,color .15s ease;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-btn-release{--hdl-btn-c:#b87500;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-btn-attn{--hdl-btn-c:#b91c1c;}'
+            + '.hdlv2-aq-banner .hdlv2-aq-btn-attn{--hdl-btn-c:#dc2626;}'
       + '.hdlv2-aq-banner .hdlv2-aq-btn:hover{background:var(--hdl-btn-c);color:#fff;}'
       + '.hdlv2-aq-banner .hdlv2-aq-btn:hover *{color:#fff;}'
       + '.hdlv2-aq-banner .hdlv2-aq-empty{font-size:13px;color:#888;padding:6px 0;}'
@@ -1159,7 +1155,7 @@
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + attrEsc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + attrEsc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + attrEsc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#666;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + attrEsc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#2c3e50;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
       +   '</div>'
       +   '<div class="hdlv2-aq-lead-detail"' + (isOpen ? '' : ' hidden') + '>' + buildPendingLeadDetailHTML(lead) + '</div>'
       + '</li>';
@@ -1921,9 +1917,7 @@
     if (!cell) return;
     var pill = document.createElement('span');
     pill.className = 'hdlv2-inline-badge';
-    pill.style.color = c.color;
-    pill.style.background = hexToRgba(c.color, 0.12);
-    pill.style.border = '1px solid ' + hexToRgba(c.color, 0.35);
+    pill.setAttribute('style', statusPillStyle(c));
     pill.textContent = 'V2 · ' + c.label;
     cell.appendChild(pill);
 
@@ -2296,7 +2290,7 @@
     // v0.41.19 — journey ribbon in the head + snapshot strip above tabs
     // + per-tab status dot. All data driven by deriveJourneyState(c) so
     // a single source of truth governs every visual stage indicator.
-    var headPill      = '<span class="hdlv2-detail-status-pill" style="color:' + (c.color || '#94a3b8') + ';background:' + hexToRgba(c.color || '#94a3b8', 0.12) + ';border:1px solid ' + hexToRgba(c.color || '#94a3b8', 0.35) + ';">' + esc(c.label || c.status || '') + '</span>';
+    var headPill      = '<span class="hdlv2-detail-status-pill" style="' + statusPillStyle(c) + '">' + esc(c.label || c.status || '') + '</span>';
     var snapshotShell = renderSnapshotShell();
     var open          = openingTab(c);
 
@@ -3074,7 +3068,7 @@
       // AI call). The structured detail (key people / motivations / fears /
       // vision) now lives in the WHY PDF + the consultation page.
       var releaseTag = s2.released
-        ? ' &middot; <span style="color:#047857;font-weight:600">released</span>'
+        ? ' &middot; <span style="color:#2c3e50;font-weight:600">released</span>'
         : ' &middot; <span style="color:#d97706;font-weight:600">awaiting WHY release</span>';
 
       var hero = s2.distilled_why
@@ -3929,7 +3923,7 @@
         if (!adherence.length && !outcomes.length) {
           // v0.49.24 (plan 82, A3) — with the record switch on, the title runs on the line of its sentence.
           target.innerHTML = '<div class="hdlv2-detail-empty">'
-            + (CFG.record_journey ? '<strong>No progress data yet.</strong> ' : '<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet.</strong>')
+            + (CFG.record_journey ? '<strong>No progress data yet.</strong> ' : '<strong style="display:block;color:#2c3e50;margin-bottom:6px;">No progress data yet.</strong>')
             + 'Charts populate once the client receives their first Flight Plan and ticks at least one box.'
             + '</div>';
           return;
@@ -4090,8 +4084,8 @@
 
   function renderProgressChart(canvas, adherence, outcomes, baseline) {
     var teal = '#3d8da0';
-    var amber = '#f59e0b';
-    var grey = '#e5e7eb';
+    var amber = '#d97706';
+    var grey = '#e4e6ea';
 
     // Build a unified label axis: every adherence week_start, plus any
     // outcome dates that don't already fall on a week_start.
@@ -4159,7 +4153,7 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#1a1a1a',
+            backgroundColor: '#2c3e50',
             titleFont: { size: 12, weight: '600' },
             bodyFont: { size: 11.5 },
             padding: 10,
@@ -4217,7 +4211,7 @@
     var row = document.createElement('tr');
     row.className = 'client-row hdlv2-v2-only-row';
     row.dataset.clientHash = c.email_hash || '';
-    var badgeStyle = 'color:' + c.color + ';background:' + hexToRgba(c.color, 0.12) + ';border:1px solid ' + hexToRgba(c.color, 0.35) + ';';
+    var badgeStyle = statusPillStyle(c);
     // v0.41.7 (Bug-1) — First / Last / Total from V2 data: v2EntryText().
     var entries    = v2EntryText(c);
     var firstEntry = entries.first;
@@ -4873,14 +4867,14 @@
       // buttons read as a balanced pair. The :hover state is the calm default; the
       // .is-deleting + .is-shaking classes are applied by JS during the confirm/AJAX
       // flow so the lid stays open and the icon wiggles before the row fades out.
-      '.hdlv2-delete-client-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid #e4e6ea; border-radius:50%; background:#fff; color:#94a3b8; cursor:pointer; margin-left:6px; padding:0; transition: border-color 0.15s ease, background 0.15s ease, color 0.2s ease-in-out; vertical-align:middle; }',
-      '.hdlv2-delete-client-btn:hover { border-color:#fecaca; background:#fef2f2; color:#ef4444; }',
+      '.hdlv2-delete-client-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid #e4e6ea; border-radius:50%; background:#fff; color:#888; cursor:pointer; margin-left:6px; padding:0; transition: border-color 0.15s ease, background 0.15s ease, color 0.2s ease-in-out; vertical-align:middle; }',
+      '.hdlv2-delete-client-btn:hover { border-color:#fecaca; background:#fef2f2; color:#dc2626; }',
       '.hdlv2-delete-client-btn:disabled { opacity:0.5; cursor:not-allowed; }',
       // P2 — disabled state for the unified action buttons. Deliberately NOT
       // V1's .btn-disabled: pointer-events stay live so the per-stage reason
       // tooltip (title attr) is hoverable; delegated handlers refuse the click.
       '.action-icon-btn.hdlv2-btn-off { opacity:0.35; cursor:not-allowed; }',
-      '.action-icon-btn.hdlv2-btn-off:hover { background:#2D9596; transform:none; box-shadow:none; }',
+      '.action-icon-btn.hdlv2-btn-off:hover { background:#3d8da0; transform:none; box-shadow:none; }',
       '.hdlv2-resend-link-btn:disabled { opacity:0.5; cursor:progress; }',
       '.hdlv2-delete-client-btn svg { display:block; width:16px; height:16px; transition: stroke 0.2s ease-in-out; pointer-events:none; }',
       '.hdlv2-delete-client-btn svg .trash-lid-lower, .hdlv2-delete-client-btn svg .trash-lid-upper { transform-origin: 50% 100%; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }',
@@ -4933,8 +4927,8 @@
       // top "New widget submissions" strip (the F3 main-list group was REMOVED to
       // kill the duplicate). The .hdlv2-pending-detail*/*-kv rules below are reused
       // verbatim by the strip panel. HDL brand tokens throughout.
-      '.hdlv2-aq-btn-pending-details { padding:5px 11px; font-size:12px; border:1px solid #cfe2e7; background:#f0f7f9; color:#004F59; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
-      '.hdlv2-aq-btn-pending-details:hover { border-color:#3d8da0; background:#e3eef1; }',
+      '.hdlv2-aq-btn-pending-details { padding:5px 11px; font-size:12px; border:1px solid #e4e6ea; background:#f8f9fb; color:#004F59; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
+      '.hdlv2-aq-btn-pending-details:hover { border-color:#3d8da0; background:#f8f9fb; }',
       // v0.48.15 — bulk Confirm in the pending-leads group head (H7).
       '.hdlv2-aq-bulk { margin-left:auto; display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; }',
       '.hdlv2-aq-selectall, .hdlv2-aq-check-label { display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-weight:500; color:#2c3e50; }',
@@ -4961,7 +4955,7 @@
       // Scoped under the banner: its outline-pill rule (.hdlv2-aq-banner .hdlv2-aq-btn) is more specific than a bare class.
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk { background:#3d8da0; color:#fff; border-color:#3d8da0; }',
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk:hover:not(:disabled) { background:#004F59; border-color:#004F59; color:#fff; }',
-      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk.hdlv2-aq-btn-pending-reject { border-color:#e4e6ea; background:#fff; color:#666; }',
+      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk.hdlv2-aq-btn-pending-reject { border-color:#e4e6ea; background:#fff; color:#2c3e50; }',
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk.hdlv2-aq-btn-pending-reject:hover:not(:disabled) { background:#f8f9fb; border-color:#888; color:#2c3e50; }',
       '.hdlv2-aq-bulk-ask { font-weight:500; color:#2c3e50; }',
       '.hdlv2-aq-btn-bulk:focus-visible, .hdlv2-aq-selectall input:focus-visible, .hdlv2-aq-check:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
@@ -4984,39 +4978,39 @@
       '.hdlv2-aq-lead-detail .hdlv2-pending-detail-grid { grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px 24px; margin-bottom:16px; }',
       '.hdlv2-aq-lead-detail .hdlv2-pending-detail-sub { margin:12px 0 10px; }',
       '.hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid { grid-template-columns:repeat(4, 1fr); gap:10px 14px; }',
-      '.hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid .hdlv2-pending-kv { background:#fafbfc; border:1px solid #f0f0f0; border-radius:8px; padding:10px 14px; }',
+      '.hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid .hdlv2-pending-kv { background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; padding:10px 14px; }',
       '@media (max-width:900px) { .hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid { grid-template-columns:1fr 1fr; } }',
       '@media (max-width:640px) { .hdlv2-aq-lead-detail .hdlv2-pending-detail { padding:12px 4px 8px; } .hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid { grid-template-columns:1fr; } }',
-      '.hdlv2-pending-detail { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding:18px 24px 20px; color:#333; }',
-      '.hdlv2-pending-detail-note { font-size:12px; color:#5a7d85; background:#f0f7f9; border:1px solid #cfe2e7; border-radius:8px; padding:9px 12px; margin-bottom:14px; }',
+      '.hdlv2-pending-detail { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding:18px 24px 20px; color:#2c3e50; }',
+      '.hdlv2-pending-detail-note { font-size:12px; color:#2c3e50; background:#f8f9fb; border:1px solid #e4e6ea; border-radius:8px; padding:9px 12px; margin-bottom:14px; }',
       '.hdlv2-pending-detail-sub { font:600 12px/1 Poppins, Inter, sans-serif; color:#004F59; text-transform:uppercase; letter-spacing:.04em; margin:6px 0 8px; }',
       '.hdlv2-pending-detail-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px 18px; margin-bottom:12px; }',
       '.hdlv2-pending-kv { display:flex; flex-direction:column; gap:2px; }',
       '.hdlv2-pending-kv-k { font-size:11px; color:#888; }',
-      '.hdlv2-pending-kv-v { font-size:13.5px; color:#111; font-weight:500; word-break:break-word; }',
+      '.hdlv2-pending-kv-v { font-size:13.5px; color:#2c3e50; font-weight:500; word-break:break-word; }',
       '.hdlv2-pending-detail-empty { font-size:12.5px; color:#888; font-style:italic; padding:6px 0; }',
       // B-series — active/expanded client row: slightly darker grey + subtle teal
       // accent stripe so the open client reads as the active part of the page.
-      // Existing HDL tokens only (#f0f0f0 grey, #3d8da0 teal); not colour-alone
+      // Existing HDL tokens only (#e4e6ea grey, #3d8da0 teal); not colour-alone
       // (bold leading cell + already-rotated chevron). !important beats V1 zebra.
-      '.client-row.hdlv2-row-active > td { background:#f0f0f0 !important; }',
-      '.client-row.hdlv2-row-active > td:first-child { box-shadow: inset 3px 0 0 #3d8da0; font-weight:600; }',
-      '.hdlv2-detail-panel { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding: 22px 28px 24px; color: #111; position: sticky; left: 0; box-sizing: border-box; }',
+      '.client-row.hdlv2-row-active > td { background:#f8f9fb !important; }',
+      '.client-row.hdlv2-row-active > td:first-child { font-weight:600; }',
+      '.hdlv2-detail-panel { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding: 22px 28px 24px; color: #2c3e50; position: sticky; left: 0; box-sizing: border-box; }',
       '.hdlv2-detail-head { display:flex; align-items:baseline; gap:10px; margin-bottom:14px; flex-wrap:wrap; }',
-      '.hdlv2-detail-head strong { font-family: Poppins, Inter, sans-serif; font-size:15px; color:#111; }',
+      '.hdlv2-detail-head strong { font-family: Poppins, Inter, sans-serif; font-size:15px; color:#2c3e50; }',
       '.hdlv2-detail-email { font-size:12px; color:#888; }',
       '.hdlv2-detail-tabs { display:flex; gap:2px; border-bottom: 2px solid #e4e6ea; margin-bottom: 16px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; }',
-      '.hdlv2-detail-tab { appearance:none; background:transparent; border:none; border-bottom: 2px solid transparent; margin-bottom:-2px; padding:8px 16px; font: 500 13px/1.4 Inter, -apple-system, sans-serif; color:#666; cursor:pointer; white-space:nowrap; transition:all 0.15s; }',
+      '.hdlv2-detail-tab { appearance:none; background:transparent; border:none; border-bottom: 2px solid transparent; margin-bottom:-2px; padding:8px 16px; font: 500 13px/1.4 Inter, -apple-system, sans-serif; color:#2c3e50; cursor:pointer; white-space:nowrap; transition:all 0.15s; }',
       '.hdlv2-detail-tab:hover { color:#3d8da0; }',
       '.hdlv2-detail-tab.active { color:#3d8da0; border-bottom-color:#3d8da0; }',
-      '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #333; }',
+      '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #2c3e50; }',
       '.hdlv2-paid-form-block { margin-top: 16px; }',
       '.hdlv2-detail-empty { padding: 24px; text-align: center; color: #888; font-size: 13px; }',
       // v0.49.24 (plan 82, A3) — switch on: an empty tab is its one or two lines at text size, no 120 px floor; the
       // five cards take their height from their content (hdlv2-products.css is shared with the client's page).
       '.hdlv2-detail-panel.is-journey .hdlv2-detail-content { min-height:0; }',
       '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty { padding:4px 0; text-align:left; }',
-      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty strong { color:#333; font-weight:600; }',
+      '.hdlv2-detail-panel.is-journey .hdlv2-detail-empty strong { color:#2c3e50; font-weight:600; }',
       '.hdlv2-detail-panel.is-journey .cdp-products .cdp-tile { min-height:0; }',
       '.hdlv2-detail-panel.is-journey .hdlv2-detail-head-id { flex-wrap:wrap; }',
       '.hdlv2-detail-deeplink { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:8px 18px; border:1px solid #3d8da0; border-radius:24px; color:#3d8da0; text-decoration:none; font: 500 13px/1 Inter, -apple-system, sans-serif; transition: all 0.15s; }',
@@ -5032,10 +5026,10 @@
       // v0.46.50 — when the card sits below other panel content (Stage-3 tab,
       // after the score grid / health background) give it breathing room.
       '.hdlv2-dl-doc--stack { margin-top:16px; }',
-      '.hdlv2-dl-doc-ico { width:42px; height:42px; border-radius:10px; background:#e3eef1; color:#004F59; display:flex; align-items:center; justify-content:center; flex:0 0 42px; }',
+      '.hdlv2-dl-doc-ico { width:42px; height:42px; border-radius:10px; background:#f8f9fb; color:#004F59; display:flex; align-items:center; justify-content:center; flex:0 0 42px; }',
       '.hdlv2-dl-doc-body { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 200px; }',
-      '.hdlv2-dl-doc-title { font-family: Poppins, Inter, sans-serif; font-size:14.5px; font-weight:600; color:#111; }',
-      '.hdlv2-dl-doc-meta { font-size:12px; color:#666; line-height:1.5; }',
+      '.hdlv2-dl-doc-title { font-family: Poppins, Inter, sans-serif; font-size:14.5px; font-weight:600; color:#2c3e50; }',
+      '.hdlv2-dl-doc-meta { font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-dl-btn { display:inline-flex; align-items:center; gap:7px; padding:10px 18px; border-radius:24px; background:#3d8da0; border:1px solid #3d8da0; color:#fff; text-decoration:none; font: 600 13px/1 Inter, -apple-system, sans-serif; transition: background .15s, border-color .15s; flex:0 0 auto; }',
       '.hdlv2-dl-btn:hover { background:#004F59; border-color:#004F59; color:#fff; }',
       '.hdlv2-dl-btn .hdlv2-fn-ico { width:15px; height:15px; flex:0 0 15px; }',
@@ -5054,27 +5048,27 @@
       // (Matthew). The date line stays. The client /my-flight-plan/ page has no
       // head card, so it keeps its h2 — this rule is scoped to .hdlv2-wfp-dash.
       '.hdlv2-wfp-dash .hdlv2-header h2 { display:none; }',
-      '.hdlv2-wfp-dash .hdlv2-header p { font-size:12px; color:#666; margin:0; }',
+      '.hdlv2-wfp-dash .hdlv2-header p { font-size:12px; color:#2c3e50; margin:0; }',
       '.hdlv2-wfp-dash .hdlv2-header { padding:14px 24px 4px; }',
       '.hdlv2-wfp-dash .fp-transfer-actions { gap:10px; margin-top:10px; }',
       '.hdlv2-wfp-dash .fp-btn { padding:9px 18px; }',
       '.hdlv2-wfp-dash .fp-section-header { font:600 12px/1.4 Inter, sans-serif; letter-spacing:.04em; text-transform:uppercase; color:#3d8da0; }',
       '.hdlv2-wfp-dash .fp-transfer-box { background:#fff; border:1px solid #e4e6ea; border-radius:12px; }',
-      '.hdlv2-wfp-dash .fp-transfer-title { font-family:Poppins, Inter, sans-serif; font-weight:600; color:#111; }',
+      '.hdlv2-wfp-dash .fp-transfer-title { font-family:Poppins, Inter, sans-serif; font-weight:600; color:#2c3e50; }',
       '.hdlv2-wfp-dash .fp-btn { border-radius:24px; font:600 13px/1 Inter, -apple-system, sans-serif; }',
       '.hdlv2-wfp-dash .fp-btn-primary { background:#3d8da0; border:1px solid #3d8da0; color:#fff; }',
       '.hdlv2-wfp-dash .fp-btn-primary:hover { background:#004F59; border-color:#004F59; }',
       '.hdlv2-wfp-dash .fp-btn-secondary, .hdlv2-wfp-dash .fp-btn-outline { background:#fff; border:1px solid #3d8da0; color:#3d8da0; }',
-      '.hdlv2-wfp-dash .fp-btn-secondary:hover, .hdlv2-wfp-dash .fp-btn-outline:hover { background:#f0fbfc; }',
-      '.hdlv2-wfp-dash .fp-identity-statement { background:#f8f9fb; border-left:3px solid #3d8da0; border-radius:8px; font-family:Poppins, Inter, sans-serif; }',
+      '.hdlv2-wfp-dash .fp-btn-secondary:hover, .hdlv2-wfp-dash .fp-btn-outline:hover { background:#f8f9fb; }',
+      '.hdlv2-wfp-dash .fp-identity-statement { background:#f8f9fb; border-radius:8px; font-family:Poppins, Inter, sans-serif; }',
       '.hdlv2-wfp-dash .fp-adherence-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; }',
       // v0.24.9 — dead CSS removed. .hdlv2-fp-week, .hdlv2-fp-targets,
       // .hdlv2-fp-adh were used by the legacy loadFlightPlan summary
       // renderer that v0.24.5 replaced with a full-grid mount. Kept the
       // .hdlv2-fp-identity + .hdlv2-fp-block-label rules below — they are
       // still consumed by loadStage1, loadStage2, loadStage3.
-      '.hdlv2-fp-identity { padding: 10px 14px; background: #fff; border-left: 3px solid #3d8da0; border-radius: 0 8px 8px 0; font-style: italic; color: #111; margin-bottom: 14px; font-size: 14px; font-weight: 500; line-height: 1.5; }',
-      '.hdlv2-fp-block-label { font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 6px; }',
+      '.hdlv2-fp-identity { padding: 10px 14px; background: #fff; border-radius: 8px; font-style: italic; color: #2c3e50; margin-bottom: 14px; font-size: 14px; font-weight: 500; line-height: 1.5; }',
+      '.hdlv2-fp-block-label { font-size: 11px; font-weight: 600; color: #2c3e50; text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 6px; }',
       '.hdlv2-checkin-list, .hdlv2-timeline-list { list-style: none; margin: 0; padding: 0; }',
       '.hdlv2-checkin-item, .hdlv2-timeline-item { padding: 12px 0; border-bottom: 1px solid #e4e6ea; }',
       '.hdlv2-checkin-item:last-child, .hdlv2-timeline-item:last-child { border-bottom: none; }',
@@ -5083,8 +5077,8 @@
       '.hdlv2-consult-card { max-width: 540px; padding: 18px 20px; background: #fff; border: 1px solid #e4e6ea; border-radius: 10px; }',
       // B8 — the wordy <p> is gone; the one load-bearing fact (edit-as-reset)
       // survives as a 6-word caption under the button.
-      '.hdlv2-consult-caption { margin-top: 8px; font-size: 11px; color: #666; font-family: Inter, -apple-system, sans-serif; }',
-      '.hdlv2-tab-new { display:inline-block; background:#e3eef1; color:#2d7082; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; padding:2px 6px; border-radius:4px; margin-left:6px; vertical-align:middle; }',
+      '.hdlv2-consult-caption { margin-top: 8px; font-size: 11px; color: #2c3e50; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-tab-new { display:inline-block; background:#f8f9fb; color:#004F59; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; padding:2px 6px; border-radius:4px; margin-left:6px; vertical-align:middle; }',
       // ── v0.24.0 — Stage 1 / Stage 2 / Stage 3 / Final tab cards ──
       '.hdlv2-st-card { display:block; }',
       '.hdlv2-st-meta { font-size: 10px; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }',
@@ -5106,94 +5100,94 @@
       // v0.41.23 — optional sub-line under the stat label (e.g. "vs. 50 actual"
       // for the Stage 1 Bio Age estimate card). Smaller weight + neutral tone
       // so the headline value stays dominant.
-      '.hdlv2-st-stat small { display:block; margin-top:3px; font-size:10px; color:#94a3b8; text-transform:none; letter-spacing:0; font-weight:500; font-family: Inter, sans-serif; }',
+      '.hdlv2-st-stat small { display:block; margin-top:3px; font-size:10px; color:#888; text-transform:none; letter-spacing:0; font-weight:500; font-family: Inter, sans-serif; }',
       '.hdlv2-st-gauge { text-align:center; margin: 0 0 14px; padding: 8px; background: #fff; border: 1px solid #e4e6ea; border-radius: 10px; }',
       '.hdlv2-st-gauge img { max-width: 320px; max-height: 200px; height: auto; display: inline-block; }',
       // v0.24.2 — !important + padding-left:0 + list-style on <li> to defeat
       // Divi/V1 dashboard CSS that re-applies list-style: disc with higher
       // specificity, which produced double-bullets (teal pseudo + black disc).
       '.hdlv2-st-list { list-style:none !important; padding-left:0 !important; margin:0 !important; display:flex; flex-direction:column; gap:5px; font-family: Inter, -apple-system, sans-serif; }',
-      '.hdlv2-st-list li { list-style:none !important; display:flex; justify-content:space-between; gap:10px; padding:7px 12px; background:#fafbfc; border:1px solid #f0f0f0; border-radius:6px; font-size:12px; color:#333; }',
+      '.hdlv2-st-list li { list-style:none !important; display:flex; justify-content:space-between; gap:10px; padding:7px 12px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; font-size:12px; color:#2c3e50; }',
       '.hdlv2-st-list li::before, .hdlv2-st-list li::marker { content:none !important; }',
-      '.hdlv2-st-list li > span:first-child { color:#666; flex:0 0 auto; }',
+      '.hdlv2-st-list li > span:first-child { color:#2c3e50; flex:0 0 auto; }',
       // v0.41.20 — value spans now carry the full Stage-1 option text (e.g.
       // "About 6–7 hours, reasonable quality"), not just the A-E letter.
       // text-align right + min-width 0 lets long strings wrap on a second
       // line right-aligned without pushing the label out of the row.
-      '.hdlv2-st-list li > span:last-child { font-weight:600; color:#111; flex:1 1 auto; min-width:0; text-align:right; word-break:normal; overflow-wrap:anywhere; }',
+      '.hdlv2-st-list li > span:last-child { font-weight:600; color:#2c3e50; flex:1 1 auto; min-width:0; text-align:right; word-break:normal; overflow-wrap:anywhere; }',
       // v0.46.52 — Stage-1 answer severity colours (same bands + hexes as
       // Stage 3\'s .hdlv2-score-answer). Scoped under .hdlv2-st-list and
       // placed after the base rule above so they win the colour at equal
       // specificity; unscored rows keep the #111 base.
-      '.hdlv2-st-list li > span.sev-high { color:#047857; }',
-      '.hdlv2-st-list li > span.sev-mid { color:#92400e; }',
-      '.hdlv2-st-list li > span.sev-low { color:#991b1b; }',
+      '.hdlv2-st-list li > span.sev-high { color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-st-list li > span.sev-mid { color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-st-list li > span.sev-low { color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-st-bullets { list-style:none !important; padding-left:0 !important; margin:0 0 8px !important; font-family: Inter, -apple-system, sans-serif; }',
-      '.hdlv2-st-bullets li { list-style:none !important; padding:5px 0 5px 18px; position:relative; font-size:13px; color:#333; line-height:1.5; }',
+      '.hdlv2-st-bullets li { list-style:none !important; padding:5px 0 5px 18px; position:relative; font-size:13px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-st-bullets li::marker { content:none !important; }',
       '.hdlv2-st-bullets li::before { content:""; position:absolute; left:4px; top:11px; width:6px; height:6px; border-radius:50%; background:#3d8da0; }',
-      '.hdlv2-st-quote { padding:10px 14px; background:#fafbfc; border:1px solid #e4e6ea; border-left:3px solid #3d8da0; border-radius:0 8px 8px 0; font-size:13px; color:#333; line-height:1.55; }',
+      '.hdlv2-st-quote { padding:10px 14px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; font-size:13px; color:#2c3e50; line-height:1.55; }',
       '.hdlv2-st-scores { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:5px; }',
-      '.hdlv2-st-score { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:#fafbfc; border:1px solid #f0f0f0; border-radius:6px; font-size:12px; color:#333; }',
+      '.hdlv2-st-score { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; font-size:12px; color:#2c3e50; }',
       '.hdlv2-st-score-pill { display:inline-block; min-width:24px; padding:1px 8px; background:#fff; border:1px solid #3d8da0; border-radius:6px; color:#004F59; font-family: Poppins, Inter, sans-serif; font-weight:700; font-size:12px; text-align:center; }',
       '.hdlv2-progress-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #3d8da0; margin: 0 0 4px; }',
-      '.hdlv2-progress-headline { font-size: 13px; color: #1a1a1a; margin: 0 0 14px; line-height: 1.55; max-width: 760px; }',
-      '.hdlv2-progress-chart-wrap { position: relative; height: 240px; background: #fafbfc; border: 1px solid #f0f0f0; border-radius: 10px; padding: 12px 8px 8px; }',
-      '.hdlv2-progress-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #6b7280; padding: 8px 4px 0; }',
+      '.hdlv2-progress-headline { font-size: 13px; color: #2c3e50; margin: 0 0 14px; line-height: 1.55; max-width: 760px; }',
+      '.hdlv2-progress-chart-wrap { position: relative; height: 240px; background: #fafbfc; border: 1px solid #e4e6ea; border-radius: 10px; padding: 12px 8px 8px; }',
+      '.hdlv2-progress-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #2c3e50; padding: 8px 4px 0; }',
       '.hdlv2-progress-legend .sw { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }',
       '.hdlv2-progress-legend .sw-adh { background:#3d8da0; }',
-      '.hdlv2-progress-legend .sw-rate { background:#f59e0b; }',
-      '.hdlv2-progress-legend .sw-rate.dashed { background-image: linear-gradient(to right, #f59e0b 50%, transparent 50%); background-size: 6px 3px; background-color: transparent; }',
+      '.hdlv2-progress-legend .sw-rate { background:#d97706; }',
+      '.hdlv2-progress-legend .sw-rate.dashed { background-image: linear-gradient(to right, #d97706 50%, transparent 50%); background-size: 6px 3px; background-color: transparent; }',
       '.hdlv2-progress-early { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:6px 18px; max-width:760px; }',
-      '.hdlv2-progress-early-row { display:flex; align-items:flex-start; gap:18px; padding:14px 0; border-bottom:1px solid #f0f0f0; }',
+      '.hdlv2-progress-early-row { display:flex; align-items:flex-start; gap:18px; padding:14px 0; border-bottom:1px solid #e4e6ea; }',
       '.hdlv2-progress-early-row:last-child { border-bottom:none; }',
-      '.hdlv2-progress-early-label { flex:0 0 200px; font-size:11px; font-weight:600; color:#666; text-transform:uppercase; letter-spacing:0.06em; padding-top:2px; }',
-      '.hdlv2-progress-early-value { flex:1; font-size:14px; color:#1a1a1a; line-height:1.5; }',
+      '.hdlv2-progress-early-label { flex:0 0 200px; font-size:11px; font-weight:600; color:#2c3e50; text-transform:uppercase; letter-spacing:0.06em; padding-top:2px; }',
+      '.hdlv2-progress-early-value { flex:1; font-size:14px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-progress-early-meta { color:#888; font-size:12px; }',
       '@media (max-width: 640px) { .hdlv2-progress-early-row { flex-direction:column; gap:4px; } .hdlv2-progress-early-label { flex:none; } }',
       '.hdlv2-v2-only-row td.client-name::after { content: "  V2 only"; font-size: 10px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; }',
-      '.hdlv2-action-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 18px; background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #d97706; border-radius:10px; margin:0 0 16px; flex-wrap:wrap; }',
+      '.hdlv2-action-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 18px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; margin:0 0 16px; flex-wrap:wrap; }',
       '.hdlv2-action-banner-text { flex:1; min-width:220px; }',
-      '.hdlv2-action-banner-text strong { display:block; font-family: Poppins, Inter, sans-serif; font-size: 14px; color:#92400e; margin-bottom:2px; }',
-      '.hdlv2-action-banner-text span { display:block; font-size:12px; color:#78350f; line-height:1.5; }',
+      '.hdlv2-action-banner-text strong { display:block; font-family: Poppins, Inter, sans-serif; font-size: 14px; color:#2c3e50; margin-bottom:2px; }',
+      '.hdlv2-action-banner-text span { display:block; font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-release-why-btn { appearance:none; padding:10px 22px; border:none; border-radius:48px; background:#d97706; color:#fff; font: 600 13px/1 Inter, -apple-system, sans-serif; cursor:pointer; transition:all 0.15s; white-space:nowrap; }',
-      '.hdlv2-release-why-btn:hover:not(:disabled) { background:#b45309; transform: translateY(-1px); box-shadow:0 4px 12px rgba(217,119,6,0.3); }',
+      '.hdlv2-release-why-btn:hover:not(:disabled) { background:#004F59; transform: translateY(-1px); box-shadow:0 4px 12px rgba(217,119,6,0.3); }',
       '.hdlv2-release-why-btn:disabled { opacity:0.6; cursor:not-allowed; }',
       '.hdlv2-release-pulse { animation: hdlv2-release-pulse 1.2s ease-in-out 3; }',
       '@keyframes hdlv2-release-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(217,119,6,0.5); } 50% { box-shadow: 0 0 0 10px rgba(217,119,6,0); } }',
-      '.hdlv2-action-banner-done { background:#ecfdf5; border-color:#a7f3d0; border-left-color:#10b981; }',
-      '.hdlv2-action-banner-done strong { color:#065f46; }',
-      '.hdlv2-action-banner-done span { color:#047857; }',
+      '.hdlv2-action-banner-done { background:#ecfdf5; border-color:#a7f3d0; }',
+      '.hdlv2-action-banner-done strong { color:#2c3e50; }',
+      '.hdlv2-action-banner-done span { color:#2c3e50; }',
       // ── Action Queue (Wave A) ──
       '.hdlv2-action-queue-wrap { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; margin: 0 0 24px; background:#fff; border:1px solid #e4e6ea; border-radius:14px; box-shadow:0 4px 24px rgba(0,0,0,0.04); padding:18px 22px; transition: opacity 0.2s; }',
       '.hdlv2-action-queue-wrap:not(.hdlv2-aq-has-items) { background:#fafbfc; }',
       '.hdlv2-aq-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; flex-wrap:wrap; }',
-      '.hdlv2-aq-title { font-family: Poppins, Inter, sans-serif; font-size:16px; font-weight:600; color:#111; margin:0; letter-spacing:0.01em; }',
-      '.hdlv2-aq-freshness { font-size:11px; color:#94a3b8; font-weight:500; }',
+      '.hdlv2-aq-title { font-family: Poppins, Inter, sans-serif; font-size:16px; font-weight:600; color:#2c3e50; margin:0; letter-spacing:0.01em; }',
+      '.hdlv2-aq-freshness { font-size:11px; color:#888; font-weight:500; }',
       '.hdlv2-aq-alllink { margin-left:auto; font-family: Inter, sans-serif; font-size:13px; font-weight:600; color:#3d8da0; text-decoration:none; white-space:nowrap; }',
       '.hdlv2-aq-alllink:hover { color:#004F59; text-decoration:underline; }',
       '.hdlv2-aq-empty { padding:16px 0; font-size:13px; color:#888; text-align:left; }',
       '.hdlv2-aq-body { display:flex; flex-direction:column; gap:14px; }',
       '.hdlv2-aq-group { border-radius:10px; padding:12px 14px; border:1px solid #e4e6ea; background:#fafbfc; }',
-      '.hdlv2-aq-group-release { border-left:4px solid #d97706; background:#fffbeb; border-color:#fde68a; }',
-      '.hdlv2-aq-group-consult { border-left:4px solid #3b82f6; background:#eff6ff; border-color:#bfdbfe; }',
-      '.hdlv2-aq-group-attn { border-left:4px solid #dc2626; background:#fef2f2; border-color:#fecaca; }',
-      '.hdlv2-aq-group-head { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:600; color:#111; margin:0 0 10px; text-transform:uppercase; letter-spacing:0.04em; }',
+      '.hdlv2-aq-group-release { background:#fffbeb; border-color:#fde68a; }',
+      '.hdlv2-aq-group-consult { background:#eff6ff; border-color:#bfdbfe; }',
+      '.hdlv2-aq-group-attn { background:#fef2f2; border-color:#fecaca; }',
+      '.hdlv2-aq-group-head { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:600; color:#2c3e50; margin:0 0 10px; text-transform:uppercase; letter-spacing:0.04em; }',
       '.hdlv2-aq-group-head .hdlv2-aq-dot { display:inline-block; width:10px; height:10px; border-radius:50%; flex:0 0 10px; box-shadow:0 0 0 2px rgba(255,255,255,.5) inset; }',
       '.hdlv2-aq-group-head .hdlv2-aq-group-label { flex:1; min-width:0; }',
-      '.hdlv2-aq-count { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 8px; border-radius:11px; background:rgba(0,0,0,0.08); font-size:11px; font-weight:600; color:#111; }',
+      '.hdlv2-aq-count { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 8px; border-radius:11px; background:rgba(0,0,0,0.08); font-size:11px; font-weight:600; color:#2c3e50; }',
       '.hdlv2-aq-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }',
       '.hdlv2-aq-item { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:8px; background:#fff; border:1px solid rgba(0,0,0,0.06); transition: opacity 0.3s, transform 0.3s; }',
       '.hdlv2-aq-item-done { opacity:0; transform:translateX(20px); }',
-      '.hdlv2-aq-item-name { font-weight:600; font-size:14px; color:#111; min-width:140px; flex:0 0 auto; }',
-      '.hdlv2-aq-item-meta { flex:1; font-size:12px; color:#666; line-height:1.5; }',
+      '.hdlv2-aq-item-name { font-weight:600; font-size:14px; color:#2c3e50; min-width:140px; flex:0 0 auto; }',
+      '.hdlv2-aq-item-meta { flex:1; font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-aq-item-action { flex:0 0 auto; }',
       '.hdlv2-aq-btn { display:inline-flex; align-items:center; justify-content:center; padding:8px 16px; border:none; border-radius:24px; font: 600 12px/1 Inter, -apple-system, sans-serif; cursor:pointer; text-decoration:none; transition:all 0.15s; white-space:nowrap; }',
       '.hdlv2-aq-btn-release { background:#d97706; color:#fff; }',
-      '.hdlv2-aq-btn-release:hover:not(:disabled) { background:#b45309; box-shadow:0 4px 12px rgba(217,119,6,0.3); transform:translateY(-1px); }',
+      '.hdlv2-aq-btn-release:hover:not(:disabled) { background:#004F59; box-shadow:0 4px 12px rgba(217,119,6,0.3); transform:translateY(-1px); }',
       '.hdlv2-aq-btn-release:disabled { opacity:0.6; cursor:not-allowed; }',
       '.hdlv2-aq-btn-consult { background:#3b82f6; color:#fff; }',
-      '.hdlv2-aq-btn-consult:hover { background:#1d4ed8; box-shadow:0 4px 12px rgba(59,130,246,0.3); transform:translateY(-1px); color:#fff; }',
+      '.hdlv2-aq-btn-consult:hover { background:#004F59; box-shadow:0 4px 12px rgba(59,130,246,0.3); transform:translateY(-1px); color:#fff; }',
       '.hdlv2-aq-btn-attn { background:#fff; color:#dc2626; border:1px solid #fecaca; }',
       '.hdlv2-aq-btn-attn:hover { background:#fef2f2; border-color:#dc2626; }',
       '@media (max-width: 640px) {',
@@ -5214,7 +5208,7 @@
       '.hdlv2-mini-stages-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#e4e6ea; flex:0 0 7px; }',
       '.hdlv2-mini-stages-dot.done { background:#3d8da0; }',
       '.hdlv2-mini-stages-dot.active { background:#d97706; box-shadow:0 0 0 2px rgba(217,119,6,0.18); }',
-      '.hdlv2-mini-stages-label { margin-left:4px; font-size:10.5px; color:#666; font-weight:500; letter-spacing:0.02em; font-variant-numeric:tabular-nums; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-mini-stages-label { margin-left:4px; font-size:10.5px; color:#2c3e50; font-weight:500; letter-spacing:0.02em; font-variant-numeric:tabular-nums; font-family: Inter, -apple-system, sans-serif; }',
 
       // ─────────────────────────────────────────────────────────────
       // Phase 2.1 (v0.47.72) — on a MATCHED row the V2 pill is the only
@@ -5232,7 +5226,7 @@
       // ─────────────────────────────────────────────────────────────
       '.hdlv2-detail-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding-bottom:14px; margin-bottom:16px; border-bottom:1px solid #e4e6ea; flex-wrap:wrap; }',
       '.hdlv2-detail-head-id { display:flex; align-items:baseline; gap:10px; min-width:0; }',
-      '.hdlv2-detail-head-id strong { font-family: Poppins, Inter, sans-serif; font-size:16px; font-weight:600; color:#111; }',
+      '.hdlv2-detail-head-id strong { font-family: Poppins, Inter, sans-serif; font-size:16px; font-weight:600; color:#2c3e50; }',
       '.hdlv2-detail-head-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }',
       '.hdlv2-detail-status-pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:24px; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; white-space:nowrap; font-family: Inter, -apple-system, sans-serif; }',
       '.hdlv2-fn-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 13px 0 10px; border-radius:999px; border:1px solid #3d8da0; background:#fff; color:#3d8da0; cursor:pointer; flex-shrink:0; font-family: Inter, -apple-system, sans-serif; font-size:11px; font-weight:600; letter-spacing:0.01em; transition:background .15s; }',
@@ -5264,9 +5258,9 @@
       '.hdlv2-detail-snapshot { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:18px; }',
       '@media (max-width: 820px) { .hdlv2-detail-snapshot { grid-template-columns:repeat(2, 1fr); } }',
       '.hdlv2-snap-tile { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:12px 14px; }',
-      '.hdlv2-snap-tile-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:#666; margin-bottom:5px; }',
+      '.hdlv2-snap-tile-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:#2c3e50; margin-bottom:5px; }',
       '.hdlv2-snap-tile-value { font-family: Poppins, Inter, sans-serif; font-size:20px; font-weight:700; color:#004F59; line-height:1.1; font-variant-numeric:tabular-nums; }',
-      '.hdlv2-snap-tile-value .hdlv2-snap-tile-unit { font-size:13px; color:#666; font-weight:500; margin-left:2px; }',
+      '.hdlv2-snap-tile-value .hdlv2-snap-tile-unit { font-size:13px; color:#2c3e50; font-weight:500; margin-left:2px; }',
       '.hdlv2-snap-tile-next-line { display:block; font-size:14px; line-height:1.25; color:#004F59; font-weight:600; }',
       '.hdlv2-snap-tile-sub { margin-top:4px; font-size:11px; color:#888; line-height:1.4; }',
 
@@ -5303,25 +5297,25 @@
       '.hdlv2-progress-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:18px; align-items:start; }',
       '@media (max-width: 900px) { .hdlv2-progress-grid { grid-template-columns:1fr; } }',
       '.hdlv2-progress-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; padding:16px 18px; }',
-      '.hdlv2-progress-card-title { font-family: Poppins, Inter, sans-serif; font-size:13px; font-weight:600; color:#111; margin:0 0 4px; display:flex; align-items:center; justify-content:space-between; gap:10px; }',
+      '.hdlv2-progress-card-title { font-family: Poppins, Inter, sans-serif; font-size:13px; font-weight:600; color:#2c3e50; margin:0 0 4px; display:flex; align-items:center; justify-content:space-between; gap:10px; }',
       '.hdlv2-progress-card-meta { font-size:11px; color:#888; margin-bottom:12px; }',
       '.hdlv2-progress-metric-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }',
-      '.hdlv2-metric-tile { padding:10px 11px; background:#fafbfc; border:1px solid #f0f0f0; border-radius:8px; }',
+      '.hdlv2-metric-tile { padding:10px 11px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; }',
       '.hdlv2-metric-tile-value { font-family: Poppins, Inter, sans-serif; font-size:18px; font-weight:700; color:#004F59; line-height:1.1; font-variant-numeric:tabular-nums; }',
-      '.hdlv2-metric-tile-unit { font-size:12px; font-weight:500; color:#666; margin-left:1px; }',
-      '.hdlv2-metric-tile-label { font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:#666; margin-top:4px; font-weight:600; }',
+      '.hdlv2-metric-tile-unit { font-size:12px; font-weight:500; color:#2c3e50; margin-left:1px; }',
+      '.hdlv2-metric-tile-label { font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin-top:4px; font-weight:600; }',
       // v0.46.52 — <50% steps to red (was amber, same as .mid): completes the
       // three-step severity ramp used by every other scored surface.
-      '.hdlv2-metric-tile.lo .hdlv2-metric-tile-value { color:#991b1b; }',
-      '.hdlv2-metric-tile.mid .hdlv2-metric-tile-value { color:#92400e; }',
+      '.hdlv2-metric-tile.lo .hdlv2-metric-tile-value { color:#dc2626; }',
+      '.hdlv2-metric-tile.mid .hdlv2-metric-tile-value { color:#d97706; }',
       '.hdlv2-progress-baseline-row { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; }',
       '.hdlv2-progress-baseline-value { font-family: Poppins, Inter, sans-serif; font-size:32px; font-weight:700; color:#004F59; letter-spacing:-0.5px; line-height:1; font-variant-numeric:tabular-nums; }',
-      '.hdlv2-progress-baseline-unit { font-size:13px; color:#666; }',
-      '.hdlv2-progress-next-outcome { margin-top:14px; padding-top:14px; border-top:1px solid #f0f0f0; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }',
-      '.hdlv2-progress-next-text { font-size:12px; color:#666; }',
-      '.hdlv2-progress-next-text strong { display:block; color:#111; font-weight:600; font-size:13px; margin-top:2px; }',
-      '.hdlv2-progress-next-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:#e3eef1; border:1px solid #b8d9e0; font-size:11px; font-weight:600; color:#004F59; }',
-      '.hdlv2-progress-hint { margin-top:14px; padding:10px 14px; background:#fafbfc; border:1px dashed #e4e6ea; border-radius:8px; font-size:12px; color:#666; display:flex; align-items:center; gap:10px; }',
+      '.hdlv2-progress-baseline-unit { font-size:13px; color:#2c3e50; }',
+      '.hdlv2-progress-next-outcome { margin-top:14px; padding-top:14px; border-top:1px solid #e4e6ea; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }',
+      '.hdlv2-progress-next-text { font-size:12px; color:#2c3e50; }',
+      '.hdlv2-progress-next-text strong { display:block; color:#2c3e50; font-weight:600; font-size:13px; margin-top:2px; }',
+      '.hdlv2-progress-next-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:#f8f9fb; border:1px solid #e4e6ea; font-size:11px; font-weight:600; color:#004F59; }',
+      '.hdlv2-progress-hint { margin-top:14px; padding:10px 14px; background:#fafbfc; border:1px dashed #e4e6ea; border-radius:8px; font-size:12px; color:#2c3e50; display:flex; align-items:center; gap:10px; }',
       '.hdlv2-progress-hint svg { width:16px; height:16px; color:#3d8da0; flex:0 0 16px; }',
 
       // ─────────────────────────────────────────────────────────────
@@ -5331,19 +5325,19 @@
       '@media (max-width: 900px) { .hdlv2-s1-grid { grid-template-columns:1fr; } }',
       '.hdlv2-st-gauge-card { padding:8px 12px 14px; background:#fff; border:1px solid #e4e6ea; border-radius:12px; text-align:center; }',
       '.hdlv2-st-gauge-img { display:block; margin:0 auto; max-width:340px; width:100%; height:auto; }',
-      '.hdlv2-st-gauge-caption { font-size:12px; color:#666; margin-top:-4px; }',
+      '.hdlv2-st-gauge-caption { font-size:12px; color:#2c3e50; margin-top:-4px; }',
 
       // ─────────────────────────────────────────────────────────────
       // v0.41.19 — Stage 2 — hero WHY + 3-col profile + vision card
       // ─────────────────────────────────────────────────────────────
-      '.hdlv2-why-hero { padding:18px 22px; background:#fff; border:1px solid #e4e6ea; border-left:4px solid #3d8da0; border-radius:0 12px 12px 0; font-size:15px; font-style:italic; color:#111; line-height:1.55; font-weight:500; margin-bottom:14px; }',
-      '.hdlv2-vision-card { margin-top:14px; padding:14px 18px; background:#fafbfc; border:1px solid #e4e6ea; border-left:3px solid #3d8da0; border-radius:0 10px 10px 0; font-size:13px; color:#2c3e50; line-height:1.55; }',
-      '.hdlv2-vision-card-label { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#666; margin-bottom:6px; }',
+      '.hdlv2-why-hero { padding:18px 22px; background:#fff; border:1px solid #e4e6ea; border-radius:12px; font-size:15px; font-style:italic; color:#2c3e50; line-height:1.55; font-weight:500; margin-bottom:14px; }',
+      '.hdlv2-vision-card { margin-top:14px; padding:14px 18px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:10px; font-size:13px; color:#2c3e50; line-height:1.55; }',
+      '.hdlv2-vision-card-label { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin-bottom:6px; }',
       // v0.47.93 — single-form WHY tab: choices + abilities, two cards side
       // by side where there is room (reuses .hdlv2-score-group / -row).
       '.hdlv2-why-choices { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; align-items:start; margin-top:14px; }',
-      '.hdlv2-why-choices small { display:block; margin-top:1px; font-size:11px; font-weight:400; color:#666; }',
-      '.hdlv2-why-choice { padding:5px 0; font-size:12px; color:#333; line-height:1.45; }',
+      '.hdlv2-why-choices small { display:block; margin-top:1px; font-size:11px; font-weight:400; color:#2c3e50; }',
+      '.hdlv2-why-choice { padding:5px 0; font-size:12px; color:#2c3e50; line-height:1.45; }',
       '.hdlv2-why-choices .hdlv2-why-ability { align-items:flex-start; gap:12px; padding:6px 0; }',
       '.hdlv2-why-ability > span:first-child { flex:0 0 auto; }',
 
@@ -5360,74 +5354,74 @@
       '@media (max-width: 1100px) { .hdlv2-s3-grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }',
       '@media (max-width: 700px) { .hdlv2-s3-grid { grid-template-columns:1fr; } }',
       '.hdlv2-s3-col { display:flex; flex-direction:column; gap:12px; min-width:0; }',
-      '.hdlv2-score-group.is-stacked h4 { font-weight:700; color:#111; border-bottom-color:#e4e6ea; }',
-      '.hdlv2-score-val { font-weight:600; color:#111; font-size:12px; text-align:right; overflow-wrap:anywhere; }',
+      '.hdlv2-score-group.is-stacked h4 { font-weight:700; color:#2c3e50; border-bottom-color:#e4e6ea; }',
+      '.hdlv2-score-val { font-weight:600; color:#2c3e50; font-size:12px; text-align:right; overflow-wrap:anywhere; }',
       '.hdlv2-score-group { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:12px 14px; }',
-      '.hdlv2-score-group h4 { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#666; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid #f0f0f0; }',
-      '.hdlv2-score-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:12px; color:#333; }',
+      '.hdlv2-score-group h4 { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid #e4e6ea; }',
+      '.hdlv2-score-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:12px; color:#2c3e50; }',
       // v0.46.50 — the row\'s data is the client\'s actual answer (or the real
       // measured value for derived metrics), right-aligned like the kv rows
       // and coloured by the same severity bands the old 0-5 pill used, so
       // good/bad reads at a glance with no abstract code. Colours match the
       // pill text colours exactly (status palette, AA on the white card).
       '.hdlv2-score-answer { font-weight:600; font-size:12px; text-align:right; overflow-wrap:anywhere; max-width:62%; line-height:1.4; }',
-      '.hdlv2-score-answer.sev-high { color:#047857; }',
-      '.hdlv2-score-answer.sev-mid { color:#92400e; }',
-      '.hdlv2-score-answer.sev-low { color:#991b1b; }',
-      '.hdlv2-score-pill { display:inline-block; min-width:36px; padding:2px 9px; background:#fafbfc; border:1px solid #f0f0f0; border-radius:6px; color:#111; font-family: Poppins, Inter, sans-serif; font-weight:700; font-size:11.5px; text-align:center; font-variant-numeric:tabular-nums; }',
-      '.hdlv2-score-pill.high { color:#047857; border-color:#a7f3d0; background:#ecfdf5; }',
-      '.hdlv2-score-pill.mid { color:#92400e; border-color:#fde68a; background:#fffbeb; }',
-      '.hdlv2-score-pill.low { color:#991b1b; border-color:#fecaca; background:#fef2f2; }',
+      '.hdlv2-score-answer.sev-high { color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-score-answer.sev-mid { color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-score-answer.sev-low { color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-score-pill { display:inline-block; min-width:36px; padding:2px 9px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; color:#2c3e50; font-family: Poppins, Inter, sans-serif; font-weight:700; font-size:11.5px; text-align:center; font-variant-numeric:tabular-nums; }',
+      '.hdlv2-score-pill.high { color:#2c3e50; border-color:#a7f3d0; background:#ecfdf5; }',
+      '.hdlv2-score-pill.mid { color:#2c3e50; border-color:#fde68a; background:#fffbeb; }',
+      '.hdlv2-score-pill.low { color:#2c3e50; border-color:#fecaca; background:#fef2f2; }',
       // v0.41.22 — "/5" suffix lives inside the pill; lighter weight and
       // slightly lower opacity so the digit reads as the primary value.
       '.hdlv2-score-pill-max { font-weight:500; opacity:0.6; margin-left:1px; }',
-      '.hdlv2-hb-section-h { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#666; margin:20px 0 10px; }',
+      '.hdlv2-hb-section-h { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:20px 0 10px; }',
       '.hdlv2-hb-note { display:inline-block; margin-left:8px; font-family: Inter, sans-serif; font-size:10.5px; font-weight:500; letter-spacing:0.02em; text-transform:none; color:#888; }',
       '.hdlv2-hb-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }',
       '@media (max-width: 820px) { .hdlv2-hb-grid { grid-template-columns:1fr; } }',
       '.hdlv2-hb-card { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:12px 14px; }',
-      '.hdlv2-hb-card-head { display:flex; align-items:center; gap:7px; font-family: Poppins, Inter, sans-serif; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:#004F59; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #f0f0f0; }',
+      '.hdlv2-hb-card-head { display:flex; align-items:center; gap:7px; font-family: Poppins, Inter, sans-serif; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:#004F59; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e4e6ea; }',
       '.hdlv2-hb-card-head .ico { width:14px; height:14px; color:#3d8da0; flex:0 0 14px; }',
       '.hdlv2-hb-card p { margin:0; font-size:12.5px; color:#2c3e50; line-height:1.55; white-space:pre-wrap; }',
-      '.hdlv2-hb-card.is-empty p { color:#94a3b8; font-style:italic; }',
+      '.hdlv2-hb-card.is-empty p { color:#888; font-style:italic; }',
       // W11 — SELF-REPORTED badge + Source filter chips. Same palette as
       // existing inline badges; distinct value-only styling (light teal
       // surface + dark teal text) so it reads as a source label, not a
       // status pill.
-      '.hdlv2-self-reported-badge { color:#3D8DA0; background:#EAF4F7; border:1px solid rgba(61,141,160,0.30); }',
+      '.hdlv2-self-reported-badge { color:#3D8DA0; background:#f8f9fb; border:1px solid rgba(61,141,160,0.30); }',
       '.hdlv2-source-filter { display:flex; align-items:center; gap:8px; padding:10px 0 12px; margin:0 0 8px; flex-wrap:wrap; }',
       '.hdlv2-source-filter-label { font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:600; color:#888; text-transform:uppercase; letter-spacing:0.04em; }',
-      '.hdlv2-source-chip { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid #e4e6ea; border-radius:24px; background:#fff; color:#555; font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:500; cursor:pointer; transition: border-color 0.12s, color 0.12s, background 0.12s; }',
+      '.hdlv2-source-chip { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid #e4e6ea; border-radius:24px; background:#fff; color:#2c3e50; font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:500; cursor:pointer; transition: border-color 0.12s, color 0.12s, background 0.12s; }',
       '.hdlv2-source-chip:hover { border-color:#3d8da0; color:#3d8da0; }',
       '.hdlv2-source-chip.current { background:#3d8da0; color:#fff; border-color:#3d8da0; }',
-      '.hdlv2-source-chip.current:hover { background:#327686; }',
+      '.hdlv2-source-chip.current:hover { background:#004F59; }',
       '.hdlv2-auto-consult-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; padding:20px 22px; font-family: Inter, -apple-system, sans-serif; color:#2c3e50; }',
       '.hdlv2-auto-consult-card h3 { font-family: Poppins, Inter, sans-serif; font-weight:600; font-size:16px; color:#004F59; margin:0 0 6px; }',
       '.hdlv2-auto-consult-meta { font-size:12px; color:#888; margin:0 0 14px; }',
-      '.hdlv2-auto-consult-body { background:#f8f9fb; border-left:3px solid #3d8da0; border-radius:6px; padding:12px 14px; margin:0 0 14px; font-size:14px; line-height:1.6; color:#2c3e50; white-space:pre-wrap; max-height:360px; overflow-y:auto; }',
+      '.hdlv2-auto-consult-body { background:#f8f9fb; border-radius:6px; padding:12px 14px; margin:0 0 14px; font-size:14px; line-height:1.6; color:#2c3e50; white-space:pre-wrap; max-height:360px; overflow-y:auto; }',
       '.hdlv2-auto-consult-empty { color:#888; font-size:13px; font-style:italic; }',
-      '.hdlv2-auto-consult-footer { font-size:12.5px; color:#555; font-style:italic; margin-top:10px; }',
-      '.hdlv2-auto-safety-banner { background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 14px; border-radius:8px; font-size:13px; font-family: Inter, -apple-system, sans-serif; margin:0 0 12px; }',
+      '.hdlv2-auto-consult-footer { font-size:12.5px; color:#2c3e50; font-style:italic; margin-top:10px; }',
+      '.hdlv2-auto-safety-banner { background:#fffbeb; border:1px solid #fde68a; color:#2c3e50; padding:10px 14px; border-radius:8px; font-size:13px; font-family: Inter, -apple-system, sans-serif; margin:0 0 12px; }',
       // Red-flag banner — own CSS, separate from hdlv2-action-banner.
-      '.hdlv2-redflag-banner { padding:14px 16px; background:#fef2f2; border:1px solid #fecaca; border-left:4px solid #dc2626; border-radius:10px; margin:0 0 16px; }',
-      '.hdlv2-redflag-banner[data-kind="failed"] { background:#fffbeb; border-color:#fde68a; border-left-color:#d97706; }',
-      '.hdlv2-redflag-head { font-family: Poppins, Inter, sans-serif; font-size:14px; font-weight:700; color:#991b1b; margin:0 0 8px; }',
-      '.hdlv2-redflag-banner[data-kind="failed"] .hdlv2-redflag-head { color:#92400e; }',
-      '.hdlv2-redflag-sub { font-family: Inter, -apple-system, sans-serif; font-size:12px; color:#78350f; line-height:1.5; }',
+      '.hdlv2-redflag-banner { padding:14px 16px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; margin:0 0 16px; }',
+      '.hdlv2-redflag-banner[data-kind="failed"] { background:#fffbeb; border-color:#fde68a; }',
+      '.hdlv2-redflag-head { font-family: Poppins, Inter, sans-serif; font-size:14px; font-weight:700; color:#2c3e50; margin:0 0 8px; }',
+      '.hdlv2-redflag-banner[data-kind="failed"] .hdlv2-redflag-head { color:#2c3e50; }',
+      '.hdlv2-redflag-sub { font-family: Inter, -apple-system, sans-serif; font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-redflag-item { display:flex; align-items:flex-start; gap:10px; padding:7px 0; border-top:1px solid rgba(220,38,38,0.10); }',
       '.hdlv2-redflag-item:first-of-type { border-top:none; }',
       '.hdlv2-redflag-chip { flex:0 0 auto; display:inline-flex; align-items:center; padding:3px 9px; border-radius:24px; font-family: Inter, -apple-system, sans-serif; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; }',
       '.hdlv2-redflag-chip.hard { color:#dc2626; background:#fff; border:1px solid #fecaca; }',
       '.hdlv2-redflag-chip.amber { color:#d97706; background:#fff; border:1px solid #fde68a; }',
       '.hdlv2-redflag-chip.pattern { color:#3b82f6; background:#fff; border:1px solid #bfdbfe; }',
-      '.hdlv2-redflag-chip.context { color:#6b7280; background:#fff; border:1px solid #e5e7eb; }',
-      '.hdlv2-redflag-note { flex:1; font-family: Inter, -apple-system, sans-serif; font-size:12.5px; color:#3a3a3a; line-height:1.55; }',
+      '.hdlv2-redflag-chip.context { color:#2c3e50; background:#fff; border:1px solid #e4e6ea; }',
+      '.hdlv2-redflag-note { flex:1; font-family: Inter, -apple-system, sans-serif; font-size:12.5px; color:#2c3e50; line-height:1.55; }',
       // v0.49.21 (plan 81) — handled: grey panel, no rail; the mark's note and its two buttons.
-      '.hdlv2-redflag-banner[data-kind="handled"] { background:#f8f9fb; border-color:#e4e6ea; border-left:1px solid #e4e6ea; }',
+      '.hdlv2-redflag-banner[data-kind="handled"] { background:#f8f9fb; border-color:#e4e6ea; }',
       '.hdlv2-redflag-banner[data-kind="handled"] .hdlv2-redflag-head { color:#2c3e50; }',
       '.hdlv2-redflag-banner[data-kind="handled"] .hdlv2-redflag-item { border-top-color:#e4e6ea; }',
-      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-chip { color:#6b7280; border-color:#e4e6ea; }',
-      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-note { color:#6b7280; }',
+      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-chip { color:#2c3e50; border-color:#e4e6ea; }',
+      '.hdlv2-redflag-item.is-handled .hdlv2-redflag-note { color:#2c3e50; }',
       '.hdlv2-redflag-handled { margin:8px 0 0; font-family: Inter, -apple-system, sans-serif; font-size:13px; color:#2c3e50; line-height:1.5; overflow-wrap:anywhere; }',
       '.hdlv2-redflag-handled:focus { outline:none; }',
       '.hdlv2-redflag-mark { margin-top:10px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; font-family: Inter, -apple-system, sans-serif; }',
@@ -5440,10 +5434,10 @@
       // Status filter bar (Needs attention).
       '.hdlv2-filter-bar { display:flex; align-items:center; gap:8px; padding:10px 0 12px; margin:0 0 8px; flex-wrap:wrap; }',
       '.hdlv2-filter-label { font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:600; color:#888; text-transform:uppercase; letter-spacing:0.04em; }',
-      '.hdlv2-filter-chip { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid #e4e6ea; border-radius:24px; background:#fff; color:#555; font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:500; cursor:pointer; transition: border-color 0.12s, color 0.12s, background 0.12s; }',
+      '.hdlv2-filter-chip { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid #e4e6ea; border-radius:24px; background:#fff; color:#2c3e50; font-family: Inter, -apple-system, sans-serif; font-size:12px; font-weight:500; cursor:pointer; transition: border-color 0.12s, color 0.12s, background 0.12s; }',
       '.hdlv2-filter-chip:hover { border-color:#3d8da0; color:#3d8da0; }',
       '.hdlv2-filter-chip.current { background:#3d8da0; color:#fff; border-color:#3d8da0; }',
-      '.hdlv2-filter-chip.current:hover { background:#327686; }',
+      '.hdlv2-filter-chip.current:hover { background:#004F59; }',
       // Stalled-leads targeting filter — themed dropdown row (own bar, generous padding).
       '.hdlv2-stalled-bar { display:flex; align-items:center; flex-wrap:wrap; gap:12px 22px; padding:16px 16px 18px 24px; margin:0; }',
       '.hdlv2-stalled-title { font-family: Inter, -apple-system, sans-serif; font-size:13px; font-weight:600; color:#2c3e50; }',
@@ -5452,18 +5446,28 @@
       '.hdlv2-stalled-select { font-family: Inter, -apple-system, sans-serif; font-size:13px; font-weight:500; color:#2c3e50; background:#fff; border:1px solid #e4e6ea; border-radius:8px; padding:7px 32px 7px 12px; cursor:pointer; appearance:none; -webkit-appearance:none; -moz-appearance:none; transition:border-color .12s, box-shadow .12s; }',
       '.hdlv2-stalled-select:hover { border-color:#3d8da0; }',
       '.hdlv2-stalled-select:focus { outline:none; border-color:#3d8da0; box-shadow:0 0 0 3px rgba(61,141,160,0.15); }',
-      '.hdlv2-stalled-field::after { content:""; position:absolute; right:13px; top:50%; width:7px; height:7px; border-right:1.5px solid #8a9099; border-bottom:1.5px solid #8a9099; transform:translateY(-70%) rotate(45deg); pointer-events:none; }',
+      '.hdlv2-stalled-field::after { content:""; position:absolute; right:13px; top:50%; width:7px; height:7px; border-right:1.5px solid #888; border-bottom:1.5px solid #888; transform:translateY(-70%) rotate(45deg); pointer-events:none; }',
     ].join('\n');
     document.head.appendChild(s);
   }
 
   // ── utils ──
-  function hexToRgba(hex, alpha) {
-    var h = String(hex || '#94a3b8').replace('#', '');
-    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
-    var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
-    if (isNaN(r) || isNaN(g) || isNaN(b)) return 'rgba(148,163,184,' + alpha + ')';
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  // Plan 87 — a status pill's colours are DESIGN.md's status triple (text, background, border), chosen by the
+  // client's state; the server's one colour per state is no longer split into shares. Unknown states read neutral.
+  var STATUS_TRIPLE = {
+    success: ['#10b981', '#ecfdf5', '#a7f3d0'],
+    warning: ['#d97706', '#fffbeb', '#fde68a'],
+    error:   ['#dc2626', '#fef2f2', '#fecaca'],
+    info:    ['#3b82f6', '#eff6ff', '#bfdbfe'],
+    neutral: ['#2c3e50', '#f8f9fb', '#e4e6ea']
+  };
+  var STATUS_KIND = {
+    not_started: 'neutral', low_data: 'warning', awaiting_why_release: 'warning', stage3_in_progress: 'info',
+    awaiting_consult: 'info', active: 'success', progress_normal: 'success', needs_attention: 'error', inactive: 'neutral'
+  };
+  function statusPillStyle(c) {
+    var t = STATUS_TRIPLE[STATUS_KIND[c && c.status] || 'neutral'];
+    return 'color:' + t[0] + ';background:' + t[1] + ';border:1px solid ' + t[2] + ';';
   }
 
   // v0.49.24 (plan 82, Story 6) — a time the server wrote on the site's clock ("Y-m-d H:i:s" or "Y-m-d",

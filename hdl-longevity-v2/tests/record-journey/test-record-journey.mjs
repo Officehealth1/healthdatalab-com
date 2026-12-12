@@ -184,7 +184,9 @@ check('B1 switch on: the button reads "Upgrade to Longevity Report"', />Upgrade 
 check('B2 switch on: the detail sentence', ON.buildPendingLeadDetailHTML(LEAD).includes('Not a client yet. Upgrade to create their account and send their Longevity Report link.'));
 check('B3 switch on: "Upgrade selected (1)"', /Upgrade selected \(1\)/.test(ON.bulkBarHtml(1)));
 check('B4 the busy word and the bulk question follow the switch (source)', now.includes("'Upgrading…'") && now.includes("' leads to the ' + rn('paid', 'Full Report') + '? Each one gets their link by email.'") && now.includes("'Upgrading '"));
-check('B5 switch off: the row is exactly as at ' + BASE, OFF.renderPendingLeadAQRow(LEAD, true) === OLD.renderPendingLeadAQRow(LEAD, true));
+// Plan 87 restyles the row's buttons (inline styles); the words, controls and their order stay pinned to the base.
+const noStyle = (h) => h.replace(/ style="[^"]*"/g, '');
+check('B5 switch off: the row is exactly as at ' + BASE + ' (inline styles aside: plan 87)', noStyle(OFF.renderPendingLeadAQRow(LEAD, true)) === noStyle(OLD.renderPendingLeadAQRow(LEAD, true)));
 check('B6 switch off: the detail and the bulk bar are exactly as at ' + BASE, OFF.buildPendingLeadDetailHTML(LEAD) === OLD.buildPendingLeadDetailHTML(LEAD) && OFF.bulkBarHtml(1) === OLD.bulkBarHtml(1));
 
 // ── (c) Story 3: the practitioner is told it worked ──
@@ -455,9 +457,9 @@ for (const on of [true, false]) {
   const content = el('div'); ROOT.appendChild(content);
   F.loadTab('progress', { user_id: 5, progress_id: 9, status: 'awaiting_consult' }, content);
   await flush();
-  check('L8 switch ' + (on ? 'on: "No progress data yet." on the line of its sentence' : 'off: the block title as today'), on
+  check('L8 switch ' + (on ? 'on: "No progress data yet." on the line of its sentence' : 'off: the block title as today (navy, plan 87)'), on
     ? /<strong>No progress data yet\.<\/strong> Charts populate/.test(content.innerHTML) && !/display:block/.test(content.innerHTML)
-    : /<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
+    : /<strong style="display:block;color:#2c3e50;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
 }
 
 // ── (m) Plan 87, Addendum 1: the three fix rows of BUILD 82's gate ──
