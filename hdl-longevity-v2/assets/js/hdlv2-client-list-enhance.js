@@ -1847,7 +1847,8 @@
     var send = cell.querySelector('.hdlv2-resend-link-btn, .send-form-btn');
     if (send && !send.querySelector('.hdlv2-act-word')) {
       var word = send.classList.contains('hdlv2-resend-link-btn') ? actionWord(resendState(c))
-        : (/assessment/i.test(send.getAttribute('title') || '') ? 'Send assessment' : actionWord({ enabled: true, label: send.getAttribute('title') || '' }));
+        // V1's paper plane: its hover says "Send Form", its spoken name says the action ("Send assessment to …").
+        : (/assessment/i.test(send.getAttribute('aria-label') || '') ? 'Send assessment' : actionWord({ enabled: true, label: send.getAttribute('title') || '' }));
       send.insertAdjacentHTML('beforeend', '<span class="hdlv2-act-word">' + esc(word) + '</span>');
     }
     var menu = cell.querySelector('.hdlv2-lay-menu');

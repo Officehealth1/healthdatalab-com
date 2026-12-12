@@ -264,6 +264,27 @@ console.log('Fix row R1: an invitation row');
     && /\.clients-table\.is-layout tr\.invite-row \.action-icon-btn\{width:40px;height:40px;\}/.test(css));
 }
 
+// ── Fix row R3 (Should, Words table): a V1-only client's paper plane ──
+// V1 prints it with the hover "Send Form" and the spoken name "Send assessment to …"; the row's word read the hover, so
+// six rows on the test site said "Send Form", a word the Words table does not have (2026-12-13). The word is the action
+// V1 speaks; the hover stays today's.
+console.log('Fix row R3: a V1-only client\'s send word');
+{
+  const send = { added: '', parentNode: null, classList: { contains: () => false },
+    attrs: { title: 'Send Form', 'aria-label': 'Send assessment to E2E 1213 D16' }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    querySelector: () => null, insertAdjacentHTML(_w, h) { this.added += h; } };
+  const cell = { appendChild: (x) => x, insertBefore: (x) => x, querySelectorAll: () => [],
+    querySelector: (sel) => (/send-form-btn/.test(sel) ? send : null) };
+  send.parentNode = cell; cell.firstChild = send;
+  const row = { dataset: { clientName: 'E2E 1213 D16' }, children: [], setAttribute() {}, classList: { contains: (c) => c === 'client-row' },
+    querySelector: (sel) => (sel === '.action-cell' ? cell : null), querySelectorAll: () => [] };
+  const F = load(now, ['layoutRow', 'menuWord', 'actionWord', 'resendState', 'rn', 'esc', 'attrEsc'], scopeWith(ON, { state: { byHash: {} } }));
+  let threw = '';
+  try { F.layoutRow(row, []); } catch (e) { threw = e.message; }
+  check('R3 a V1-only client\'s paper plane reads "Send assessment" (the action V1 speaks), its hover stays "Send Form"',
+    !threw && send.added === '<span class="hdlv2-act-word">Send assessment</span>' && send.attrs.title === 'Send Form');
+}
+
 // ── Story 8 (Should): the open record reads top to bottom ──
 console.log('Story 8: the open record');
 {
