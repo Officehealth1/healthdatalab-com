@@ -88,7 +88,7 @@ const ON_HIDE = { dashboard_layout: true, redflags_hidden: true };
 const H = ['rn', 'esc', 'attrEsc', 'uiIcon', 'siteTime', 'layoutOn', 'flagsHidden', 'deriveJourneyState', 'stepLabel',
   'buildPendingLeadDetailHTML', 'bulkControlsVisible', 'bulkBarHtml', 'renderActionQueueButton', 'buildActionMeta', 'openingTab',
   'recordTabs', 'tabStripHtml', 'tabHtml', 'renderPendingLeadAQRow', 'renderLeadRowLayout', 'leadMeta', 'leadsSentence',
-  'queueKeys', 'attentionReasons', 'renderActionQueue', 'resendState', 'renderResendButton', 'actionWord', 'renderV2Assessment',
+  'queueKeys', 'attentionReasons', 'leadsGroupLayout', 'renderActionQueue', 'resendState', 'renderResendButton', 'actionWord', 'renderV2Assessment',
   'statusPillStyle', 'injectLayoutStyles'];
 // A name the file does not hold (yet) answers '' so a red run reports every line instead of stopping.
 const fn = (src, cfg, extra) => new Proxy(load(src, H, scopeWith(cfg, extra)), { get: (t, k) => (k in t ? t[k] : () => '') });
@@ -134,7 +134,7 @@ require '${path.join(ROOTDIR, PD)}';`;
 }
 check('1h config: both switches reach the script by the page config', /'dashboard_layout'\s*=> self::dashboard_layout_on\(\)/.test(pdNow) && /'redflags_hidden'\s*=> self::redflags_hidden\(\)/.test(pdNow));
 check('1i script: one reader of each switch', count(now, 'CFG.dashboard_layout') === 1 && count(now, 'CFG.redflags_hidden') === 1);
-check('1j script: the new layout\'s styles go on the page only with the switch on', /if \(layoutOn\(\)\) injectLayoutStyles\(\);/.test(take(now, 'init')));
+check('1j script: the new layout\'s styles go on the page only with the switch on (once, at load)', count(now, 'if (layoutOn()) injectLayoutStyles();') === 1 && !take(now, 'init').includes('injectLayoutStyles'));
 
 // ── Story 3 (Must): red flags follow one switch ──
 console.log('Story 3: red flags follow one switch');
@@ -178,7 +178,7 @@ console.log('Story 7: fewer buttons');
   const lay = take(now, 'layoutRow');
   check('7e client row: one action word, the arrow, "⋯" holding the rest', /hdlv2-lay-menu/.test(lay) && /<summary/.test(lay) && /More actions for /.test(lay));
   check('7f "⋯" items: Message, View progress, View Profile, Grant family pack, Remove from your list',
-    ['Message', 'View progress', 'View Profile', 'Grant family pack', 'Remove from your list'].every((w) => take(now, 'menuWord').includes("'" + w + "'") || lay.includes("'" + w + "'")));
+    ['Message', 'View progress', 'View Profile', 'Remove from your list'].every((w) => take(now, 'menuWord').includes("'" + w + "'")) && lay.includes('>Grant family pack<'));
 }
 
 // ── Words ──
@@ -189,15 +189,14 @@ console.log('Words');
   check('W1 the action as a word', w('Send assessment link') === 'Send assessment' && w('Send Longevity Report link') === 'Send report link'
     && w('Send Longevity Report form link') === 'Send form link' && w('Resend report') === 'Resend report'
     && w('Resend flight plan') === 'Resend plan' && w('', false) === 'Nothing to send');
-  const c = { user_id: 4, name: 'E2E', email: 'e@example.test', resend: { enabled: true, label: 'Resend flight plan' } };
-  const b = F.renderResendButton(c);
-  check('W2 the word shows, the hover keeps today\'s full sentence', b.includes('>Resend plan</span>') && b.includes('title="Resend flight plan — emails e@example.test"'));
+  check('W2 the word shows on the row, the button (and its hover sentence) is today\'s', take(now, 'renderResendButton') === take(old, 'renderResendButton')
+    && /hdlv2-act-word/.test(take(now, 'layoutRow')) && /actionWord\(resendState\(c\)\)/.test(take(now, 'layoutRow')));
   check('W3 status words lose "V2 · " with the switch on', /layoutOn\(\) \? '' : 'V2 · '/.test(take(now, 'injectV2Badge')) && /layoutOn\(\) \? '' : 'V2 · '/.test(take(now, 'buildV2OnlyRow'))
     && /layoutOn\(\) \? '' : 'V2 · '/.test(take(now, 'reconcileRows')));
   check('W4 the arrow says "Open record"', /layoutOn\(\) \? 'Open record' : 'Show V2 detail'/.test(take(now, 'injectExpandButton')));
   check('W5 "V2 only" tag off the names', /hdlv2-v2-only-row td\.client-name::after\{content:none/.test(take(now, 'injectLayoutStyles')));
   check('W6 no "WHY", "Form" or "Stage 2" as an assessment word', ['awaiting_why_release', 'stage3_in_progress', 'awaiting_consult'].every((s) =>
-    !/WHY|Form|Stage 2/.test(F.renderV2Assessment({ status: s }))) && /Stage 2/i.test(take(now, 'layoutRow')));
+    !/WHY|Form|Stage [23]/.test(F.renderV2Assessment({ status: s }))) && take(now, 'layoutRow').includes('stage [23]'));
 }
 
 // ── Story 4 / 5 (Must): every screen, keyboard and screen reader ──
@@ -208,8 +207,8 @@ console.log('Stories 4 and 5: every screen, keyboard');
   check('4b each value under its column\'s word (data-l label, not a rail)', /td\[data-l\]::before\{content:attr\(data-l\)/.test(css) && !/border-left/.test(css));
   check('4c every control at least 40 px tall', /min-height:40px/.test(css));
   const lay = take(now, 'layoutRow'), tbl = take(now, 'layoutTable');
-  check('5a the list keeps its table meaning (roles table, rowgroup, row, columnheader, cell)', ['"table"', '"rowgroup"', '"columnheader"'].every((r) => tbl.includes(r))
-    && ['"row"', '"cell"'].every((r) => lay.includes(r)));
+  check('5a the list keeps its table meaning (roles table, rowgroup, row, columnheader, cell)', ["'table'", "'rowgroup'", "'columnheader'"].every((r) => tbl.includes(r))
+    && ["'row'", "'cell'"].every((r) => lay.includes(r)));
   check('5b a visible focus ring', /:focus-visible\{outline:2px solid #3d8da0/.test(css));
   check('5c the steps move with the arrow keys', /ArrowRight/.test(take(now, 'layoutRecord')) && /ArrowLeft/.test(take(now, 'layoutRecord')));
   check('5d "⋯" closes on Escape', /Escape/.test(take(now, 'bindLayoutMenus')));
@@ -223,11 +222,13 @@ console.log('Story 8: the open record');
   const done = { status: 'progress_normal', has_final_report: true };
   check('8a six steps in order', JSON.stringify(F.recordTabs(done).filter(Boolean).map((t) => t[0])) === JSON.stringify(['stage1', 'paid', 'consultation', 'final', 'flight-plan', 'progress']));
   const lt = take(now, 'loadTab');
-  check('8b Flight Notes inside Consultation', /layoutOn\(\)\) return loadConsultLayout/.test(lt) && /loadFlightNotes/.test(take(now, 'loadConsultLayout')) && /loadConsultation/.test(take(now, 'loadConsultLayout')));
-  check('8c "Start next six weeks" inside Weekly Flight Plan', /hdlv2-fc-panel/.test(take(now, 'loadPlanLayout')));
+  check('8b Flight Notes inside Consultation', /layoutOn\(\) && tab === 'consultation'\)\s+return loadConsultLayout\(c, box\)/.test(lt) && /loadFlightNotes/.test(take(now, 'loadConsultLayout')) && /loadConsultation/.test(take(now, 'loadConsultLayout')));
+  check('8c "Start next six weeks" inside Weekly Flight Plan', /placeSixWeeks\(panel\)/.test(take(now, 'loadPlanLayout')) && /hdlv2-fc-panel/.test(take(now, 'placeSixWeeks'))
+    && /layoutOn\(\) && tab === 'flight-plan'\)\s+return loadPlanLayout\(c, box\)/.test(lt));
   check('8d the open row and its record on grey #e4e6ea, the name dark teal', /hdlv2-row-active td\{background:#e4e6ea/.test(take(now, 'injectLayoutStyles'))
     && /\.is-layout\{background:#e4e6ea/.test(take(now, 'injectLayoutStyles')) && /hdlv2-row-active \.client-name[^{]*\{[^}]*color:#004F59/.test(take(now, 'injectLayoutStyles')));
-  check('8e name, address, status pill and "See it as …" on one line', /hdlv2-detail-head/.test(take(now, 'layoutRecord')) && /hdlv2-view-as/.test(take(now, 'layoutRecord')));
+  check('8e name, address, status pill and "See it as …" on one line', /\.is-layout>\.hdlv2-detail-head\{grid-column:1;grid-row:1/.test(take(now, 'injectLayoutStyles'))
+    && /\.is-layout>\.hdlv2-view-as\{grid-column:2;grid-row:1/.test(take(now, 'injectLayoutStyles')));
   check('8f the strip sits under the four numbers, above the steps', /layoutOn\(\) \? panel\.querySelector\('\.hdlv2-detail-tabs'\)/.test(take(now, 'mountProducts')));
 }
 
@@ -242,7 +243,7 @@ console.log('Story 9: the report step');
 
 // ── Story 11 (Should): Client Tools says the same word ──
 console.log('Story 11: Client Tools');
-check('11a Pending Leads says the lead row\'s word with the switch on', /dashboard_layout \? 'Upgrade' : 'Confirm'/.test(dashNow));
+check('11a Pending Leads says the lead row\'s word with the switch on', /CFG.dashboard_layout \? 'Upgrade' : 'Confirm'/.test(dashNow) && /'dashboard_layout' => class_exists/.test(fs.readFileSync(path.join(ROOTDIR, 'hdl-longevity-v2/includes/sprint-1/class-hdlv2-widget-config.php'), 'utf8')));
 
 // ── Story 12 (Should): the page foot is one line ──
 console.log('Story 12: the page foot');
