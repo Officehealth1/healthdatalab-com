@@ -35,6 +35,22 @@ class HDLV2_Practitioner_Dashboard {
         return (bool) get_option( self::FLAG_RECORD_JOURNEY, false );
     }
 
+    /** Plan 100 — the client page in the new layout; absent, empty or 0 = today's page. */
+    const FLAG_DASHBOARD_LAYOUT = 'hdlv2_ff_dashboard_layout';
+
+    /** The new layout draws plan 82's six steps, so it needs hdlv2_ff_record_journey on as well. */
+    public static function dashboard_layout_on() {
+        return '1' === (string) get_option( self::FLAG_DASHBOARD_LAYOUT, '' ) && self::record_journey_on();
+    }
+
+    /**
+     * Plan 100 — red flags hidden from the practitioner. The same option, read the same way, also hides them on
+     * the consultation page (HDLV2_Live_Listen), so one setting covers both pages.
+     */
+    public static function redflags_hidden() {
+        return '1' === (string) get_option( 'hdlv2_ff_practitioner_redflags_hidden', '' );
+    }
+
     public static function get_instance() {
         if ( null === self::$instance ) self::$instance = new self();
         return self::$instance;
@@ -255,6 +271,9 @@ class HDLV2_Practitioner_Dashboard {
             'products_enabled'           => $products_on,
             // v0.49.24 (plan 82) — the record's tabs and the lead's words (hdlv2_ff_record_journey).
             'record_journey'             => self::record_journey_on(),
+            // Plan 100 — the new layout (hdlv2_ff_dashboard_layout) and the red-flag hide switch.
+            'dashboard_layout'           => self::dashboard_layout_on(),
+            'redflags_hidden'            => self::redflags_hidden(),
             // v0.49.24 (plan 82, Story 6) — the site's clock in minutes from UTC, for times the server writes
             // with no zone (current_time( 'mysql' )).
             'site_utc_offset_min'        => (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 ),
@@ -436,6 +455,24 @@ class HDLV2_Practitioner_Dashboard {
 
         } // end if ( ! $has_clients ) — hero + paths
 
+        $help  = '<div class="hdlv2-pdt-help">';
+        $help .= '<span>New to the platform? <strong>Open the ' . self::guide_words() . '</strong> &mdash; covers the widget, invites, and your first consultation.</span>';
+        $help .= '<a href="' . esc_url( $help_url ) . '" target="_blank" rel="noopener noreferrer">Read guide &rarr;</a>';
+        $help .= '</div>';
+
+        // Plan 100, Story 12 — in the new layout the foot is one line that opens on a press, and its steps say
+        // what happens today: one form, no stage the practitioner releases.
+        if ( $has_clients && self::dashboard_layout_on() ) {
+            $paid = HDLV2_Report_Names::say( 'paid', 'Full Report' );
+            $t .= '<details class="hdlv2-pdt-unfold"><summary>How the assessment unfolds <span class="hdlv2-pdt-summary-sub">&middot; and the ' . self::guide_words() . '</span></summary>';
+            $t .= '<ul class="hdlv2-pdt-steps">';
+            $t .= '<li><strong>Stage 1 &middot; Quick insight</strong>9 questions, about two minutes. Pace-of-ageing gauge sent by email.</li>';
+            $t .= '<li><strong>' . $paid . ' &middot; one form</strong>The client picks what matters to them, then 21 measurements in 5 sections. Writes the ' . $paid . ' by itself, for your review.</li>';
+            $t .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
+            $t .= '</ul>' . $help . '</details></section>';
+            return $t;
+        }
+
         // ── Always visible: 4 steps reference grid ──
         // v0.35.3 (Quim 2026-05-07) — switched <ol> to <ul> because some
         // host themes (Divi, UM) override `list-style:none` with higher
@@ -475,10 +512,7 @@ class HDLV2_Practitioner_Dashboard {
         } // end if ( ! $has_clients ) — customize collapsible
 
         // ── Always visible: Help footer ──
-        $t .= '<div class="hdlv2-pdt-help">';
-        $t .= '<span>New to the platform? <strong>Open the 5-minute getting-started guide</strong> &mdash; covers the widget, invites, and your first consultation.</span>';
-        $t .= '<a href="' . esc_url( $help_url ) . '" target="_blank" rel="noopener noreferrer">Read guide &rarr;</a>';
-        $t .= '</div>';
+        $t .= $help;
 
         $t .= '</section>';
 
@@ -489,5 +523,10 @@ class HDLV2_Practitioner_Dashboard {
         // matches what active practitioners see when clicking Client Tools.
 
         return $t;
+    }
+
+    /** The getting-started guide's name, said twice in the page foot (its line and, in plan 100's layout, the fold's title). */
+    private static function guide_words() {
+        return '5-minute getting-started guide';
     }
 }

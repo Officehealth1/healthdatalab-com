@@ -1059,7 +1059,7 @@
       +     '</div>'
       +   '</div>'
       +   '<div style="display:flex;gap:5px;flex-shrink:0;">'
-      +     '<button type="button" data-pl-action="confirm" data-lead-id="' + lead.id + '" title="Send the client their next-step magic link" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid ' + S.teal + ';background:' + S.teal + ';color:#fff;font-family:inherit;line-height:1.3;">Confirm</button>'
+      +     '<button type="button" data-pl-action="confirm" data-lead-id="' + lead.id + '" title="Send the client their next-step magic link" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid ' + S.teal + ';background:' + S.teal + ';color:#fff;font-family:inherit;line-height:1.3;">' + (CFG.dashboard_layout ? 'Upgrade' : 'Confirm') + '</button>'
       +     '<button type="button" data-pl-action="reject"  data-lead-id="' + lead.id + '" title="Silently drop without emailing the client" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid #e4e6ea;background:#fff;color:#666;font-family:inherit;line-height:1.3;">Reject</button>'
       +   '</div>'
       + '</li>';
@@ -1179,7 +1179,7 @@
         rowButtons[i].style.opacity = '0.55';
         rowButtons[i].style.cursor = 'default';
       }
-      btn.textContent = (action === 'confirm') ? 'Confirming…' : 'Rejecting…';
+      btn.textContent = (action === 'confirm') ? (CFG.dashboard_layout ? 'Upgrading…' : 'Confirming…') : 'Rejecting…';
     }
 
     var url = (CFG.rest_base || '/wp-json/') + 'hdl-v2/v1/widget/leads/' + action;
