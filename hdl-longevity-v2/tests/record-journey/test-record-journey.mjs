@@ -456,5 +456,69 @@ for (const on of [true, false]) {
     : /<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
 }
 
+// ── (m) Plan 87, Addendum 1: the three fix rows of BUILD 82's gate ──
+console.log('(m) plan 87 F1: back on Flight Notes more than three minutes after the press');
+for (const [st, code, want] of [['completed', 200, 'file'], ['running', 200, 'wait'], ['failed', 200, 'fail'], [null, 404, 'fail']]) {
+  const timers = [], downloads = [];
+  const P = page({ scope: { fetchClientRecord: () => later(), fetchEffortOutcomes: () => later(), renderProgressJourneyState: () => '',
+    setTimeout: (f) => { timers.push(f); return 0; },
+    fetch: (url) => Promise.resolve(url.includes('/jobs/')
+      ? { ok: code === 200, status: code, json: () => Promise.resolve(code === 200 ? { status: st } : { code: 'not_found', message: 'Job not found.', data: { status: 404 } }) }
+      : { ok: true, status: 200, json: () => Promise.resolve({ pdf_url: 'https://pdf.test/f.pdf', filename: 'f.pdf' }) }) } });
+  P.scope.document.createElement = (t) => { const e = el(t); if (t === 'a') e.click = () => downloads.push(e.href); return e; };
+  P.scope._fnJobs[5] = { jobId: 7, startedAt: Date.now() - 4 * 60000 };
+  const F = load(now, LOADERS, P.scope);
+  const content = el('div'); ROOT.appendChild(content);
+  F.loadTab('flight-notes', CLIENT(), content);
+  await flush();
+  const text = (content.querySelector('.hdlv2-fn-status') || {}).textContent || '';
+  const btn = content.querySelector('.hdlv2-fn-btn');
+  const asked = timers.length + downloads.length > 0 || text !== '';
+  const label = 'F1 job ' + (st || 'not found') + ' four minutes after the press: ';
+  if (want === 'file') check(label + 'the file is handed over, no failure line', downloads.length === 1 && text === '');
+  if (want === 'wait') check(label + '"Preparing PDF…" goes on, no failure line', btn.classList.contains('is-loading') && text === '' && timers.length === 1);
+  if (want === 'fail') check(label + 'the plain failure line', text === 'The flight notes could not be generated. Please try again.' && !btn.classList.contains('is-loading'));
+  check(label + 'never "taking longer" about a job it has not asked', asked && !/taking longer/.test(text));
+}
+
+console.log('(m) plan 87 F2: the box after a failed first answer');
+{
+  const P = page();
+  const parent = el('div'); const table = el('table'); parent.appendChild(table); table.closest = () => null;
+  const freshness = el('span');
+  Object.assign(P.scope, { state: { table, actionQueueEl: null, freshnessEl: null, byHash: {}, pendingLeads: [] }, lastFetchedAt: 0, ensureBannerStyles() {}, toggleActionQueue() {},
+    fetchV2Clients: () => Promise.resolve(null), fetchPendingLeads: () => Promise.resolve([]), pollVersion() {}, startPolling() {}, startFreshnessTicker() {} });
+  P.scope.window.addEventListener = () => {}; P.scope.document.addEventListener = () => {}; P.scope.document.querySelectorAll = () => [];
+  const S = load(now, ['init', 'mountActionQueueShell', 'markQueueLoadFailed', 'renderActionQueue', 'updateFreshnessIndicator', 'esc', 'rn'], P.scope);
+  S.init();
+  await flush();
+  const wrap = P.scope.state.actionQueueEl;
+  const body = wrap && wrap.querySelector('[data-role="body"]');
+  P.scope.state.freshnessEl = freshness; S.updateFreshnessIndicator();
+  check('F2a first answer failed: one line "Could not load. Trying again." and no skeleton', !!body && /Could not load\. Trying again\./.test(body.innerHTML) && !/skel-/.test(body.innerHTML));
+  check('F2b first answer failed: no "Updated …" stamp', freshness.textContent === '');
+  S.renderActionQueue([]);
+  check('F2c the next good answer replaces the line', !/Could not load/.test(body.innerHTML) && /all caught up/.test(body.innerHTML));
+}
+
+console.log('(m) plan 87 F3: the words follow the switch');
+for (const on of [true, false]) {
+  const P = page({ cfg: { record_journey: on } });
+  Object.assign(P.scope, { state: { pendingLeads: [LEAD] }, _queuePendingActioning: {}, pollNow() {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ message: 'This lead was already handled.' }) }) });
+  const F = load(now, ['doQueuePendingAction', 'upgradedMessage', 'rn'], P.scope);
+  const row = el('li'); row.querySelectorAll = () => [];
+  F.doQueuePendingAction({ closest: () => row }, 'confirm', 41);
+  await flush();
+  const want = (on ? 'Could not upgrade this lead: ' : 'Could not confirm this lead: ') + 'This lead was already handled.';
+  check('F3a switch ' + (on ? 'on' : 'off') + ': "' + want + '"', P.toasts.some(([m, t]) => m === want && t === 'error'));
+  const D = load(now, ['injectMiniStages', 'recordTabs', 'deriveJourneyState', 'stepLabel', 'rn', 'esc'], P.scope);
+  const cell = el('td'); D.injectMiniStages(cell, { status: 'awaiting_consult' });
+  const title = (cell.children[0] || {}).title || '';
+  check('F3b switch ' + (on ? 'on: the dots\' tooltip is the record\'s tab names' : 'off: the dots\' tooltip as today'), on
+    ? title === 'Stage 1 · Longevity Report · Flight Notes · Consultation · Comprehensive Report · Weekly Flight Plan'
+    : title === 'Stage 1 · Longevity Report · WHY · Longevity Report · form · Consultation · Final · Weekly Flight Plan');
+}
+
 console.log('\nPASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
