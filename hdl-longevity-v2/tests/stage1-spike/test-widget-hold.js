@@ -45,6 +45,7 @@ if (shouldHold) {
   ok(shouldHold(200, { code: 'server_busy' }, false, H) === true, 'body.code server_busy → hold');
   ok(shouldHold(400, { code: 'invalid_email' }, false, H) === false, '400 invalid_email → no hold (the answers themselves were refused)');
   ok(shouldHold(403, { code: 'ticket_required' }, false, H) === false, 'ticket_required → no hold');
+  ok(shouldHold(400, { code: 'acknowledge_required' }, false, H) === false, 'plan 83: acknowledge_required → no hold (an unticked answer is never held)');
   ok(shouldHold(503, { code: 'server_busy' }, true, H) === false, 'invite token → never hold');
   ok(shouldHold(503, { code: 'server_busy' }, false, '') === false, 'no holding address → no hold');
 }

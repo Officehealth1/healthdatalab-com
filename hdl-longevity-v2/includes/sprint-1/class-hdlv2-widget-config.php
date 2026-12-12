@@ -434,6 +434,18 @@ class HDLV2_Widget_Config {
             return rest_ensure_response( array( 'success' => true, 'pending' => true ) );
         }
 
+        // Plan 83 addendum 1 — with hdlv2_ff_safety_acknowledge on, the "I understand"
+        // tick is checked before the busy gate: an unticked answer is refused here with
+        // a 400 the widget never holds, instead of a 503 that puts it on the holding
+        // list only to be dropped at play-back. Switch off: the order is as before.
+        $acknowledged = null;
+        if ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() ) {
+            $acknowledged = HDLV2_Safety_Content::acknowledge_record( $params['safety_ack'] ?? null );
+            if ( ! $acknowledged ) {
+                return new WP_Error( 'acknowledge_required', 'These answers could not be accepted.', array( 'status' => 400 ) );
+            }
+        }
+
         // v0.48.16 — busy gate. Under a spike the widget takes a 503 and
         // keeps the answers on the Brevo holding list instead (invite and
         // ticket holders see "not saved yet" and send again).
@@ -583,7 +595,15 @@ class HDLV2_Widget_Config {
         // widget_leads -> rest_confirm_lead -> complete_signup() later. Flags
         // are computed deterministically in complete_signup(). Inert when the
         // flag is off or nothing valid was ticked.
-        if ( get_option( 'hdlv2_ff_safety_screen', false )
+        // Plan 83 (hdlv2_ff_safety_acknowledge) — Matthew's decision of 2026-12-11: the
+        // free check collects no red-flag ticks. A lead comes only with the "I understand"
+        // tick from step 01 (refused at the top, before anything is written or claimed),
+        // and safety answers are never read, so no flag, flag letter or "needs attention"
+        // follows. The tick is kept under _safety_ack, which every outbound copy and AI
+        // prompt already leaves out.
+        if ( $acknowledged ) {
+            $stage1_data['_safety_ack'] = $acknowledged;
+        } elseif ( get_option( 'hdlv2_ff_safety_screen', false )
              && isset( $params['safety'] )
              && class_exists( 'HDLV2_Safety_Screen' ) ) {
             $clean_safety = HDLV2_Safety_Screen::sanitize_input( $params['safety'] );
@@ -1056,6 +1076,12 @@ class HDLV2_Widget_Config {
     /** v0.48.42 — the Stage 1 question pictures (hdlv2_ff_question_motion; absent = off). */
     public static function question_motion_enabled() {
         return (bool) get_option( 'hdlv2_ff_question_motion', false );
+    }
+
+    /** v0.43.0; plan 83 — the tick screen shows only while the acknowledgement, which replaces it, is off. */
+    private static function safety_screen_shown() {
+        return (bool) get_option( 'hdlv2_ff_safety_screen', false )
+            && ! ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() );
     }
 
     public static function sanitize_visitor_location( $country_raw, $region_raw ) {
@@ -2796,7 +2822,7 @@ class HDLV2_Widget_Config {
             // v0.43.0 - front-door safety screen (global dark flag). When true,
             // the embedded widget shows the 2-question safety screen before the
             // result. Default off = widget behaves exactly as before.
-            'safety_screen_enabled'         => (bool) get_option( 'hdlv2_ff_safety_screen', false ),
+            'safety_screen_enabled'         => self::safety_screen_shown(),
             // v0.48.42 — the question pictures, and the plugin version for their ?ver= cache key.
             'question_motion_enabled'       => self::question_motion_enabled(),
             'asset_ver'                     => HDLV2_VERSION,
@@ -2811,6 +2837,7 @@ class HDLV2_Widget_Config {
             'access_mode'                   => isset( $row->access_mode ) && 'paid' === $row->access_mode ? 'paid' : 'open',
             'buy_url'                       => isset( $row->buy_url ) ? (string) $row->buy_url : '',
         ) + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::enabled() ? array( 'safety_notice' => HDLV2_Safety_Content::public_payload() ) : array() ) // v0.48.66 — the notice's words and numbers
+          + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() ? array( 'safety_acknowledge' => HDLV2_Safety_Content::acknowledge_payload() ) : array() ) // plan 83 — the tick's and the information step's words
           + ( HDLV2_Offer::applies_to( (int) $row->practitioner_user_id ) ? HDLV2_Offer::public_config_fields() : array() ) // v0.48.15 — the locked panel's price line
           + HDLV2_Offer::result_offer_fields( (int) $row->practitioner_user_id ) // v0.48.77 — the result page's offer (switch on only)
           + HDLV2_Stage1_Commentary::film_cover_fields() // v0.49.08 — the film's cover (hdlv2_ff_stage1_film_cover on only)
@@ -3357,7 +3384,7 @@ class HDLV2_Widget_Config {
             'cta_link'                       => $config ? $config->cta_link : '',
             'theme_color'                    => $config ? $config->theme_color : '#3d8da0',
             'show_book_button_after_widget'  => $config ? ! empty( $config->show_book_button_after_widget ) : false,
-            'safety_screen_enabled'          => (bool) get_option( 'hdlv2_ff_safety_screen', false ),
+            'safety_screen_enabled'          => self::safety_screen_shown(),
             'question_motion_enabled'        => self::question_motion_enabled(), // v0.48.42
             'asset_ver'                      => HDLV2_VERSION,
             'band_videos'                    => (object) HDLV2_Stage1_Commentary::band_videos( (int) $invite->practitioner_id ), // v0.48.50; v0.48.51 the offer's practitioner only
@@ -3367,6 +3394,7 @@ class HDLV2_Widget_Config {
             // public path (no "Continue to Stage 2").
             'source'                         => $source,
         ) + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::enabled() ? array( 'safety_notice' => HDLV2_Safety_Content::public_payload() ) : array() ) + $link // v0.48.66
+          + ( class_exists( 'HDLV2_Safety_Content' ) && HDLV2_Safety_Content::acknowledge_enabled() ? array( 'safety_acknowledge' => HDLV2_Safety_Content::acknowledge_payload() ) : array() ) // plan 83
           + HDLV2_Offer::result_offer_fields( (int) $invite->practitioner_id ) // v0.48.77 — the result page's offer (switch on only)
           + HDLV2_Stage1_Commentary::film_cover_fields() // v0.49.08 — the film's cover (hdlv2_ff_stage1_film_cover on only)
           + array_filter( array( 'gauge_scale' => self::gauge_scale() ) ) // v0.49.09 — the scale on the result page's gauge (hdlv2_ff_gauge_scale on only)

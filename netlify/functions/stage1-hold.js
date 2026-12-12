@@ -69,6 +69,12 @@ function cleanPayload(d) {
     out.visitor_country = String(d.visitor_country).toUpperCase();
     if (d.visitor_region) out.visitor_region = str(d.visitor_region, 64);
   }
+  // Plan 83 — the "I understand" tick (hdlv2_ff_safety_acknowledge). With that switch on, WordPress refuses
+  // answers without it, so held answers keep it. Only this shape: a notice press always comes with safety answers.
+  const ack = d.safety_ack;
+  if (ack && ack.notice === 'not_assessment' && /^\d{4}-\d{2}-\d{2}\.d?\d{1,3}$/.test(String(ack.version || ''))) {
+    out.safety_ack = { notice: 'not_assessment', version: String(ack.version) };
+  }
   return out;
 }
 
