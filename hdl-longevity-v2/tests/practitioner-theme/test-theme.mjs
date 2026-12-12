@@ -77,6 +77,10 @@ for (const sel of ['.hdlv2-aq-btn', '.hdlv2-aq-banner .hdlv2-aq-btn', '.hdlv2-aq
 }
 const focus = ['.hdlv2-aq-btn', '.hdlv2-tl-grant-btn', '.hdlv2-dl-btn', '.hdlv2-fn-btn'].filter((s) => !new RegExp(s.replace(/[.-]/g, '\\$&') + '[^{]*:focus-visible[^{]*\\{[^}]*outline\\s*:\\s*2px solid #3d8da0').test(STYLES));
 check('d2 a visible 2px teal focus outline on every restyled button', focus.length === 0, focus.join(' '));
+// Added after the T7 keyboard pass: these had no ring on the test site (the theme removes the browser's own).
+const ringless = ['.hdlv2-detail-tab', '.hdlv2-aq-alllink', '.hdlv2-aq-toggle', '.hdlv2-expand-btn', '.hdlv2-delete-client-btn', '.client-row .action-icon-btn']
+  .filter((s) => !new RegExp(s.replace(/[.-]/g, '\\$&') + ':focus-visible[^{]*\\{[^}]*outline\\s*:\\s*2px solid #3d8da0').test(STYLES));
+check('d2b the record\'s tabs, the row\'s icon buttons and the box\'s link and toggle show the ring too', ringless.length === 0, ringless.join(' '));
 for (const sel of ['.hdlv2-detail-status-pill', '.hdlv2-redflag-chip', '.hdlv2-inline-badge', '.hdlv2-progress-next-chip']) {
   const r = rule(sel);
   check('d3 ' + sel + ': radius 12px, 11px / 600, upper case', /border-radius\s*:\s*12px/.test(r) && /font-size\s*:\s*11px/.test(r) && /font-weight\s*:\s*600/.test(r) && /text-transform\s*:\s*uppercase/.test(r), r.slice(0, 160));

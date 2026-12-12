@@ -5140,6 +5140,9 @@
       '.hdlv2-aq-btn-consult:hover { background:#004F59; color:#fff; }',
       // Plan 87 — DESIGN.md's focus ring on every button this screen styles.
       '.hdlv2-aq-btn:focus-visible, .hdlv2-dl-btn:focus-visible, .hdlv2-fn-btn:focus-visible, .hdlv2-release-why-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
+      // Plan 87 T7 keyboard pass: the record's tabs, the row's icon buttons and the box's link and toggle showed no ring
+      // (the site theme removes the browser's own). DESIGN.md's ring on each.
+      '.hdlv2-detail-tab:focus-visible, .hdlv2-aq-alllink:focus-visible, .hdlv2-aq-toggle:focus-visible, .hdlv2-expand-btn:focus-visible, .hdlv2-delete-client-btn:focus-visible, .client-row .action-icon-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
       '.hdlv2-aq-btn-attn { background:#fff; color:#dc2626; border:1px solid #fecaca; }',
       '.hdlv2-aq-btn-attn:hover { background:#fef2f2; border-color:#dc2626; }',
       '@media (max-width: 640px) {',
