@@ -40,12 +40,6 @@
     msgV2Client: null,    // P2 — client whose V2-sourced chat modal is open (drives email feed + skip_autolink)
   };
 
-  // v0.35.1 — How many pending leads we surface in the "What needs you
-  // today" action queue. Anything past this threshold collapses into a
-  // "+N more — review all" link that pops Client Tools on the Pending
-  // Leads tab. Keeps the banner from filling the whole viewport when
-  // there's a backlog (or a spam wave) of widget submissions.
-  var PENDING_LEADS_QUEUE_CAP = 3;
   // In-flight lock for queue-side actions, keyed on lead_id, to prevent
   // double-clicks while the request is mid-flight.
   var _queuePendingActioning = {};
@@ -1061,13 +1055,11 @@
       // the banner. The "+N more" footer pops Client Tools on the Pending
       // Leads tab via the existing #hdlv2-pending-leads hash deeplink.
       if (key === 'pending_leads') {
-        // v0.36.17 — was capped at PENDING_LEADS_QUEUE_CAP visible rows + a
+        // v0.36.17 — was capped at three visible rows + a
         // "+N more" pill linking to Client Tools. Practitioners reported the
         // pill destination was opaque ("don't want to click something I don't
         // know"). Show every pending lead inline instead — Confirm/Reject
         // each row drains the queue naturally, no extra navigation needed.
-        // PENDING_LEADS_QUEUE_CAP retained at file-scope for any future
-        // reintroduction but is no longer referenced.
         // v0.48.15 — tick boxes + "Confirm selected" (H7). Ticks for leads
         // that left the queue are dropped so the count stays honest.
         // v0.48.16 — shown only from state.bulkMin pending leads (10), with
@@ -1200,22 +1192,6 @@
           ask.then(function (ok) { if (ok) doQueuePendingAction(btn, action, leadId); });
         } else {
           doQueuePendingAction(btn, action, leadId);
-        }
-      });
-    });
-    // "+ N more" link → use the existing dashboard.js hash listener to
-    // open Client Tools on the Pending Leads tab. Letting the anchor's
-    // default href="#hdlv2-pending-leads" do its thing also works, but
-    // the listener relies on a hashchange event firing — adding the
-    // explicit click handler here makes it deterministic on browsers
-    // that suppress hashchange when the hash is already set.
-    state.actionQueueEl.querySelectorAll('[data-aq="open-pending-tab"]').forEach(function (a) {
-      a.addEventListener('click', function () {
-        // Force a hashchange even when the hash is already #hdlv2-pending-leads
-        // (Safari and some Chromium versions skip hashchange in that case).
-        if (window.location.hash === '#hdlv2-pending-leads') {
-          window.location.hash = '';
-          setTimeout(function () { window.location.hash = '#hdlv2-pending-leads'; }, 0);
         }
       });
     });
@@ -3549,27 +3525,6 @@
     });
   }
 
-  function loadTimeline(c, target) {
-    fetchTimeline(c).then(function (entries) {
-      var list = entries.slice(0, 15);
-      if (!list.length) {
-        target.innerHTML = '<div class="hdlv2-detail-empty">Timeline is empty.</div>';
-        return;
-      }
-      var html = '<ul class="hdlv2-timeline-list">';
-      list.forEach(function (e) {
-        html += '<li class="hdlv2-timeline-item">'
-          + '<div class="hdlv2-timeline-meta"><span class="hdlv2-timeline-type">' + esc((e.type || e.entry_type) || '') + '</span> · ' + esc(formatDate(e.date || e.created_at)) + '</div>'
-          + '<div class="hdlv2-timeline-summary">' + esc(e.summary || e.title || '') + '</div>'
-          + '</li>';
-      });
-      html += '</ul>';
-      target.innerHTML = html;
-    }).catch(function () {
-      target.innerHTML = '<div class="hdlv2-detail-empty">Couldn\u2019t load timeline.</div>';
-    });
-  }
-
   function loadConsultation(c, target) {
     // W11 — automation-tier branch. Flag check + tier check.
     // loadAutoConsultation handles BOTH the read-only "Self-reported data"
@@ -5018,7 +4973,6 @@
       '.hdlv2-detail-tabs { display:flex; gap:2px; border-bottom: 2px solid #e4e6ea; margin-bottom: 16px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; }',
       '.hdlv2-detail-tab { appearance:none; background:transparent; border:none; border-bottom: 2px solid transparent; margin-bottom:-2px; padding:8px 16px; font: 500 13px/1.4 Inter, -apple-system, sans-serif; color:#2c3e50; cursor:pointer; white-space:nowrap; transition:all 0.15s; }',
       '.hdlv2-detail-tab:hover { color:#3d8da0; }',
-      '.hdlv2-detail-tab.active { color:#3d8da0; border-bottom-color:#3d8da0; }',
       '.hdlv2-detail-content { min-height: 120px; font-size: 13px; line-height: 1.6; color: #2c3e50; }',
       '.hdlv2-paid-form-block { margin-top: 16px; }',
       '.hdlv2-detail-empty { padding: 24px; text-align: center; color: #888; font-size: 13px; }',
@@ -5080,17 +5034,14 @@
       '.hdlv2-wfp-dash .fp-adherence-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; }',
       // v0.24.9 — dead CSS removed. .hdlv2-fp-week, .hdlv2-fp-targets,
       // .hdlv2-fp-adh were used by the legacy loadFlightPlan summary
-      // renderer that v0.24.5 replaced with a full-grid mount. Kept the
-      // .hdlv2-fp-identity + .hdlv2-fp-block-label rules below — they are
-      // still consumed by loadStage1, loadStage2, loadStage3.
-      '.hdlv2-fp-identity { padding: 10px 14px; background: #fff; border-radius: 8px; font-style: italic; color: #2c3e50; margin-bottom: 14px; font-size: 14px; font-weight: 500; line-height: 1.5; }',
+      // renderer that v0.24.5 replaced with a full-grid mount. The
+      // .hdlv2-fp-block-label rule below is still used by loadStage1 and
+      // loadStage3 (plan 87 removed the unused .hdlv2-fp-identity).
       '.hdlv2-fp-block-label { font-size: 11px; font-weight: 600; color: #2c3e50; text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 6px; }',
-      '.hdlv2-checkin-list, .hdlv2-timeline-list { list-style: none; margin: 0; padding: 0; }',
-      '.hdlv2-checkin-item, .hdlv2-timeline-item { padding: 12px 0; border-bottom: 1px solid #e4e6ea; }',
-      '.hdlv2-checkin-item:last-child, .hdlv2-timeline-item:last-child { border-bottom: none; }',
-      '.hdlv2-checkin-date, .hdlv2-timeline-meta { font-size: 10px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }',
-      '.hdlv2-timeline-type { color: #3d8da0; font-weight: 600; }',
-      '.hdlv2-consult-card { max-width: 540px; padding: 18px 20px; background: #fff; border: 1px solid #e4e6ea; border-radius: 10px; }',
+      '.hdlv2-checkin-list { list-style: none; margin: 0; padding: 0; }',
+      '.hdlv2-checkin-item { padding: 12px 0; border-bottom: 1px solid #e4e6ea; }',
+      '.hdlv2-checkin-item:last-child { border-bottom: none; }',
+      '.hdlv2-checkin-date { font-size: 10px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }',
       // B8 — the wordy <p> is gone; the one load-bearing fact (edit-as-reset)
       // survives as a 6-word caption under the button.
       '.hdlv2-consult-caption { margin-top: 8px; font-size: 11px; color: #2c3e50; font-family: Inter, -apple-system, sans-serif; }',
@@ -5117,8 +5068,6 @@
       // for the Stage 1 Bio Age estimate card). Smaller weight + neutral tone
       // so the headline value stays dominant.
       '.hdlv2-st-stat small { display:block; margin-top:3px; font-size:10px; color:#888; text-transform:none; letter-spacing:0; font-weight:500; font-family: Inter, sans-serif; }',
-      '.hdlv2-st-gauge { text-align:center; margin: 0 0 14px; padding: 8px; background: #fff; border: 1px solid #e4e6ea; border-radius: 10px; }',
-      '.hdlv2-st-gauge img { max-width: 320px; max-height: 200px; height: auto; display: inline-block; }',
       // v0.24.2 — !important + padding-left:0 + list-style on <li> to defeat
       // Divi/V1 dashboard CSS that re-applies list-style: disc with higher
       // specificity, which produced double-bullets (teal pseudo + black disc).
@@ -5138,14 +5087,7 @@
       '.hdlv2-st-list li > span.sev-high { color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-st-list li > span.sev-mid { color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-st-list li > span.sev-low { color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
-      '.hdlv2-st-bullets { list-style:none !important; padding-left:0 !important; margin:0 0 8px !important; font-family: Inter, -apple-system, sans-serif; }',
-      '.hdlv2-st-bullets li { list-style:none !important; padding:5px 0 5px 18px; position:relative; font-size:13px; color:#2c3e50; line-height:1.5; }',
-      '.hdlv2-st-bullets li::marker { content:none !important; }',
-      '.hdlv2-st-bullets li::before { content:""; position:absolute; left:4px; top:11px; width:6px; height:6px; border-radius:50%; background:#3d8da0; }',
-      '.hdlv2-st-quote { padding:10px 14px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; font-size:13px; color:#2c3e50; line-height:1.55; }',
-      '.hdlv2-st-scores { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:5px; }',
       '.hdlv2-st-score { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; font-size:12px; color:#2c3e50; }',
-      '.hdlv2-st-score-pill { display:inline-block; min-width:24px; padding:1px 8px; background:#fff; border:1px solid #3d8da0; border-radius:6px; color:#004F59; font-family: Inter, -apple-system, sans-serif; font-weight:700; font-size:12px; text-align:center; }',
       '.hdlv2-progress-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #3d8da0; margin: 0 0 4px; }',
       '.hdlv2-progress-headline { font-size: 13px; color: #2c3e50; margin: 0 0 14px; line-height: 1.55; max-width: 760px; }',
       '.hdlv2-progress-chart-wrap { position: relative; height: 240px; background: #fafbfc; border: 1px solid #e4e6ea; border-radius: 10px; padding: 12px 8px 8px; }',
@@ -5154,13 +5096,6 @@
       '.hdlv2-progress-legend .sw-adh { background:#3d8da0; }',
       '.hdlv2-progress-legend .sw-rate { background:#d97706; }',
       '.hdlv2-progress-legend .sw-rate.dashed { background-image: linear-gradient(to right, #d97706 50%, transparent 50%); background-size: 6px 3px; background-color: transparent; }',
-      '.hdlv2-progress-early { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:6px 18px; max-width:760px; }',
-      '.hdlv2-progress-early-row { display:flex; align-items:flex-start; gap:18px; padding:14px 0; border-bottom:1px solid #e4e6ea; }',
-      '.hdlv2-progress-early-row:last-child { border-bottom:none; }',
-      '.hdlv2-progress-early-label { flex:0 0 200px; font-size:11px; font-weight:600; color:#2c3e50; text-transform:uppercase; letter-spacing:0.06em; padding-top:2px; }',
-      '.hdlv2-progress-early-value { flex:1; font-size:14px; color:#2c3e50; line-height:1.5; }',
-      '.hdlv2-progress-early-meta { color:#888; font-size:12px; }',
-      '@media (max-width: 640px) { .hdlv2-progress-early-row { flex-direction:column; gap:4px; } .hdlv2-progress-early-label { flex:none; } }',
       '.hdlv2-v2-only-row td.client-name::after { content: "  V2 only"; font-size: 10px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; }',
       '.hdlv2-action-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 18px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; margin:0 0 16px; flex-wrap:wrap; }',
       '.hdlv2-action-banner-text { flex:1; min-width:220px; }',
@@ -5250,8 +5185,6 @@
       // B11.1 — in the Flight Notes tab card, size the button like the other
       // Download PDF pills (.hdlv2-detail-deeplink metrics + solid-fill
       // hover). Icon + loading ring use currentColor → invert correctly.
-      '.hdlv2-consult-card .hdlv2-fn-btn { height:auto; padding:8px 16px 8px 13px; border-radius:24px; font: 500 13px/1 Inter, -apple-system, sans-serif; letter-spacing:0; margin-top:14px; transition: all 0.15s; }',
-      '.hdlv2-consult-card .hdlv2-fn-btn:hover:not(:disabled) { background:#3d8da0; color:#fff; }',
       '.hdlv2-fn-btn:hover { background:#f8f9fb; }',
       '.hdlv2-fn-btn:disabled { cursor:default; opacity:0.85; }',
       // v0.46.51 — Flight Notes button inside the document card: solid teal
@@ -5511,13 +5444,6 @@
     if (days < 7) return days + ' days ago';
     if (days < 30) return Math.floor(days / 7) + ' weeks ago';
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  }
-
-  function formatDateLabel(ts) {
-    if (!ts) return '';
-    var d = new Date(String(ts).replace(' ', 'T'));
-    if (isNaN(d.getTime())) return String(ts);
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   }
 
   function parseJSON(s) {
