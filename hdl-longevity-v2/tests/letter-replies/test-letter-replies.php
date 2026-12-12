@@ -62,6 +62,11 @@ if ( $has ) {
     $r7 = reply_lines( HDLV2_Email_Templates::client_headers( 7 ) );
     check( 'a name with a quote, a backslash and a line break: one header line, one address, nothing added', 1 === count( $r7 ) && one_address( $r7[0] ) && false === strpbrk( $r7[0], "\r\n" ) && 1 === substr_count( $r7[0], '<' ) );
     check( 'that name keeps its words, quote and backslash escaped', 'Reply-To: "Q \\"Quote\\" \\\\ Name Bcc: spy@evil.test" <q@example.test>' === ( $r7[0] ?? '' ) );
+    // wp_mail splits a Reply-To line on every comma, inside quotes too (pluggable.php, WordPress 6.9.4), so a
+    // comma in the name would make a second Reply-To out of "x@evil.test" and cut the name.
+    $GLOBALS['users'][8] = array( 'c@example.test', 'Smith, Jones, x@evil.test, Co', array( 'um_practitioner' ) );
+    $r8 = reply_lines( HDLV2_Email_Templates::client_headers( 8 ) );
+    check( 'a name with commas: wp_mail reads one piece, one address, the practitioner\'s', 1 === count( explode( ',', $r8[0] ?? ',' ) ) && 'Reply-To: "Smith Jones x@evil.test Co" <c@example.test>' === ( $r8[0] ?? '' ) );
 
     $letters = array(
         'why_gate_released'       => array( 'client_name' => 'Ivy Moss', 'client_email' => 'ivy@example.test', 'practitioner_id' => 3, 'stage3_url' => 'https://example.test/a' ),
@@ -103,6 +108,8 @@ $sites = array(
 foreach ( $sites as $s ) {
     check( 'client letter in ' . basename( $s[0] ) . ' passes its practitioner to client_headers()', 1 === preg_match( $s[1], $src( $s[0] ) ) );
 }
+// The Timeline letters read $owner->practitioner_user_id: the owner row must select it (the suite's stub returns whole rows).
+check( 'timeline-links: the owner row read before the consent letters selects practitioner_user_id', 1 === preg_match( '/SELECT id, client_name, client_email, token, practitioner_user_id FROM \{\$wpdb->prefix\}hdlv2_form_progress WHERE id = %d AND deleted_at IS NULL/', $src( 'sprint-2c/class-hdlv2-timeline-links.php' ) ) );
 
 echo "\n(b) no practitioner: the Final Report letter invites no reply\n";
 $with    = HDLV2_Email_Templates::final_report_ready_client( array( 'client_name' => 'Ivy Moss', 'client_email' => 'ivy@example.test', 'practitioner_id' => 3, 'report_url' => 'https://example.test/r' ) );
