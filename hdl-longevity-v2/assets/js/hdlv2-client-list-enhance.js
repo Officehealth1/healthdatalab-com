@@ -433,7 +433,6 @@
       + '.hdlv2-aq-banner .hdlv2-aq-group{border-radius:8px;padding:10px 12px;margin-bottom:8px;}'
       + '.hdlv2-aq-banner .hdlv2-aq-group-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#2c3e50;margin-bottom:6px;}'
       // v0.21.0 — themed status dots replacing emoji semaphores.
-      + '.hdlv2-aq-banner .hdlv2-aq-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px rgba(255,255,255,.5) inset;}'
       + '.hdlv2-aq-banner .hdlv2-aq-count{margin-left:auto;background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;color:#2c3e50;}'
       + '.hdlv2-aq-banner .hdlv2-aq-list{list-style:none;padding:0;margin:0;}'
       + '.hdlv2-aq-banner .hdlv2-aq-item{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:13px;}'
@@ -444,10 +443,9 @@
       // background:var(--hdl-btn-c); color:#fff without the classic
       // currentColor self-reference bug (background:currentColor re-reads the
       // new hover color:#fff → white-on-white, unreadable).
-      + '.hdlv2-aq-banner .hdlv2-aq-btn{--hdl-btn-c:#3d8da0;display:inline-block;padding:6px 14px;border-radius:999px;border:1px solid var(--hdl-btn-c);background:#fff;color:var(--hdl-btn-c);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .15s ease,color .15s ease;}'
-            + '.hdlv2-aq-banner .hdlv2-aq-btn-attn{--hdl-btn-c:#dc2626;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-btn:hover{background:var(--hdl-btn-c);color:#fff;}'
-      + '.hdlv2-aq-banner .hdlv2-aq-btn:hover *{color:#fff;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-btn{--hdl-btn-c:#3d8da0;display:inline-block;padding:10px 20px;border-radius:8px;border:1px solid #e4e6ea;background:#fff;color:var(--hdl-btn-c);font-size:14px;font-weight:500;line-height:1.2;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-btn-attn{--hdl-btn-c:#dc2626;border-color:#fecaca;}'
+      + '.hdlv2-aq-banner .hdlv2-aq-btn:hover{background:#f8f9fb;border-color:var(--hdl-btn-c);}'
       + '.hdlv2-aq-banner .hdlv2-aq-empty{font-size:13px;color:#888;padding:6px 0;}'
       + '@media (max-width:640px){.hdlv2-aq-banner{margin:12px;padding:14px;}.hdlv2-aq-banner .hdlv2-aq-item{flex-wrap:wrap;}.hdlv2-aq-banner .hdlv2-aq-item-name{min-width:0;}.hdlv2-aq-banner .hdlv2-aq-item-action{margin-left:0;margin-top:6px;width:100%;}}';
     document.head.appendChild(s);
@@ -999,12 +997,12 @@
       // section so the practitioner can scan the queue by where each
       // client is in the journey. "Needs attention" stays unprefixed
       // because it can fire at any stage.
-      pending_leads:    { dot: '#3d8da0', label: 'Stage 1: New widget submissions',       items: [], action: 'lead_action',  cls: 'pending' },
-      release_why:      { dot: '#d97706', label: rn('paid', 'Full Report') + ' · WHY: ready to open the form',   items: [], action: 'release',      cls: 'release' },
-      awaiting_consult: { dot: '#3b82f6', label: rn('paid', 'Full Report') + ' · form: ready to record consultation', items: [], action: 'open_consult', cls: 'consult' },
-      needs_attention:  { dot: '#dc2626', label: 'Needs attention',                              items: [], action: 'view_timeline', cls: 'attn' },
+      pending_leads:    { label: 'Stage 1: New widget submissions',       items: [], action: 'lead_action',  cls: 'pending' },
+      release_why:      { label: rn('paid', 'Full Report') + ' · WHY: ready to open the form',   items: [], action: 'release',      cls: 'release' },
+      awaiting_consult: { label: rn('paid', 'Full Report') + ' · form: ready to record consultation', items: [], action: 'open_consult', cls: 'consult' },
+      needs_attention:  { label: 'Needs attention',                              items: [], action: 'view_timeline', cls: 'attn' },
       // v0.49.02 (plan 14 fix C8) — a six-week block that waits for the practitioner (server flag, switch on only).
-      fc_review:        { dot: '#3d8da0', label: 'Six-week Flight Plan',                         items: [], action: 'fc_review',     cls: 'fc' },
+      fc_review:        { label: 'Six-week Flight Plan',                         items: [], action: 'fc_review',     cls: 'fc' },
     };
     // v0.49.24 (plan 82, Story 4) — the record names the paid report's tab, not "WHY" and "Form".
     if (CFG.record_journey) {
@@ -1082,7 +1080,7 @@
         if (bulkOn) ownLeads.forEach(function (lead) { liveIds[lead.id] = true; });
         Object.keys(_selectedLeads).forEach(function (id) { if (!liveIds[id]) delete _selectedLeads[id]; });
         html += '<div class="hdlv2-aq-group hdlv2-aq-group-' + g.cls + '">'
-          +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-dot" style="background:' + g.dot + '"></span><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span>'
+          +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span>'
           +     (bulkOn ? '<span class="hdlv2-aq-bulk">' + bulkBarHtml(ownLeads.length) + '</span>' : '')
           +   '</div>'
           +   '<ul class="hdlv2-aq-list">';
@@ -1094,7 +1092,7 @@
       }
 
       html += '<div class="hdlv2-aq-group hdlv2-aq-group-' + g.cls + '">'
-        +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-dot" style="background:' + g.dot + '"></span><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span></div>'
+        +   '<div class="hdlv2-aq-group-head"><span class="hdlv2-aq-group-label">' + esc(g.label) + '</span><span class="hdlv2-aq-count">' + g.items.length + '</span></div>'
         +   '<ul class="hdlv2-aq-list">';
       g.items.forEach(function (c) {
         var btn = renderActionQueueButton(g.action, c);
@@ -1154,8 +1152,8 @@
       +   '</div>'
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
       +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + attrEsc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + attrEsc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + attrEsc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#2c3e50;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + attrEsc(lead.id) + '" title="Send the client their next-step magic link">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + attrEsc(lead.id) + '" title="Silently drop without emailing">Reject</button>'
       +   '</div>'
       +   '<div class="hdlv2-aq-lead-detail"' + (isOpen ? '' : ' hidden') + '>' + buildPendingLeadDetailHTML(lead) + '</div>'
       + '</li>';
@@ -4855,7 +4853,7 @@
     var s = document.createElement('style');
     s.id = 'hdlv2-client-enhance-css';
     s.textContent = [
-      '.hdlv2-inline-badge { display:inline-flex; align-items:center; padding:3px 9px; margin-left:6px; border-radius:24px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; vertical-align:middle; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-inline-badge { display:inline-flex; align-items:center; padding:3px 8px; margin-left:6px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; vertical-align:middle; font-family: Inter, -apple-system, sans-serif; }',
       '.hdlv2-expand-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid #e4e6ea; border-radius:50%; background:#fff; color:#888; cursor:pointer; margin-left:6px; padding:0; transition:all 0.15s ease; vertical-align:middle; }',
       '.hdlv2-expand-btn:hover { border-color:#3d8da0; color:#3d8da0; background:rgba(61,141,160,0.06); }',
       // v0.41.14 — animated trash icon ported from itshover.com/icons/trash-icon
@@ -4927,22 +4925,22 @@
       // top "New widget submissions" strip (the F3 main-list group was REMOVED to
       // kill the duplicate). The .hdlv2-pending-detail*/*-kv rules below are reused
       // verbatim by the strip panel. HDL brand tokens throughout.
-      '.hdlv2-aq-btn-pending-details { padding:5px 11px; font-size:12px; border:1px solid #e4e6ea; background:#f8f9fb; color:#004F59; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
+      '.hdlv2-aq-btn-pending-details { padding:10px 20px; font-size:14px; border:1px solid #e4e6ea; background:#fff; color:#3d8da0; border-radius:8px; cursor:pointer; font-weight:500; font-family:inherit; line-height:1.2; }',
       '.hdlv2-aq-btn-pending-details:hover { border-color:#3d8da0; background:#f8f9fb; }',
       // v0.48.15 — bulk Confirm in the pending-leads group head (H7).
       '.hdlv2-aq-bulk { margin-left:auto; display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; }',
       '.hdlv2-aq-selectall, .hdlv2-aq-check-label { display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-weight:500; color:#2c3e50; }',
       '.hdlv2-aq-check-label { font-weight:inherit; color:inherit; }',
       '.hdlv2-aq-selectall input, .hdlv2-aq-check { width:16px; height:16px; margin:0; accent-color:#3d8da0; cursor:pointer; }',
-      '.hdlv2-aq-btn-bulk { padding:5px 11px; font-size:12px; border:1px solid #3d8da0; background:#3d8da0; color:#fff; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
+      '.hdlv2-aq-btn-bulk { padding:10px 20px; font-size:14px; border:1px solid #3d8da0; background:#3d8da0; color:#fff; border-radius:8px; cursor:pointer; font-weight:500; font-family:inherit; line-height:1.2; }',
       '.hdlv2-aq-btn-bulk:disabled { opacity:0.5; cursor:default; }',
       // v0.49.00 (plan 14 A4) — the Timeline grant control under the client's tiles.
       '.hdlv2-tl-grant { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0 16px; font-family: Inter, -apple-system, sans-serif; }',
       '.hdlv2-tl-grant-line { margin:0; font-size:13px; color:#2c3e50; }',
       '.hdlv2-tl-grant-ask { display:inline-flex; flex-wrap:wrap; gap:8px; }',
-      '.hdlv2-tl-grant-btn { min-height:32px; padding:6px 14px; font-size:13px; border:1px solid #3d8da0; background:#fff; color:#3d8da0; border-radius:999px; cursor:pointer; font-weight:600; font-family:inherit; line-height:1.3; }',
+      '.hdlv2-tl-grant-btn { padding:10px 20px; font-size:14px; border:1px solid #e4e6ea; background:#fff; color:#3d8da0; border-radius:8px; cursor:pointer; font-weight:500; font-family:inherit; line-height:1.2; }',
       '.hdlv2-tl-grant-btn:hover { border-color:#004F59; color:#004F59; }',
-      '.hdlv2-tl-grant-btn.is-yes { background:#3d8da0; color:#fff; }',
+      '.hdlv2-tl-grant-btn.is-yes { background:#3d8da0; border-color:#3d8da0; color:#fff; }',
       '.hdlv2-tl-grant-btn.is-yes:hover { background:#004F59; border-color:#004F59; color:#fff; }',
       '.hdlv2-tl-grant-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
       '.hdlv2-tl-grant-btn:disabled { opacity:0.5; cursor:default; }',
@@ -4954,6 +4952,10 @@
       // v0.48.16 — Reject selected / Cancel wear the single Reject's colours; the inline question line.
       // Scoped under the banner: its outline-pill rule (.hdlv2-aq-banner .hdlv2-aq-btn) is more specific than a bare class.
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk { background:#3d8da0; color:#fff; border-color:#3d8da0; }',
+      // Plan 87 — the lead row's Confirm / Upgrade is the primary button, Reject the secondary (was inline styles).
+      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-pending-confirm { background:#3d8da0; color:#fff; border-color:#3d8da0; }',
+      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-pending-confirm:hover:not(:disabled) { background:#004F59; border-color:#004F59; color:#fff; }',
+      '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-pending-reject { color:#2c3e50; }',
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk:hover:not(:disabled) { background:#004F59; border-color:#004F59; color:#fff; }',
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk.hdlv2-aq-btn-pending-reject { border-color:#e4e6ea; background:#fff; color:#2c3e50; }',
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-aq-btn-bulk.hdlv2-aq-btn-pending-reject:hover:not(:disabled) { background:#f8f9fb; border-color:#888; color:#2c3e50; }',
@@ -4983,7 +4985,7 @@
       '@media (max-width:640px) { .hdlv2-aq-lead-detail .hdlv2-pending-detail { padding:12px 4px 8px; } .hdlv2-aq-lead-detail .hdlv2-pending-detail-sub + .hdlv2-pending-detail-grid { grid-template-columns:1fr; } }',
       '.hdlv2-pending-detail { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding:18px 24px 20px; color:#2c3e50; }',
       '.hdlv2-pending-detail-note { font-size:12px; color:#2c3e50; background:#f8f9fb; border:1px solid #e4e6ea; border-radius:8px; padding:9px 12px; margin-bottom:14px; }',
-      '.hdlv2-pending-detail-sub { font:600 12px/1 Poppins, Inter, sans-serif; color:#004F59; text-transform:uppercase; letter-spacing:.04em; margin:6px 0 8px; }',
+      '.hdlv2-pending-detail-sub { font:600 12px/1 Inter, -apple-system, sans-serif; color:#004F59; text-transform:uppercase; letter-spacing:.04em; margin:6px 0 8px; }',
       '.hdlv2-pending-detail-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px 18px; margin-bottom:12px; }',
       '.hdlv2-pending-kv { display:flex; flex-direction:column; gap:2px; }',
       '.hdlv2-pending-kv-k { font-size:11px; color:#888; }',
@@ -4997,7 +4999,7 @@
       '.client-row.hdlv2-row-active > td:first-child { font-weight:600; }',
       '.hdlv2-detail-panel { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding: 22px 28px 24px; color: #2c3e50; position: sticky; left: 0; box-sizing: border-box; }',
       '.hdlv2-detail-head { display:flex; align-items:baseline; gap:10px; margin-bottom:14px; flex-wrap:wrap; }',
-      '.hdlv2-detail-head strong { font-family: Poppins, Inter, sans-serif; font-size:15px; color:#2c3e50; }',
+      '.hdlv2-detail-head strong { font-family: Inter, -apple-system, sans-serif; font-size:15px; color:#2c3e50; }',
       '.hdlv2-detail-email { font-size:12px; color:#888; }',
       '.hdlv2-detail-tabs { display:flex; gap:2px; border-bottom: 2px solid #e4e6ea; margin-bottom: 16px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; }',
       '.hdlv2-detail-tab { appearance:none; background:transparent; border:none; border-bottom: 2px solid transparent; margin-bottom:-2px; padding:8px 16px; font: 500 13px/1.4 Inter, -apple-system, sans-serif; color:#2c3e50; cursor:pointer; white-space:nowrap; transition:all 0.15s; }',
@@ -5028,9 +5030,9 @@
       '.hdlv2-dl-doc--stack { margin-top:16px; }',
       '.hdlv2-dl-doc-ico { width:42px; height:42px; border-radius:10px; background:#f8f9fb; color:#004F59; display:flex; align-items:center; justify-content:center; flex:0 0 42px; }',
       '.hdlv2-dl-doc-body { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 200px; }',
-      '.hdlv2-dl-doc-title { font-family: Poppins, Inter, sans-serif; font-size:14.5px; font-weight:600; color:#2c3e50; }',
+      '.hdlv2-dl-doc-title { font-family: Inter, -apple-system, sans-serif; font-size:14.5px; font-weight:600; color:#2c3e50; }',
       '.hdlv2-dl-doc-meta { font-size:12px; color:#2c3e50; line-height:1.5; }',
-      '.hdlv2-dl-btn { display:inline-flex; align-items:center; gap:7px; padding:10px 18px; border-radius:24px; background:#3d8da0; border:1px solid #3d8da0; color:#fff; text-decoration:none; font: 600 13px/1 Inter, -apple-system, sans-serif; transition: background .15s, border-color .15s; flex:0 0 auto; }',
+      '.hdlv2-dl-btn { display:inline-flex; align-items:center; gap:7px; padding:10px 20px; border-radius:8px; background:#3d8da0; border:1px solid #3d8da0; color:#fff; text-decoration:none; font-size:14px; font-weight:500; font: 500 14px/1.2 Inter, -apple-system, sans-serif; transition: background .15s, border-color .15s; flex:0 0 auto; }',
       '.hdlv2-dl-btn:hover { background:#004F59; border-color:#004F59; color:#fff; }',
       '.hdlv2-dl-btn .hdlv2-fn-ico { width:15px; height:15px; flex:0 0 15px; }',
       '.hdlv2-dl-btn:hover .fn-ico-stem, .hdlv2-dl-btn:hover .fn-ico-head { animation: hdlv2-fn-bounce 0.7s ease infinite; }',
@@ -5054,13 +5056,13 @@
       '.hdlv2-wfp-dash .fp-btn { padding:9px 18px; }',
       '.hdlv2-wfp-dash .fp-section-header { font:600 12px/1.4 Inter, sans-serif; letter-spacing:.04em; text-transform:uppercase; color:#3d8da0; }',
       '.hdlv2-wfp-dash .fp-transfer-box { background:#fff; border:1px solid #e4e6ea; border-radius:12px; }',
-      '.hdlv2-wfp-dash .fp-transfer-title { font-family:Poppins, Inter, sans-serif; font-weight:600; color:#2c3e50; }',
+      '.hdlv2-wfp-dash .fp-transfer-title { font-family: Inter, -apple-system, sans-serif; font-weight:600; color:#2c3e50; }',
       '.hdlv2-wfp-dash .fp-btn { border-radius:24px; font:600 13px/1 Inter, -apple-system, sans-serif; }',
       '.hdlv2-wfp-dash .fp-btn-primary { background:#3d8da0; border:1px solid #3d8da0; color:#fff; }',
       '.hdlv2-wfp-dash .fp-btn-primary:hover { background:#004F59; border-color:#004F59; }',
       '.hdlv2-wfp-dash .fp-btn-secondary, .hdlv2-wfp-dash .fp-btn-outline { background:#fff; border:1px solid #3d8da0; color:#3d8da0; }',
       '.hdlv2-wfp-dash .fp-btn-secondary:hover, .hdlv2-wfp-dash .fp-btn-outline:hover { background:#f8f9fb; }',
-      '.hdlv2-wfp-dash .fp-identity-statement { background:#f8f9fb; border-radius:8px; font-family:Poppins, Inter, sans-serif; }',
+      '.hdlv2-wfp-dash .fp-identity-statement { background:#f8f9fb; border-radius:8px; font-family: Inter, -apple-system, sans-serif; }',
       '.hdlv2-wfp-dash .fp-adherence-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; }',
       // v0.24.9 — dead CSS removed. .hdlv2-fp-week, .hdlv2-fp-targets,
       // .hdlv2-fp-adh were used by the legacy loadFlightPlan summary
@@ -5129,7 +5131,7 @@
       '.hdlv2-st-quote { padding:10px 14px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; font-size:13px; color:#2c3e50; line-height:1.55; }',
       '.hdlv2-st-scores { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:5px; }',
       '.hdlv2-st-score { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; font-size:12px; color:#2c3e50; }',
-      '.hdlv2-st-score-pill { display:inline-block; min-width:24px; padding:1px 8px; background:#fff; border:1px solid #3d8da0; border-radius:6px; color:#004F59; font-family: Poppins, Inter, sans-serif; font-weight:700; font-size:12px; text-align:center; }',
+      '.hdlv2-st-score-pill { display:inline-block; min-width:24px; padding:1px 8px; background:#fff; border:1px solid #3d8da0; border-radius:6px; color:#004F59; font-family: Inter, -apple-system, sans-serif; font-weight:700; font-size:12px; text-align:center; }',
       '.hdlv2-progress-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #3d8da0; margin: 0 0 4px; }',
       '.hdlv2-progress-headline { font-size: 13px; color: #2c3e50; margin: 0 0 14px; line-height: 1.55; max-width: 760px; }',
       '.hdlv2-progress-chart-wrap { position: relative; height: 240px; background: #fafbfc; border: 1px solid #e4e6ea; border-radius: 10px; padding: 12px 8px 8px; }',
@@ -5148,10 +5150,10 @@
       '.hdlv2-v2-only-row td.client-name::after { content: "  V2 only"; font-size: 10px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; }',
       '.hdlv2-action-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 18px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; margin:0 0 16px; flex-wrap:wrap; }',
       '.hdlv2-action-banner-text { flex:1; min-width:220px; }',
-      '.hdlv2-action-banner-text strong { display:block; font-family: Poppins, Inter, sans-serif; font-size: 14px; color:#2c3e50; margin-bottom:2px; }',
+      '.hdlv2-action-banner-text strong { display:block; font-family: Inter, -apple-system, sans-serif; font-size: 14px; color:#2c3e50; margin-bottom:2px; }',
       '.hdlv2-action-banner-text span { display:block; font-size:12px; color:#2c3e50; line-height:1.5; }',
-      '.hdlv2-release-why-btn { appearance:none; padding:10px 22px; border:none; border-radius:48px; background:#d97706; color:#fff; font: 600 13px/1 Inter, -apple-system, sans-serif; cursor:pointer; transition:all 0.15s; white-space:nowrap; }',
-      '.hdlv2-release-why-btn:hover:not(:disabled) { background:#004F59; transform: translateY(-1px); box-shadow:0 4px 12px rgba(217,119,6,0.3); }',
+      '.hdlv2-release-why-btn { appearance:none; padding:10px 20px; border:none; border-radius:8px; background:#3d8da0; color:#fff; font-size:14px; font-weight:500; font: 500 14px/1.2 Inter, -apple-system, sans-serif; cursor:pointer; transition:background .15s; white-space:nowrap; }',
+      '.hdlv2-release-why-btn:hover:not(:disabled) { background:#004F59; }',
       '.hdlv2-release-why-btn:disabled { opacity:0.6; cursor:not-allowed; }',
       '.hdlv2-release-pulse { animation: hdlv2-release-pulse 1.2s ease-in-out 3; }',
       '@keyframes hdlv2-release-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(217,119,6,0.5); } 50% { box-shadow: 0 0 0 10px rgba(217,119,6,0); } }',
@@ -5173,7 +5175,6 @@
       '.hdlv2-aq-group-consult { background:#eff6ff; border-color:#bfdbfe; }',
       '.hdlv2-aq-group-attn { background:#fef2f2; border-color:#fecaca; }',
       '.hdlv2-aq-group-head { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:600; color:#2c3e50; margin:0 0 10px; text-transform:uppercase; letter-spacing:0.04em; }',
-      '.hdlv2-aq-group-head .hdlv2-aq-dot { display:inline-block; width:10px; height:10px; border-radius:50%; flex:0 0 10px; box-shadow:0 0 0 2px rgba(255,255,255,.5) inset; }',
       '.hdlv2-aq-group-head .hdlv2-aq-group-label { flex:1; min-width:0; }',
       '.hdlv2-aq-count { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 8px; border-radius:11px; background:rgba(0,0,0,0.08); font-size:11px; font-weight:600; color:#2c3e50; }',
       '.hdlv2-aq-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }',
@@ -5182,12 +5183,14 @@
       '.hdlv2-aq-item-name { font-weight:600; font-size:14px; color:#2c3e50; min-width:140px; flex:0 0 auto; }',
       '.hdlv2-aq-item-meta { flex:1; font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-aq-item-action { flex:0 0 auto; }',
-      '.hdlv2-aq-btn { display:inline-flex; align-items:center; justify-content:center; padding:8px 16px; border:none; border-radius:24px; font: 600 12px/1 Inter, -apple-system, sans-serif; cursor:pointer; text-decoration:none; transition:all 0.15s; white-space:nowrap; }',
-      '.hdlv2-aq-btn-release { background:#d97706; color:#fff; }',
-      '.hdlv2-aq-btn-release:hover:not(:disabled) { background:#004F59; box-shadow:0 4px 12px rgba(217,119,6,0.3); transform:translateY(-1px); }',
+      '.hdlv2-aq-btn { display:inline-flex; align-items:center; justify-content:center; padding:10px 20px; border:none; border-radius:8px; font-size:14px; font-weight:500; font: 500 14px/1.2 Inter, -apple-system, sans-serif; cursor:pointer; text-decoration:none; transition:all 0.15s; white-space:nowrap; }',
+      '.hdlv2-aq-btn-release { background:#3d8da0; color:#fff; }',
+      '.hdlv2-aq-btn-release:hover:not(:disabled) { background:#004F59; }',
       '.hdlv2-aq-btn-release:disabled { opacity:0.6; cursor:not-allowed; }',
-      '.hdlv2-aq-btn-consult { background:#3b82f6; color:#fff; }',
-      '.hdlv2-aq-btn-consult:hover { background:#004F59; box-shadow:0 4px 12px rgba(59,130,246,0.3); transform:translateY(-1px); color:#fff; }',
+      '.hdlv2-aq-btn-consult { background:#3d8da0; color:#fff; }',
+      '.hdlv2-aq-btn-consult:hover { background:#004F59; color:#fff; }',
+      // Plan 87 — DESIGN.md's focus ring on every button this screen styles.
+      '.hdlv2-aq-btn:focus-visible, .hdlv2-dl-btn:focus-visible, .hdlv2-fn-btn:focus-visible, .hdlv2-release-why-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
       '.hdlv2-aq-btn-attn { background:#fff; color:#dc2626; border:1px solid #fecaca; }',
       '.hdlv2-aq-btn-attn:hover { background:#fef2f2; border-color:#dc2626; }',
       '@media (max-width: 640px) {',
@@ -5228,19 +5231,19 @@
       '.hdlv2-detail-head-id { display:flex; align-items:baseline; gap:10px; min-width:0; }',
       '.hdlv2-detail-head-id strong { font-family: Poppins, Inter, sans-serif; font-size:16px; font-weight:600; color:#2c3e50; }',
       '.hdlv2-detail-head-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }',
-      '.hdlv2-detail-status-pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:24px; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; white-space:nowrap; font-family: Inter, -apple-system, sans-serif; }',
-      '.hdlv2-fn-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 13px 0 10px; border-radius:999px; border:1px solid #3d8da0; background:#fff; color:#3d8da0; cursor:pointer; flex-shrink:0; font-family: Inter, -apple-system, sans-serif; font-size:11px; font-weight:600; letter-spacing:0.01em; transition:background .15s; }',
+      '.hdlv2-detail-status-pill { display:inline-flex; align-items:center; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; white-space:nowrap; font-family: Inter, -apple-system, sans-serif; }',
+      '.hdlv2-fn-btn { display:inline-flex; align-items:center; gap:6px; padding:10px 20px; border-radius:8px; border:1px solid #e4e6ea; background:#fff; color:#3d8da0; cursor:pointer; flex-shrink:0; font-family: Inter, -apple-system, sans-serif; font-size:14px; font-weight:500; line-height:1.2; transition:background .15s; }',
       // B11.1 — in the Flight Notes tab card, size the button like the other
       // Download PDF pills (.hdlv2-detail-deeplink metrics + solid-fill
       // hover). Icon + loading ring use currentColor → invert correctly.
       '.hdlv2-consult-card .hdlv2-fn-btn { height:auto; padding:8px 16px 8px 13px; border-radius:24px; font: 500 13px/1 Inter, -apple-system, sans-serif; letter-spacing:0; margin-top:14px; transition: all 0.15s; }',
       '.hdlv2-consult-card .hdlv2-fn-btn:hover:not(:disabled) { background:#3d8da0; color:#fff; }',
-      '.hdlv2-fn-btn:hover { background:rgba(61,141,160,0.08); }',
+      '.hdlv2-fn-btn:hover { background:#f8f9fb; }',
       '.hdlv2-fn-btn:disabled { cursor:default; opacity:0.85; }',
       // v0.46.51 — Flight Notes button inside the document card: solid teal
       // primary, matching .hdlv2-dl-btn exactly. Keeps the .hdlv2-fn-btn
       // loading machinery (content/skeleton swap). Placed after the base rules so the modifier wins.
-      '.hdlv2-fn-btn--solid { height:auto; padding:10px 18px; border-radius:24px; background:#3d8da0; border-color:#3d8da0; color:#fff; font: 600 13px/1 Inter, -apple-system, sans-serif; letter-spacing:0; gap:7px; transition: background .15s, border-color .15s; }',
+      '.hdlv2-fn-btn--solid { background:#3d8da0; border-color:#3d8da0; color:#fff; gap:7px; transition: background .15s, border-color .15s; }',
       '.hdlv2-fn-btn--solid:hover:not(:disabled) { background:#004F59; border-color:#004F59; color:#fff; }',
       '.hdlv2-fn-btn--solid .hdlv2-fn-ico { width:15px; height:15px; }',
       '.hdlv2-fn-content, .hdlv2-fn-loading { display:inline-flex; align-items:center; gap:6px; }',
@@ -5297,7 +5300,7 @@
       '.hdlv2-progress-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:18px; align-items:start; }',
       '@media (max-width: 900px) { .hdlv2-progress-grid { grid-template-columns:1fr; } }',
       '.hdlv2-progress-card { background:#fff; border:1px solid #e4e6ea; border-radius:12px; padding:16px 18px; }',
-      '.hdlv2-progress-card-title { font-family: Poppins, Inter, sans-serif; font-size:13px; font-weight:600; color:#2c3e50; margin:0 0 4px; display:flex; align-items:center; justify-content:space-between; gap:10px; }',
+      '.hdlv2-progress-card-title { font-family: Inter, -apple-system, sans-serif; font-size:13px; font-weight:600; color:#2c3e50; margin:0 0 4px; display:flex; align-items:center; justify-content:space-between; gap:10px; }',
       '.hdlv2-progress-card-meta { font-size:11px; color:#888; margin-bottom:12px; }',
       '.hdlv2-progress-metric-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }',
       '.hdlv2-metric-tile { padding:10px 11px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:8px; }',
@@ -5314,7 +5317,7 @@
       '.hdlv2-progress-next-outcome { margin-top:14px; padding-top:14px; border-top:1px solid #e4e6ea; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }',
       '.hdlv2-progress-next-text { font-size:12px; color:#2c3e50; }',
       '.hdlv2-progress-next-text strong { display:block; color:#2c3e50; font-weight:600; font-size:13px; margin-top:2px; }',
-      '.hdlv2-progress-next-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:#f8f9fb; border:1px solid #e4e6ea; font-size:11px; font-weight:600; color:#004F59; }',
+      '.hdlv2-progress-next-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:12px; background:#f8f9fb; border:1px solid #e4e6ea; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:#004F59; }',
       '.hdlv2-progress-hint { margin-top:14px; padding:10px 14px; background:#fafbfc; border:1px dashed #e4e6ea; border-radius:8px; font-size:12px; color:#2c3e50; display:flex; align-items:center; gap:10px; }',
       '.hdlv2-progress-hint svg { width:16px; height:16px; color:#3d8da0; flex:0 0 16px; }',
 
@@ -5357,7 +5360,7 @@
       '.hdlv2-score-group.is-stacked h4 { font-weight:700; color:#2c3e50; border-bottom-color:#e4e6ea; }',
       '.hdlv2-score-val { font-weight:600; color:#2c3e50; font-size:12px; text-align:right; overflow-wrap:anywhere; }',
       '.hdlv2-score-group { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:12px 14px; }',
-      '.hdlv2-score-group h4 { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid #e4e6ea; }',
+      '.hdlv2-score-group h4 { font-family: Inter, -apple-system, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid #e4e6ea; }',
       '.hdlv2-score-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:12px; color:#2c3e50; }',
       // v0.46.50 — the row\'s data is the client\'s actual answer (or the real
       // measured value for derived metrics), right-aligned like the kv rows
@@ -5368,19 +5371,19 @@
       '.hdlv2-score-answer.sev-high { color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-score-answer.sev-mid { color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-score-answer.sev-low { color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
-      '.hdlv2-score-pill { display:inline-block; min-width:36px; padding:2px 9px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; color:#2c3e50; font-family: Poppins, Inter, sans-serif; font-weight:700; font-size:11.5px; text-align:center; font-variant-numeric:tabular-nums; }',
+      '.hdlv2-score-pill { display:inline-block; min-width:36px; padding:2px 9px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; color:#2c3e50; font-family: Inter, -apple-system, sans-serif; font-weight:700; font-size:11.5px; text-align:center; font-variant-numeric:tabular-nums; }',
       '.hdlv2-score-pill.high { color:#2c3e50; border-color:#a7f3d0; background:#ecfdf5; }',
       '.hdlv2-score-pill.mid { color:#2c3e50; border-color:#fde68a; background:#fffbeb; }',
       '.hdlv2-score-pill.low { color:#2c3e50; border-color:#fecaca; background:#fef2f2; }',
       // v0.41.22 — "/5" suffix lives inside the pill; lighter weight and
       // slightly lower opacity so the digit reads as the primary value.
       '.hdlv2-score-pill-max { font-weight:500; opacity:0.6; margin-left:1px; }',
-      '.hdlv2-hb-section-h { font-family: Poppins, Inter, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:20px 0 10px; }',
+      '.hdlv2-hb-section-h { font-family: Inter, -apple-system, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:#2c3e50; margin:20px 0 10px; }',
       '.hdlv2-hb-note { display:inline-block; margin-left:8px; font-family: Inter, sans-serif; font-size:10.5px; font-weight:500; letter-spacing:0.02em; text-transform:none; color:#888; }',
       '.hdlv2-hb-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }',
       '@media (max-width: 820px) { .hdlv2-hb-grid { grid-template-columns:1fr; } }',
       '.hdlv2-hb-card { background:#fff; border:1px solid #e4e6ea; border-radius:10px; padding:12px 14px; }',
-      '.hdlv2-hb-card-head { display:flex; align-items:center; gap:7px; font-family: Poppins, Inter, sans-serif; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:#004F59; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e4e6ea; }',
+      '.hdlv2-hb-card-head { display:flex; align-items:center; gap:7px; font-family: Inter, -apple-system, sans-serif; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:#004F59; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e4e6ea; }',
       '.hdlv2-hb-card-head .ico { width:14px; height:14px; color:#3d8da0; flex:0 0 14px; }',
       '.hdlv2-hb-card p { margin:0; font-size:12.5px; color:#2c3e50; line-height:1.55; white-space:pre-wrap; }',
       '.hdlv2-hb-card.is-empty p { color:#888; font-style:italic; }',
@@ -5405,12 +5408,12 @@
       // Red-flag banner — own CSS, separate from hdlv2-action-banner.
       '.hdlv2-redflag-banner { padding:14px 16px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; margin:0 0 16px; }',
       '.hdlv2-redflag-banner[data-kind="failed"] { background:#fffbeb; border-color:#fde68a; }',
-      '.hdlv2-redflag-head { font-family: Poppins, Inter, sans-serif; font-size:14px; font-weight:700; color:#2c3e50; margin:0 0 8px; }',
+      '.hdlv2-redflag-head { font-family: Inter, -apple-system, sans-serif; font-size:14px; font-weight:700; color:#2c3e50; margin:0 0 8px; }',
       '.hdlv2-redflag-banner[data-kind="failed"] .hdlv2-redflag-head { color:#2c3e50; }',
       '.hdlv2-redflag-sub { font-family: Inter, -apple-system, sans-serif; font-size:12px; color:#2c3e50; line-height:1.5; }',
       '.hdlv2-redflag-item { display:flex; align-items:flex-start; gap:10px; padding:7px 0; border-top:1px solid rgba(220,38,38,0.10); }',
       '.hdlv2-redflag-item:first-of-type { border-top:none; }',
-      '.hdlv2-redflag-chip { flex:0 0 auto; display:inline-flex; align-items:center; padding:3px 9px; border-radius:24px; font-family: Inter, -apple-system, sans-serif; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; }',
+      '.hdlv2-redflag-chip { flex:0 0 auto; display:inline-flex; align-items:center; padding:3px 8px; border-radius:12px; font-family: Inter, -apple-system, sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap; }',
       '.hdlv2-redflag-chip.hard { color:#dc2626; background:#fff; border:1px solid #fecaca; }',
       '.hdlv2-redflag-chip.amber { color:#d97706; background:#fff; border:1px solid #fde68a; }',
       '.hdlv2-redflag-chip.pattern { color:#3b82f6; background:#fff; border:1px solid #bfdbfe; }',

@@ -196,6 +196,14 @@ class HDLV2_Practitioner_Dashboard {
         // Skeleton CSS for the detail tabs + flight-notes button, enqueued
         // directly so it never depends on which page registered hdlv2-flight-plan first.
         wp_enqueue_style( 'hdlv2-loading-css' );
+        // Plan 87 — Inter + Poppins web fonts, loaded the way the consultation page loads them (same handle, so a
+        // page with both gets one copy). DESIGN.md: Poppins for headings and large numbers, Inter for the rest.
+        wp_enqueue_style(
+            'hdlv2-draft-fonts',
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap',
+            array(),
+            null
+        );
         // v0.48.36 — the client's product tiles at the top of their panel (the tiles' own small
         // stylesheet, not the whole client dashboard one).
         $products_on = class_exists( 'HDLV2_Products' ) && HDLV2_Products::enabled();

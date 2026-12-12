@@ -82,7 +82,8 @@ for (const sel of ['.hdlv2-detail-status-pill', '.hdlv2-redflag-chip', '.hdlv2-i
   check('d3 ' + sel + ': radius 12px, 11px / 600, upper case', /border-radius\s*:\s*12px/.test(r) && /font-size\s*:\s*11px/.test(r) && /font-weight\s*:\s*600/.test(r) && /text-transform\s*:\s*uppercase/.test(r), r.slice(0, 160));
 }
 const v2badge = take(ENH, 'injectV2Badge');
-check('d4 the list\'s V2 status pill: radius 12px, 11px / 600 (set from code)', /12px/.test(v2badge) && /11px/.test(v2badge) && !/999px|24px/.test(v2badge));
+// d4 corrected during T3: the pill's size lives in .hdlv2-inline-badge (d3); the function sets only its triple.
+check('d4 the list\'s V2 status pill is .hdlv2-inline-badge with the status triple', /hdlv2-inline-badge/.test(v2badge) && /statusPillStyle\(c\)/.test(v2badge));
 check('d5 the queue heads carry no dot', !/hdlv2-aq-dot|border-radius:\s*50%[^']*'\s*\+\s*'[^']*background:\s*'\s*\+\s*g\.dot|g\.dot/.test(take(ENH, 'renderActionQueue')));
 
 console.log('(e) no browser popups');
