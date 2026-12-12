@@ -1934,6 +1934,7 @@
       var nx = document.getElementById(id + '-nav-next'); if (nx) nx.style.display = 'none';
       if (stepEl) stepEl.innerHTML = '<b>Safety</b>';
       contentEl.innerHTML = ackInfoHtml(cfg.safetyAck, SFX_SYMPTOMS, SFX_MH, id);
+      tell('hdlw:safety-check'); // plan 98: as the old step did, so the host page stops its "finish your questions" reminder
       if (contentEl.scrollIntoView) contentEl.scrollIntoView({ block: 'start' });
       document.getElementById(id + '-ack-go').addEventListener('click', function () { infoSeen = true; goTo(10); });
     }
