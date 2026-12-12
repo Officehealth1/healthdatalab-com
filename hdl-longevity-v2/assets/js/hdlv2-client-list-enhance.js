@@ -469,7 +469,7 @@
       + '<div class="hdlv2-aq-header" data-role="header">'
       +   '<h3 class="hdlv2-aq-title">What needs you today</h3>'
       +   '<span class="hdlv2-aq-header-count" data-role="header-count" hidden></span>'
-      +   '<a class="hdlv2-aq-alllink" href="' + esc(CFG.consultation_url || '#') + '">View all consultations &rarr;</a>'
+      +   '<a class="hdlv2-aq-alllink" href="' + attrEsc(CFG.consultation_url || '#') + '">View all consultations &rarr;</a>'
       // v0.49.24 (plan 82, Story 9) — no stamp and a skeleton until the first answer (updateFreshnessIndicator).
       +   '<div class="hdlv2-aq-freshness" data-role="freshness"></div>'
       +   '<button type="button" class="hdlv2-aq-toggle" data-role="toggle" aria-expanded="true" aria-controls="hdlv2-aq-body" title="Collapse">&#9662;</button>'
@@ -556,7 +556,7 @@
   function irisLogo(extra) {
     var src = CFG.iris_logo_url || '';
     if (!src) return '';
-    return '<img class="hdlv2-iris-logo' + (extra ? ' ' + extra : '') + '" src="' + esc(src) + '" alt="IrisMapper" decoding="async" />';
+    return '<img class="hdlv2-iris-logo' + (extra ? ' ' + extra : '') + '" src="' + attrEsc(src) + '" alt="IrisMapper" decoding="async" />';
   }
 
   // ── Generic (non-brand) motif icons — sourced from itshover.com
@@ -1102,7 +1102,7 @@
         +   '<ul class="hdlv2-aq-list">';
       g.items.forEach(function (c) {
         var btn = renderActionQueueButton(g.action, c);
-        html += '<li class="hdlv2-aq-item" data-user-id="' + esc(c.user_id) + '">'
+        html += '<li class="hdlv2-aq-item" data-user-id="' + attrEsc(c.user_id) + '">'
           +   '<div class="hdlv2-aq-item-name">' + esc(c.name || c.email || 'Client') + '</div>'
           +   '<div class="hdlv2-aq-item-meta">' + buildActionMeta(g.action, c) + '</div>'
           +   '<div class="hdlv2-aq-item-action">' + btn + '</div>'
@@ -1145,9 +1145,9 @@
     // duplicate "Pending confirmation" group that F3 had added to the main list:
     // a pending lead now lives in exactly ONE place (this strip) until confirmed.
     var isOpen = !!_openPendingDetails[lead.id];
-    return '<li class="hdlv2-aq-item hdlv2-aq-item-lead' + (isOpen ? ' hdlv2-aq-item-open' : '') + '" data-lead-id="' + esc(lead.id) + '">'
+    return '<li class="hdlv2-aq-item hdlv2-aq-item-lead' + (isOpen ? ' hdlv2-aq-item-open' : '') + '" data-lead-id="' + attrEsc(lead.id) + '">'
       +   '<div class="hdlv2-aq-item-name">' + (withCheck
-            ? '<label class="hdlv2-aq-check-label"><input type="checkbox" class="hdlv2-aq-check" data-aq="lead-select" data-lead-id="' + esc(lead.id) + '" aria-label="Select ' + attrEsc(lead.visitor_name || lead.visitor_email || 'New lead') + '"' + (_selectedLeads[lead.id] ? ' checked' : '') + '>' + name + '</label>'
+            ? '<label class="hdlv2-aq-check-label"><input type="checkbox" class="hdlv2-aq-check" data-aq="lead-select" data-lead-id="' + attrEsc(lead.id) + '" aria-label="Select ' + attrEsc(lead.visitor_name || lead.visitor_email || 'New lead') + '"' + (_selectedLeads[lead.id] ? ' checked' : '') + '>' + name + '</label>'
             : name) + '</div>'
       +   '<div class="hdlv2-aq-item-meta">' + email + ageStr + ' &middot; ' + rate + '&times;'
       +     (submittedAt ? ' &middot; ' + esc(submittedAt) : '')
@@ -1157,9 +1157,9 @@
       +     (lead.own === false && lead.owner_name ? ' &middot; for ' + esc(lead.owner_name) : '')
       +   '</div>'
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + esc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + esc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
-      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + esc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#666;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-details" data-aq="lead-details" data-lead-id="' + attrEsc(lead.id) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Review this lead’s Stage-1 details">' + (isOpen ? 'Hide details' : 'View details') + '</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-confirm" data-aq="lead-confirm" data-lead-id="' + attrEsc(lead.id) + '" title="Send the client their next-step magic link" style="padding:5px 11px;font-size:12px;border:1px solid #3d8da0;background:#3d8da0;color:#fff;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">' + (CFG.record_journey ? esc('Upgrade to ' + rn('paid', 'Full Report')) : 'Confirm') + '</button>'
+      +     '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-pending-reject"  data-aq="lead-reject"  data-lead-id="' + attrEsc(lead.id) + '" title="Silently drop without emailing" style="padding:5px 11px;font-size:12px;border:1px solid #e4e6ea;background:#fff;color:#666;border-radius:999px;cursor:pointer;font-weight:600;font-family:inherit;line-height:1.3;">Reject</button>'
       +   '</div>'
       +   '<div class="hdlv2-aq-lead-detail"' + (isOpen ? '' : ' hidden') + '>' + buildPendingLeadDetailHTML(lead) + '</div>'
       + '</li>';
@@ -1507,19 +1507,19 @@
 
   function renderActionQueueButton(action, c) {
     if (action === 'release') {
-      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-release" data-aq="release" data-progress-id="' + esc(c.progress_id || 0) + '" data-user-id="' + esc(c.user_id) + '">Open the ' + rn('paid', 'Full Report') + ' form</button>';
+      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-release" data-aq="release" data-progress-id="' + attrEsc(c.progress_id || 0) + '" data-user-id="' + attrEsc(c.user_id) + '">Open the ' + rn('paid', 'Full Report') + ' form</button>';
     }
     if (action === 'open_consult') {
       var url = CFG.consultation_url + '?progress_id=' + encodeURIComponent(c.progress_id || 0);
-      return '<a class="hdlv2-aq-btn hdlv2-aq-btn-consult" href="' + esc(url) + '">Record consultation</a>';
+      return '<a class="hdlv2-aq-btn hdlv2-aq-btn-consult" href="' + attrEsc(url) + '">Record consultation</a>';
     }
     // v0.49.24 (plan 82, Addendum 1 A1) — each button names a tab that exists: there is no "timeline" tab,
     // so the record lands on the step that waits (switch on: "Open record"; off: Progress, as before).
     if (action === 'view_timeline') {
-      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-tab="' + openingTab(c) + '" data-user-id="' + esc(c.user_id) + '">' + (CFG.record_journey ? 'Open record' : 'View timeline') + '</button>';
+      return '<button type="button" class="hdlv2-aq-btn hdlv2-aq-btn-attn" data-aq="expand" data-tab="' + openingTab(c) + '" data-user-id="' + attrEsc(c.user_id) + '">' + (CFG.record_journey ? 'Open record' : 'View timeline') + '</button>';
     }
     if (action === 'fc_review') {
-      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-tab="progress" data-user-id="' + esc(c.user_id) + '">Open</button>';
+      return '<button type="button" class="hdlv2-aq-btn" data-aq="expand" data-tab="progress" data-user-id="' + attrEsc(c.user_id) + '">Open</button>';
     }
     return '';
   }
@@ -3026,7 +3026,7 @@
 
       var rightGauge = s1.gauge_url
         ? '<div class="hdlv2-st-gauge-card">'
-          +   '<img class="hdlv2-st-gauge-img" src="' + esc(s1.gauge_url) + '" alt="Pace of ageing gauge · ' + esc((s1.rate != null ? Number(s1.rate).toFixed(2) + 'x' : '')) + '">'
+          +   '<img class="hdlv2-st-gauge-img" src="' + attrEsc(s1.gauge_url) + '" alt="Pace of ageing gauge · ' + esc((s1.rate != null ? Number(s1.rate).toFixed(2) + 'x' : '')) + '">'
           +   '<div class="hdlv2-st-gauge-caption">Pace of ageing &middot; ' + esc(s1.rate != null ? Number(s1.rate).toFixed(2) + '× chronological' : 'pending') + '</div>'
           + '</div>'
         : '<div class="hdlv2-st-gauge-card"><div class="hdlv2-detail-empty">Gauge image unavailable.</div></div>';
@@ -3042,7 +3042,7 @@
           +     '<span class="hdlv2-dl-doc-title">Quick Insight Report</span>'
           +     '<span class="hdlv2-dl-doc-meta">Stage-1 quick insight &middot; the same PDF emailed to the client</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + esc(s1.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(s1.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
           + '</div>'
         : '';
 
@@ -3129,12 +3129,12 @@
           +     '<span class="hdlv2-dl-doc-title">WHY Profile</span>'
           +     '<span class="hdlv2-dl-doc-meta">' + rn('paid', 'Full Report') + ' WHY &middot; practitioner copy &mdash; not sent to the client</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + esc(s2.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(s2.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
           + '</div>'
         : (CFG.consultation_url
             // v0.46.52 — same destination as the Consultation tab's links, so
             // same convention: new tab + "↗" + title (was same-tab "→").
-            ? '<a class="hdlv2-detail-deeplink" href="' + esc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">View full WHY in consultation &#8599;</a>'
+            ? '<a class="hdlv2-detail-deeplink" href="' + attrEsc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">View full WHY in consultation &#8599;</a>'
             : '');
 
       target.innerHTML = '<div class="hdlv2-st-card">'
@@ -3350,7 +3350,7 @@
           +     '<span class="hdlv2-dl-doc-title">' + rn('paid', 'Full Report') + '</span>'
           +     '<span class="hdlv2-dl-doc-meta">Made after the ' + rn('paid', 'Full Report') + ' form &middot; the same PDF emailed to the client</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + esc(s3.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(s3.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
           + '</div>'
         : '';
       target.innerHTML = '<div class="hdlv2-st-card">'
@@ -3401,7 +3401,7 @@
         +     (f.pdf_url ? '' : '<span class="hdlv2-dl-doc-meta">The PDF has been emailed to ' + esc(c.name || 'the client') + ' and to you.</span>')
         +   '</div>'
         +   (f.pdf_url
-              ? '<a class="hdlv2-dl-btn" href="' + esc(f.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
+              ? '<a class="hdlv2-dl-btn" href="' + attrEsc(f.pdf_url) + '" target="_blank" rel="noopener" download>' + flightNotesIconSVG() + '<span>Download PDF</span></a>'
               : '')
         + '</div>'
         + '</div>';
@@ -3466,7 +3466,7 @@
           +   '<span class="hdlv2-dl-doc-meta">' + esc(formatDate(plan.week_start)) + ' &ndash; ' + esc(formatDate(plan.date_range_end)) + ' &middot; edits update the client\u2019s view and regenerate the PDF (no email)</span>'
           + '</div>'
           + (plan.pdf_url
-              ? '<a class="hdlv2-dl-btn" href="' + esc(plan.pdf_url) + '" target="_blank" rel="noopener" download>' + itshoverDownloadSVG() + '<span>Download PDF</span></a>'
+              ? '<a class="hdlv2-dl-btn" href="' + attrEsc(plan.pdf_url) + '" target="_blank" rel="noopener" download>' + itshoverDownloadSVG() + '<span>Download PDF</span></a>'
               : '<span class="hdlv2-dl-doc-meta">PDF preparing\u2026 it appears here after the next render.</span>')
           + '<button type="button" class="hdlv2-dl-btn hdlv2-fpe-toggle" aria-pressed="false">Edit plan</button>'
           + '</div></div>';
@@ -3617,7 +3617,7 @@
           +     '<span class="hdlv2-dl-doc-title">Consultation Notes</span>'
           +     '<span class="hdlv2-dl-doc-meta">Edit health data or notes &middot; saving regenerates the report &amp; Flight Plan</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + esc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Edit consultation&nbsp;&#8599;</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Edit consultation&nbsp;&#8599;</span></a>'
           + '</div>'
           + '</div>';
       } else {
@@ -3628,7 +3628,7 @@
           +     '<span class="hdlv2-dl-doc-title">Consultation Notes</span>'
           +     '<span class="hdlv2-dl-doc-meta">Record your consultation &middot; opens the editor in a new tab</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + esc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Record consultation&nbsp;&#8599;</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Record consultation&nbsp;&#8599;</span></a>'
           + '</div>'
           + '</div>';
       }
@@ -3667,7 +3667,7 @@
         ? '<div class="hdlv2-auto-consult-body">' + esc(auto.body_text) + '</div>'
         : '';
       var deeplink = url
-        ? '<a class="hdlv2-detail-deeplink" href="' + esc(url) + '">Open consultation →</a>'
+        ? '<a class="hdlv2-detail-deeplink" href="' + attrEsc(url) + '">Open consultation →</a>'
         : '';
       target.innerHTML = '<div class="hdlv2-auto-safety-banner">' + bannerText + '</div>'
         + '<div class="hdlv2-auto-consult-card">'
@@ -4398,8 +4398,8 @@
     // attribute stays for any downstream code that still keys by email-hash,
     // but the delete path no longer depends on it.
     return '<button type="button" class="hdlv2-delete-client-btn" '
-      + 'data-client-id="' + esc(c.user_id) + '" '
-      + 'data-client-hash="' + esc(c.email_hash || '') + '" '
+      + 'data-client-id="' + attrEsc(c.user_id) + '" '
+      + 'data-client-hash="' + attrEsc(c.email_hash || '') + '" '
       + 'data-client-name="' + nameEsc + '" '
       + 'title="Remove ' + nameEsc + ' from your list" '
       + 'aria-label="Remove ' + nameEsc + ' from your list">'

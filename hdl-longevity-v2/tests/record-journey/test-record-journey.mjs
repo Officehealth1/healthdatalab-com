@@ -233,7 +233,10 @@ for (const st of ['not_started', 'low_data', 'stage3_in_progress', 'awaiting_con
   check('D7 switch off (' + st + '): the strip is exactly as at ' + BASE, tOff.tabStripHtml && tOff.tabStripHtml(c, 'progress') === baseStrip(c));
 }
 check('D8 the paid report\'s tab draws the WHY block above the form block (source)', /function loadPaid\(c, target\)[\s\S]{0,900}loadStage2\(c, why\)[\s\S]{0,200}loadStage3\(c, form\)/.test(now));
-check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', take(now, 'loadStage2') === take(old, 'loadStage2'));
+// Plan 87: loadStage2 now writes attrEsc in its attributes and palette colours in its tag; D9 holds its purpose, the
+// caption, word for word against the base.
+const caption = (src) => (take(src, 'loadStage2').match(/hdlv2-consult-caption[^\n]*/g) || []).join('\n');
+check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', caption(now) !== '' && caption(now) === caption(old));
 check('D10 the poll refresher knows the paid report\'s tab', /tab === 'paid'/.test(take(now, 'reportRecordKey')) && /stage2[\s\S]*stage3/.test(take(now, 'reportTabSig')));
 
 // The other stage words on the list follow the same names (facts § 1).
