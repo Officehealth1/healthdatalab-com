@@ -96,7 +96,7 @@ check('e3 the new invite link is shown in the page: set as text, never as HTML, 
 check('e4 "Client Tools" loads the screen\'s own dialog script', /'hdlv2-dashboard'[\s\S]{0,200}array\(\s*'hdlv2-loading',\s*'hdlv2-ui-modal'\s*\)/.test(WCFG));
 
 console.log('(f) icons, not emoji');
-const markup = ENH_NO_IRIS.replace(take(ENH, 'redflagBannerHtml'), ''); // #90's test pins that function's markup
+const markup = ENH_NO_IRIS.replace(take(ENH_NO_IRIS, 'redflagBannerHtml'), ''); // #90's test pins that function's markup
 const glyphs = [['map pin', /\u{1F4CD}|&#128205;|\\ud83d\\udccd/u], ['warning sign in markup', /'[^']*(⚠|&#9888;)[^']*'/], ['tick', /✓|&#10003;|&check;/],
   ['triangles', /&#9662;|&#9656;|▾|▸/], ['new-tab arrow', /&#8599;|↗/]];
 for (const [name, re] of glyphs) { const m = markup.match(re); check('f1 no ' + name + ' used as an icon', !m, m && m[0].slice(0, 80)); }

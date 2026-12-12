@@ -242,14 +242,17 @@ check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', ca
 check('D10 the poll refresher knows the paid report\'s tab', /tab === 'paid'/.test(take(now, 'reportRecordKey')) && /stage2[\s\S]*stage3/.test(take(now, 'reportTabSig')));
 
 // The other stage words on the list follow the same names (facts § 1).
-const W = ['stepLabel', 'renderV2Assessment', 'rn', 'esc'];
+const W = ['stepLabel', 'renderV2Assessment', 'rn', 'esc', 'uiIcon'];
 const wOn = load(now, W, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
 const wOff = load(now, W, page({ cfg: { record_journey: false } }).scope);
 const wOld = load(old, W, page().scope);
 const STATUSES = ['not_started', 'low_data', 'awaiting_why_release', 'stage3_in_progress', 'awaiting_consult', 'active', 'progress_normal', 'needs_attention', 'inactive', 'x'];
-check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE, STATUSES.every((st) => wOff.stepLabel({ status: st }) === wOld.stepLabel({ status: st }) && wOff.renderV2Assessment({ status: st }) === wOld.renderV2Assessment({ status: st })));
+// Plan 87 T5: the typed tick and warning sign became inline icons (the warning moved beside the label); the
+// words are pinned to the base with the icons read back as the glyphs they replaced.
+const glyphs = (h) => String(h).replace(/ <svg class="hdlv2-ico"[\s\S]*?<\/svg>/g, ' &#10003;');
+check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE + ' (icons for glyphs: plan 87)', STATUSES.every((st) => (wOff.stepLabel({ status: st }) + (st === 'needs_attention' ? ' ⚠' : '')) === wOld.stepLabel({ status: st }) && glyphs(wOff.renderV2Assessment({ status: st })) === wOld.renderV2Assessment({ status: st })));
 check('D12 switch on: no "WHY" or "Form" step; the paid report is named', STATUSES.every((st) => !/\bWHY\b|\bForm\b/.test(wOn.stepLabel({ status: st }) + wOn.renderV2Assessment({ status: st })))
-  && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && wOn.renderV2Assessment({ status: 'awaiting_consult' }).includes('Longevity Report &#10003;'));
+  && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && /Longevity Report <svg class="hdlv2-ico"/.test(wOn.renderV2Assessment({ status: 'awaiting_consult' })));
 // Plan 87 F3: the tooltip now takes recordTabs' names (F3b proves the words); D13 reads that it does.
 check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip takes the record\'s tab names (source)',
   /if \(CFG\.record_journey\) \{\s*groups\.release_why\.label = rn\('paid', 'Full Report'\) \+ ': ready to open the form';\s*groups\.awaiting_consult\.label = rn\('paid', 'Full Report'\) \+ ': ready to record consultation';/.test(now)

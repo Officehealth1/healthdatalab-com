@@ -466,7 +466,7 @@
       +   '<a class="hdlv2-aq-alllink" href="' + attrEsc(CFG.consultation_url || '#') + '">View all consultations &rarr;</a>'
       // v0.49.24 (plan 82, Story 9) — no stamp and a skeleton until the first answer (updateFreshnessIndicator).
       +   '<div class="hdlv2-aq-freshness" data-role="freshness"></div>'
-      +   '<button type="button" class="hdlv2-aq-toggle" data-role="toggle" aria-expanded="true" aria-controls="hdlv2-aq-body" title="Collapse">&#9662;</button>'
+      +   '<button type="button" class="hdlv2-aq-toggle" data-role="toggle" aria-expanded="true" aria-controls="hdlv2-aq-body" title="Collapse">' + uiIcon('chevronDown') + '</button>'
       + '</div>'
       + '<div class="hdlv2-aq-body" data-role="body" id="hdlv2-aq-body">' + HDLV2Loading.skeleton('list') + '</div>';
     // v0.21.0 — insert directly inside the dashboard container, right above
@@ -941,7 +941,7 @@
     state.actionQueueEl.classList.toggle('hdlv2-aq-collapsed', isCollapsed);
     var btn = state.actionQueueEl.querySelector('[data-role="toggle"]');
     if (!btn) return;
-    btn.innerHTML = isCollapsed ? '&#9656;' : '&#9662;';
+    btn.innerHTML = uiIcon(isCollapsed ? 'chevronRight' : 'chevronDown');
     btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
     btn.setAttribute('title', isCollapsed ? 'Expand' : 'Collapse');
   }
@@ -1147,7 +1147,7 @@
       +     (submittedAt ? ' &middot; ' + esc(submittedAt) : '')
       // v0.47.83 — server-built location string ("Texas, US"); empty for
       // legacy/geo-blocked leads, which render exactly as before.
-      +     (lead.location ? ' &middot; 📍 ' + esc(lead.location) : '')
+      +     (lead.location ? ' &middot; ' + uiIcon('pin') + ' ' + esc(lead.location) : '')
       +     (lead.own === false && lead.owner_name ? ' &middot; for ' + esc(lead.owner_name) : '')
       +   '</div>'
       +   '<div class="hdlv2-aq-item-action" style="display:flex;gap:5px;">'
@@ -1902,7 +1902,7 @@
     if (nameCell && c.location && !nameCell.querySelector('.hdlv2-row-location')) {
       var locEl = document.createElement('div');
       locEl.className = 'hdlv2-row-location';
-      locEl.textContent = '📍 ' + c.location;
+      locEl.innerHTML = uiIcon('pin') + ' ' + esc(c.location);
       nameCell.appendChild(locEl);
     }
     syncPack(row, c);
@@ -2012,7 +2012,7 @@
     // Compact step label (e.g. "Wk 1" / "Stage 3" / "Stage 1") so the
     // strip is self-explanatory without a tooltip. Driven by status,
     // not free text — always accurate.
-    html += '<span class="hdlv2-mini-stages-label">' + esc(stepLabel(c)) + '</span>';
+    html += '<span class="hdlv2-mini-stages-label">' + esc(stepLabel(c)) + (c.status === 'needs_attention' ? ' ' + uiIcon('warn') : '') + '</span>';
     wrap.innerHTML = html;
     cell.appendChild(wrap);
   }
@@ -2065,7 +2065,7 @@
       case 'awaiting_consult':     return 'Consult';
       case 'active':
       case 'progress_normal':      return 'Plan';
-      case 'needs_attention':      return 'Plan ⚠';
+      case 'needs_attention':      return 'Plan';
       case 'inactive':             return 'Idle';
       default:                     return '';
     }
@@ -2302,7 +2302,7 @@
       '<strong>' + esc(c.name) + '</strong>',
       '<span class="hdlv2-detail-email">' + esc(c.email || '') + '</span>',
       // v0.47.84 — location beside the email, visible on every tab.
-      (c.location ? '<span class="hdlv2-detail-location">📍 ' + esc(c.location) + '</span>' : ''),
+      (c.location ? '<span class="hdlv2-detail-location">' + uiIcon('pin') + ' ' + esc(c.location) + '</span>' : ''),
       '</div>',
       '<div class="hdlv2-detail-head-meta">',
       headPill,
@@ -2970,7 +2970,7 @@
         + '</div>'
         // v0.47.83 — coarse submit-time location ("Texas, US"), built
         // server-side; hidden entirely when unknown (legacy clients).
-        + (s1.location ? '<div class="hdlv2-st-location">📍 ' + esc(s1.location) + '</div>' : '');
+        + (s1.location ? '<div class="hdlv2-st-location">' + uiIcon('pin') + ' ' + esc(s1.location) + '</div>' : '');
 
       // v0.41.23 pills → v0.46.52 — Stage-1 rows now match Stage 3: the
       // answer text IS the data, coloured by the same severity bands the
@@ -3127,7 +3127,7 @@
         : (CFG.consultation_url
             // v0.46.52 — same destination as the Consultation tab's links, so
             // same convention: new tab + "↗" + title (was same-tab "→").
-            ? '<a class="hdlv2-detail-deeplink" href="' + attrEsc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">View full WHY in consultation &#8599;</a>'
+            ? '<a class="hdlv2-detail-deeplink" href="' + attrEsc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">View full WHY in consultation ' + uiIcon('external') + '</a>'
             : '');
 
       target.innerHTML = '<div class="hdlv2-st-card">'
@@ -3610,7 +3610,7 @@
           +     '<span class="hdlv2-dl-doc-title">Consultation Notes</span>'
           +     '<span class="hdlv2-dl-doc-meta">Edit health data or notes &middot; saving regenerates the report &amp; Flight Plan</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Edit consultation&nbsp;&#8599;</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Edit consultation&nbsp;' + uiIcon('external') + '</span></a>'
           + '</div>'
           + '</div>';
       } else {
@@ -3621,7 +3621,7 @@
           +     '<span class="hdlv2-dl-doc-title">Consultation Notes</span>'
           +     '<span class="hdlv2-dl-doc-meta">Record your consultation &middot; opens the editor in a new tab</span>'
           +   '</div>'
-          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Record consultation&nbsp;&#8599;</span></a>'
+          +   '<a class="hdlv2-dl-btn" href="' + attrEsc(url) + '" target="_blank" rel="noopener" title="Opens in a new tab"><span>Record consultation&nbsp;' + uiIcon('external') + '</span></a>'
           + '</div>'
           + '</div>';
       }
@@ -3956,7 +3956,7 @@
       return progressJourneyCard(
         'Completed Stage 1 · ' + rn('paid', 'Full Report') + ' not started',
         'This client finished their Stage 1 quick insight — their pace-of-ageing result and 9-question answers are in the Stage 1 tab. They haven’t started the ' + rn('paid', 'Full Report') + ' (their WHY) yet. Effort-vs-outcomes tracking begins once they complete the ' + rn('paid', 'Full Report') + ' form and receive their first Weekly Flight Plan.',
-        'Stage 1 ✓ · awaiting the ' + rn('paid', 'Full Report')
+        'Stage 1 {check} · awaiting the ' + rn('paid', 'Full Report')
       );
     }
     return '';
@@ -3969,7 +3969,8 @@
       + '<div class="hdlv2-progress-grid" style="grid-template-columns:1fr;">'
       +   '<div class="hdlv2-progress-card" style="max-width:660px;">'
       +     '<div class="hdlv2-progress-card-title"><span>' + esc(title) + '</span>'
-      +       (chip ? '<span class="hdlv2-progress-card-meta">' + esc(chip) + '</span>' : '')
+      // Plan 87, T5 — "{check}" in a chip is the tick icon (the text is escaped first, the icon is fixed markup).
+      +       (chip ? '<span class="hdlv2-progress-card-meta">' + esc(chip).replace('{check}', uiIcon('check')) + '</span>' : '')
       +     '</div>'
       +     '<p style="margin:8px 0 0;font-size:13.5px;line-height:1.65;color:#2c3e50;">' + esc(body) + '</p>'
       +   '</div>'
@@ -4235,7 +4236,7 @@
       // v0.47.84 — location subline under the name (same muted treatment as
       // the V2-only tag); empty string renders nothing for legacy clients.
       '<td class="client-name">' + esc(c.name)
-        + (c.location ? '<div class="hdlv2-row-location">📍 ' + esc(c.location) + '</div>' : '')
+        + (c.location ? '<div class="hdlv2-row-location">' + uiIcon('pin') + ' ' + esc(c.location) + '</div>' : '')
         + '</td>',
       '<td class="date-cell">' + esc(firstEntry) + '</td>',
       '<td class="date-cell">' + esc(lastEntry) + '</td>',
@@ -4289,7 +4290,7 @@
     var body =
       'This archives ' + name + "'s assessment data — Stage 1, 2, 3, check-ins, reports, and Flight Plans. " +
       'They will no longer appear in your dashboard.\n\n' +
-      '⚠ Re-inviting the same email later creates a NEW assessment — it will NOT restore previous data.\n\n' +
+      'Re-inviting the same email later creates a NEW assessment — it will NOT restore previous data.\n\n' +
       'Archived data is kept indefinitely. To recover, contact office@healthdatalab.com ($89 admin fee, no time limit).\n\n' +
       'Permanent deletion only happens on explicit client request (GDPR).';
     var ask = askUI({
@@ -4470,6 +4471,21 @@
       + '<path class="trash-lid-upper" d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>',
   };
 
+  // Plan 87, T5 — small inline icons where the screen used an emoji or a typed glyph (map pin, warning, tick,
+  // collapse chevrons, opens-in-a-new-tab). Same drawing style as HDLV2_ICONS; kept apart because that map is the
+  // action buttons' set (pinned at six by tests/action-unify/scenario-icons.mjs). Sized by .hdlv2-ico (1em).
+  var UI_ICON_PATHS = {
+    pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    warn: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    chevronRight: '<path d="M9 18l6-6-6-6"/>',
+    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>'
+  };
+  function uiIcon(name) {
+    return '<svg class="hdlv2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (UI_ICON_PATHS[name] || '') + '</svg>';
+  }
+
   function iconSVG(name) {
     return HDLV2_ICONS[name] || '';
   }
@@ -4616,7 +4632,7 @@
     return {
       title: r.label ? r.label + '?' : 'Send link?',
       body: 'This emails ' + ((c && c.name) || 'this client') + ' (' + ((c && c.email) || '') + ') ' + artefact + '.\n\n'
-        + '⚠ This replaces any previous link for this client — every earlier link '
+        + 'This replaces any previous link for this client — every earlier link '
         + '(including any saved or pre-issued login email) stops working the moment you confirm. '
         + 'Only continue if nobody is holding an older link they still need.',
       confirmLabel: r.label || 'Send link',
@@ -4829,10 +4845,10 @@
     var form = CFG.record_journey ? esc(rn('paid', 'Full Report')) : 'Form';
     switch (c.status) {
       case 'not_started':          return '<span class="status-badge pending">Stage 1</span>';
-      case 'low_data':             return '<span class="status-badge info">Stage 1 &#10003;</span>';
+      case 'low_data':             return '<span class="status-badge info">Stage 1 ' + uiIcon('check') + '</span>';
       case 'awaiting_why_release': return '<span class="status-badge info">' + why + '</span>';
       case 'stage3_in_progress':   return '<span class="status-badge info">' + form + '</span>';
-      case 'awaiting_consult':     return '<span class="status-badge info">' + form + ' &#10003;</span>';
+      case 'awaiting_consult':     return '<span class="status-badge info">' + form + ' ' + uiIcon('check') + '</span>';
       case 'active':
       case 'progress_normal':
       case 'needs_attention':
@@ -4994,6 +5010,7 @@
       // (bold leading cell + already-rotated chevron). !important beats V1 zebra.
       '.client-row.hdlv2-row-active > td { background:#f8f9fb !important; }',
       '.client-row.hdlv2-row-active > td:first-child { font-weight:600; }',
+      '.hdlv2-ico { display:inline-block; width:1em; height:1em; vertical-align:-0.125em; flex:0 0 auto; }',
       '.hdlv2-detail-panel { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; padding: 22px 28px 24px; color: #2c3e50; position: sticky; left: 0; box-sizing: border-box; }',
       '.hdlv2-detail-head { display:flex; align-items:baseline; gap:10px; margin-bottom:14px; flex-wrap:wrap; }',
       '.hdlv2-detail-head strong { font-family: Inter, -apple-system, sans-serif; font-size:15px; color:#2c3e50; }',
