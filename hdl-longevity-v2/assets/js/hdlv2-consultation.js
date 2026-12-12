@@ -1869,15 +1869,24 @@
   // in-page question; the one-column page shows the analysis's view while it is written.
   function analyzeNow() {
     if (CFG.live_listen) showView('analysis');
-    if (health && health.approved) askWriteAgain(); else writeHealth();
+    if (health && (health.approved || noteChanged())) askWriteAgain(); else writeHealth();
+  }
+
+  // One-column page: the note sits in a view of its own, so a change typed there and not yet approved is easy to
+  // forget; analysing again would replace it, so the page asks first (the two columns as before).
+  function noteChanged() {
+    var ta = document.getElementById('hdlv2-health-note');
+    return !!(CFG.live_listen && ta && health && ta.value !== (health.note || ''));
   }
 
   // Plan 17 T4: the analysis reads the transcript the server holds, so the newest words are sent first and the
   // analysis waits for them (the same save as typing's; a save already under way is followed by this one).
   function notesNow() {
     if (state.notesSaveTimer) { clearTimeout(state.notesSaveTimer); state.notesSaveTimer = null; }
-    var ta = document.getElementById('hdlv2-consult-notes');
-    return ta && notesUnsaved() ? saveNotes(ta.value) : Promise.resolve(true);
+    return (notesInflightSave || Promise.resolve()).then(function () {
+      var ta = document.getElementById('hdlv2-consult-notes');
+      return ta && notesUnsaved() ? saveNotes(ta.value) : true;
+    });
   }
 
   // Redrawing the panel drops the keyboard's place; put it back on the control that was used.
@@ -1889,12 +1898,17 @@
   // Writing again would replace an approved note: ask first, in the page, in two steps.
   function askWriteAgain() {
     var ask = document.getElementById('hdlv2-health-ask');
-    ask.innerHTML = '<span class="hdlv2-health-question">This replaces the approved note. Write again?</span>'
-      + '<button type="button" id="hdlv2-health-yes" class="hdlv2-btn-secondary">Write again</button>'
+    var again = CFG.live_listen ? 'Analyze again' : 'Write again';
+    ask.innerHTML = '<span class="hdlv2-health-question">' + (health.approved ? 'This replaces the approved note.' : 'This replaces the note you changed.') + ' ' + again + '?</span>'
+      + '<button type="button" id="hdlv2-health-yes" class="hdlv2-btn-secondary">' + again + '</button>'
       + '<button type="button" id="hdlv2-health-no" class="hdlv2-btn-secondary">Cancel</button>';
     document.getElementById('hdlv2-health-yes').addEventListener('click', function () { mountHealth(health); writeHealth(); });
     document.getElementById('hdlv2-health-no').addEventListener('click', function () {
+      var ta = document.getElementById('hdlv2-health-note'), typed = ta ? ta.value : null;
       mountHealth(health);
+      // One-column page: "Cancel" keeps what was typed in the note (the question was asked to protect it).
+      var again = document.getElementById('hdlv2-health-note');
+      if (CFG.live_listen && again && typed !== null && typed !== again.value) { again.value = typed; again.dispatchEvent(new Event('input')); }
       document.getElementById('hdlv2-health-write').focus();
     });
     document.getElementById('hdlv2-health-yes').focus();
@@ -1933,6 +1947,7 @@
       .then(function (res) {
         healthWriting = false;
         if (res && res.notes === false) throw res;
+        locked.forEach(function (el) { el.disabled = false; }); // what is not redrawn below (the transcript's "Analyze") works again
         if (res && res.dropped) return readBackHealth();
         if (!res || !res.analysis_html) throw res;
         mountHealth(res);
@@ -2222,6 +2237,7 @@
   var notesLastChange = 0;
   var notesLastSave = -Infinity;
   var notesInflight = false;
+  var notesInflightSave = null; // the timed save under way, so "Analyze" can wait for it (notesNow)
   var notesPending = false;
 
   function notesUnsaved() {
@@ -2276,8 +2292,10 @@
     notesInflight = true;
     notesFirstChange = null;
     notesLastSave = Date.now();
-    saveNotes(document.getElementById('hdlv2-consult-notes').value).then(function () {
+    notesInflightSave = saveNotes(document.getElementById('hdlv2-consult-notes').value);
+    notesInflightSave.then(function () {
       notesInflight = false;
+      notesInflightSave = null;
       if (notesPending) { notesPending = false; flushNotes(); return; }
       if (!notesUnsaved()) return;
       // Refused or failed with no change since: try again after the gap, inside the budget.

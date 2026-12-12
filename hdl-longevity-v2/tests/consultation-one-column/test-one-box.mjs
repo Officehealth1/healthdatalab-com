@@ -91,18 +91,17 @@ const S = (o) => Object.assign({ transcript: true, text: true, listening: false,
 const T = (s, view) => run('(function (s) { var v = ' + (view ? JSON.stringify(view) : 'boxOpens(s)') + '; return { view: v, lead: boxLead(v, s), off: boxOff(s) }; })(' + JSON.stringify(s) + ')');
 const ROWS = [
   ['1 Not started', S({ text: false }), 'transcript', 'hdlv2-listen', ['hdlv2-liveq-ask', 'hdlv2-oc-analyze', 'hdlv2-action-btn']],
-  ['2 Listening', S({ listening: true }), 'transcript', 'hdlv2-listen', []],
-  ['3 Ready to analyse', S({}), 'transcript', 'hdlv2-oc-analyze', []],
+  ['2 Listening', S({ listening: true }), 'transcript', 'hdlv2-listen', [], ['hdlv2-listen', 'hdlv2-liveq-ask', 'hdlv2-oc-analyze', 'hdlv2-action-btn']],
+  ['3 Ready to analyse', S({}), 'transcript', 'hdlv2-oc-analyze', [], ['hdlv2-listen', 'hdlv2-liveq-ask', 'hdlv2-oc-analyze', 'hdlv2-action-btn']],
   ['4 Analysing', S({ analysis: 'wait' }), 'analysis', null, ['hdlv2-health-write', 'hdlv2-action-btn']],
-  ['5 Analysed, red flag', S({ analysis: 'done', note: true }), 'analysis', 'hdlv2-oc-to-note', []],
-  ['6 Analysed, no red flag', S({ analysis: 'done', note: true }), 'analysis', 'hdlv2-oc-to-note', []],
+  ['5 and 6 Analysed (the red card is the page\'s, not the state\'s)', S({ analysis: 'done', note: true }), 'analysis', 'hdlv2-oc-to-note', [], ['hdlv2-oc-to-note', 'hdlv2-health-write', 'hdlv2-health-approve', 'hdlv2-oc-note-edit', 'hdlv2-action-btn']],
   ['7 Note approved', S({ analysis: 'done', note: true, approved: true }), 'note', 'hdlv2-action-btn', ['hdlv2-health-approve']],
-  ['9 Analysis failed', S({ analysis: 'failed' }), 'analysis', 'hdlv2-health-write', []],
+  ['9 Analysis failed', S({ analysis: 'failed' }), 'analysis', 'hdlv2-health-write', [], ['hdlv2-health-write', 'hdlv2-action-btn']],
 ];
-for (const [name, s, view, lead, off] of ROWS) {
+for (const [name, s, view, lead, off, on = []] of ROWS) {
   const t = T(s);
   const offIds = Object.keys(t.off);
-  ok(t.view === view && t.lead === lead && off.every((id) => offIds.includes(id) && t.off[id].length > 10) && (lead === null || !offIds.includes(lead)),
+  ok(t.view === view && t.lead === lead && off.every((id) => offIds.includes(id) && t.off[id].length > 10) && (lead === null || !offIds.includes(lead)) && on.every((id) => !offIds.includes(id)),
     'O3 ' + name + ': opens on ' + view + ', filled: ' + (lead || 'none') + (off.length ? ', off with a reason: ' + off.join(', ') : '') + (t.view === view && t.lead === lead ? '' : ' (got ' + t.view + ', ' + t.lead + ')'));
 }
 ok(T(S({ analysis: 'done', note: true }), 'note').lead === 'hdlv2-health-approve', 'O3.n on the note\'s view, a note not approved: "Approve for the report" is the filled one');
@@ -161,7 +160,7 @@ console.log('── O9 the red-flag switch ──');
 ok(/\bdrawsFlags\(\)/.test(fn('oneColumn')) && /\bdrawsFlags\(\)/.test(fn('healthPanel')) && /\bdrawsFlags\(\)/.test(fn('liveList')) && (js.match(/CFG\.redflags_hidden/g) || []).length === 1, 'O9.0 one helper reads the switch; the top line, the card, the analysis and the questions\' answer ask it');
 run('CFG.redflags_hidden = 1');
 p = page(DATA);
-ok(!/red.?flag/i.test(p) && !/id="hdlv2-flags"|hdlv2-oc-flagchip/.test(p), 'O9.1 switch on: the page holds no red-flag link, no card, no red-flag word');
+ok(!/red.?flag/i.test(p) && !/id="hdlv2-flags"|hdlv2-oc-flagchip/.test(p), 'O9.1 switch on, the page as it loads: no red-flag link, no card, no red-flag word (the states after it: the browser walk\'s TR1)');
 const FLAGGED = '<p>RED FLAG<br>- What: A.<br>- Why: B.<br>- When: Same day<br>- Who: GP.<br>- How: Say so.</p><p>1. Bottom line<br>Fine.</p>';
 const whole = run('healthPanel(' + JSON.stringify({ analysis_html: FLAGGED, written: 'x', note: 'n', approved: '' }) + ')');
 ok(whole.includes(FLAGGED), 'O9.2 switch on: the analysis is shown whole, as the AI wrote it (nothing cut; its own words are counted in the report)');

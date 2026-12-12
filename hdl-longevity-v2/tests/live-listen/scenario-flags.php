@@ -49,6 +49,9 @@ $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] = '0'; ll_boot();
 check( 'F.5b switch 0: the setting is as before (no redflags_hidden)', ! array_key_exists( 'redflags_hidden', HDLV2_Live_Listen::config( array() ) ) );
 unset( $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] ); ll_boot();
 check( 'F.5c switch absent: the setting is as before', ! array_key_exists( 'redflags_hidden', HDLV2_Live_Listen::config( array() ) ) );
+foreach ( array( 'off', 'no', 'false', 'yes' ) as $word ) { $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] = $word; ll_boot(); $hid[] = array_key_exists( 'redflags_hidden', HDLV2_Live_Listen::config( array() ) ); }
+check( 'F.5f only exactly 1 hides: "off", "no", "false", "yes" leave the red flags drawn', ! in_array( true, $hid, true ) );
+unset( $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] ); ll_boot();
 $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] = '1'; ll_switch( null ); ll_boot();
 check( 'F.5d switch 1, Listen off: nothing reaches the two-column page', array() === HDLV2_Live_Listen::config( array() ) );
 unset( $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] ); ll_switch( '1' );

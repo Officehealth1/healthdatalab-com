@@ -52,7 +52,8 @@ class HDLV2_Live_Listen {
      * the page's drawing changes: the AI is asked and answers as before. Test site only until Matthew's written yes.
      */
     public static function redflags_hidden() {
-        return (bool) get_option( 'hdlv2_ff_practitioner_redflags_hidden', false );
+        // Exactly 1 hides: a word such as "off" or "no" in the option must not hide red flags (security review).
+        return '1' === (string) get_option( 'hdlv2_ff_practitioner_redflags_hidden', '' );
     }
 
     /** The consultation screen's settings with live_listen and the piece address added when on; untouched when off. */
