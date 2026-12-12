@@ -107,6 +107,13 @@ check('e5 the page\'s dialog, its messages and the invite-link box open above Cl
   z(/\.hdlv2-ui-overlay\{[^}]*z-index:(\d+)/, UI) > 999999 && z(/\.hdlv2-ui-toast-stack\{[^}]*z-index:(\d+)/, UI) > 999999
   && z(/z-index:(\d+)/, take(DASH, 'showInviteLinkBox')) > 999999);
 
+// Found by /security-review (T7): esc() leaves a double quote as it is, so a value inside an attribute needs attrEsc.
+const delBtn = take(ENH, 'renderV2DeleteButton');
+check('e6 the remove button\'s name attributes use attrEsc (a client name with a quote cannot leave the attribute)',
+  /attrEsc\(c\.name/.test(delBtn) && !/[^r]esc\(c\.name/i.test(delBtn.replace(/attrEsc/g, '')));
+const inAttr = ENH_NO_IRIS.match(/="[^"']*' \+ esc\((c|lead|stub|s\d)\./g) || [];
+check('e7 no client value goes into an attribute through esc() (attrEsc there)', inAttr.length === 0, inAttr.join(' '));
+
 console.log('(f) icons, not emoji');
 const markup = ENH_NO_IRIS.replace(take(ENH_NO_IRIS, 'redflagBannerHtml'), ''); // #90's test pins that function's markup
 const glyphs = [['map pin', /\u{1F4CD}|&#128205;|\\ud83d\\udccd/u], ['warning sign in markup', /'[^']*(⚠|&#9888;)[^']*'/], ['tick', /✓|&#10003;|&check;/],

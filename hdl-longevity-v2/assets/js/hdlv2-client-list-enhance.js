@@ -3402,7 +3402,7 @@
       +     '<span class="hdlv2-dl-doc-meta">5-page print aid for your consultation &middot; re-uses the prepared PDF, regenerates only if the client&rsquo;s data changed</span>'
       +     '<span class="hdlv2-fn-status" role="status" aria-live="polite"></span>'
       +   '</div>'
-      +   '<button type="button" class="hdlv2-fn-btn hdlv2-fn-btn--solid" title="Download this client\'s FLIGHT consultation notes (PDF)" aria-label="Download ' + esc(c.name) + ' flight consultation notes">'
+      +   '<button type="button" class="hdlv2-fn-btn hdlv2-fn-btn--solid" title="Download this client\'s FLIGHT consultation notes (PDF)" aria-label="Download ' + attrEsc(c.name) + ' flight consultation notes">'
       +     '<span class="hdlv2-fn-content">' + flightNotesIconSVG() + '<span class="hdlv2-fn-label">Download PDF</span></span>'
       +     '<span class="hdlv2-fn-loading">' + HDLV2Loading.skeleton('inline') + '<span>Preparing PDF&hellip;</span></span>'
       +   '</button>'
@@ -4339,7 +4339,7 @@
   // handleDeleteClient above.
   function renderV2DeleteButton(c) {
     if (!c || !c.user_id) return '';
-    var nameEsc = esc(c.name || 'this client');
+    var nameEsc = attrEsc(c.name || 'this client'); // plan 87 (security review): attributes take attrEsc
     // v0.41.15 — data-client-id is the V2 user_id (form_progress.client_user_id),
     // used by the new /dashboard/client/{id}/delete REST endpoint. The hash
     // attribute stays for any downstream code that still keys by email-hash,
