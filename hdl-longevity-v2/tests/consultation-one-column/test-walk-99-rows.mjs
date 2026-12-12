@@ -219,6 +219,13 @@ console.log('── R2 a failed "Analyze again" keeps the note as typed ──')
   h.f.calls[1].answer({ health_analysis: Object.assign({}, STORED, { written: '12 Dec 2026, 10:40', note: 'A new note, written anyway.' }) }); await flush();
   ok(h.$('hdlv2-health-note').value === 'A new note, written anyway.', 'R2.7 the server did finish and wrote a new note (the replacement that was asked for): the new note is shown');
 
+  h = health(STORED);
+  typeNote(h, 'Typed words, not approved.');
+  await againYes(h);
+  h.f.calls[0].answer(Object.assign({ success: true, note_written: false }, STORED, { analysis_html: '<p>1. Bottom line<br>New.</p>', written: '12 Dec 2026, 10:41' })); await flush();
+  ok(/New\./.test(h.$('hdlv2-health-body').innerHTML) && h.$('hdlv2-health-note').value === 'Typed words, not approved.' && /note could not be written/.test(h.$('hdlv2-health-error').textContent),
+    'R2.9 the analysis is written but the note is not (the server sends the old note back): the new analysis shows, the field keeps the typed words, the line says so');
+
   h = health(Object.assign({}, STORED, { approved: '12 Dec 2026' }));
   await againYes(h);
   h.f.calls[0].answer({ code: 'analysis_failed', message: 'x' }, 502); await flush();
@@ -273,6 +280,8 @@ console.log('── R4 the transcript after the report ──');
   b = run('consultBox(' + JSON.stringify(DONE) + ', ' + JSON.stringify({ raw_notes: SAID }) + ')');
   ok(!/role="tab/.test(b) && /id="hdlv2-oc-view-transcript"/.test(b) && /readonly/.test(b), 'R4.9 the analysis off: the transcript alone, read only, no switch');
   run('CFG.health_analysis = 1');
+  const css = fs.readFileSync(new URL('../../assets/css/hdlv2-consultation.css', import.meta.url), 'utf8');
+  ok(/\.hdlv2-oc-paper:focus-visible\s*\{[^}]*outline:\s*2px solid #3d8da0/.test(css), 'R4.11 the read-only box shows a focus ring when the keyboard reaches it (the base box removes the outline)');
   b = run('consultBox({ final_report: null }, ' + JSON.stringify({ raw_notes: SAID }) + ')');
   ok(/id="hdlv2-consult-notes"/.test(b) && /id="hdlv2-listen-card"/.test(b), 'R4.10 before the report: the transcript box and its buttons as before');
 }
@@ -281,7 +290,7 @@ console.log('── R4 the transcript after the report ──');
 console.log('── R5 stopping Listen saves the transcript at once ──');
 {
   const NAMES = ['toggleListen', 'listenHeard', 'listenSave', 'appendToNotes', 'notesNow', 'notesUnsaved', 'setNotesStatus', 'saveNotes'];
-  const VARS = ['  var listen = ', '  var listenTail = ', '  var notesSaved = ', '  var notesInflightSave = '];
+  const VARS = ['  var listen = ', '  var listenTail = ', '  var listenSaving = ', '  var notesSaved = ', '  var notesInflightSave = '];
   const ta = { id: 'hdlv2-consult-notes', value: 'Typed before.', selectionStart: 0, selectionEnd: 0, scrollTop: 0, scrollHeight: 100, setSelectionRange() {}, dispatchEvent() {} };
   const status = { className: '', textContent: '' };
   let timed = 0;
@@ -304,6 +313,16 @@ console.log('── R5 stopping Listen saves the transcript at once ──');
   saves()[1] && saves()[1].drop(); await flush();
   ok(timed === 1 && status.textContent === 'Not saved yet', 'R5.5 a failed save says "Not saved yet" and goes back to the timed saves');
   ok(!/NOTES_GAP_MS|NOTES_QUIET_MS/.test(fn('listenSave') + fn('toggleListen') + fn('listenHeard')), 'R5.6 the timed saves\' own numbers are not touched here');
+  engine.on = true;
+  vm.runInContext('listenHeard(3, "Third piece.")', ctx);
+  vm.runInContext('toggleListen()', ctx); await flush();
+  const n0 = saves().length;
+  vm.runInContext('listenHeard(4, "Fourth piece, after the stop.")', ctx); await flush();
+  ok(saves().length === n0, 'R5.7 the last piece\'s save waits while the stop\'s save is under way (two saves never cross)');
+  saves()[n0 - 1].answer({ success: true }); await flush();
+  ok(saves().length === n0 + 1 && /Fourth piece/.test(saves()[n0].body.typed_notes || ''), 'R5.8 ...then it leaves, with every word: an older save can never land last');
+  saves()[n0].answer({ success: true }); await flush();
+  ok(status.textContent === 'Saved', 'R5.9 and the status reads "Saved"');
 }
 
 console.log(`\nPASS=${PASS} FAIL=${FAIL}`);
