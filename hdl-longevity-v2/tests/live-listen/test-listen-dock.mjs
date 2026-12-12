@@ -107,6 +107,7 @@ function boot() {
     rn: (a, b) => b, REPORT_PREP_MESSAGES: ['x'], startReportPrepTicker: () => {},
     window: { hdlv2RateLimit: { idempotencyKey: () => 'key-' + (++n) }, HDLV2LiveListen: { create: (o) => { engine.opts = o; return engine; } } },
     paintBox: () => {}, analyzeNow: () => {}, // the box's state (plan 92 Addendum 8) is test-one-box's
+    listenSave: () => {}, // the save when Listen stops (plan 92 Addendum 9) is test-walk-99-rows'
     setTimeout: () => 0, clearTimeout: () => {} };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);

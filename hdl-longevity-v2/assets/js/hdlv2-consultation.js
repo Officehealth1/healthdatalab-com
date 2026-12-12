@@ -340,13 +340,12 @@
       + '<button type="button" id="hdlv2-refresh-brief" class="hdlv2-btn-secondary">Refresh summary</button>';
   }
 
-  // Part 4's one box. A switch picks the view; each view carries only its own buttons. Until the report is made the
-  // transcript is the first view; with the health analysis off it is the only one (no switch).
+  // Part 4's one box. A switch picks the view; each view carries only its own buttons. The transcript is the first
+  // view; once the report is made it is read only (plan 92 Addendum 9, WALK 99 F4). With the health analysis off it is
+  // the only one (no switch).
   function consultBox(data, consult) {
-    var views = [];
-    if (!data.final_report) views.push(['transcript', 'Transcript', transcriptView(consult)]);
+    var views = [['transcript', 'Transcript', data.final_report ? transcriptRead(consult) : transcriptView(consult)]];
     if (CFG.health_analysis) views.push(['analysis', 'Analysis', '<div class="hdlv2-health" id="hdlv2-health"></div>'], ['note', 'Note for the client', '<div id="hdlv2-oc-note"></div>']);
-    if (!views.length) return '';
     var tabs = views.length > 1;
     return (tabs ? '<div class="hdlv2-oc-switch" role="tablist" aria-label="What the box shows">' + views.map(function (v) {
         return '<button type="button" role="tab" id="hdlv2-oc-tab-' + v[0] + '" aria-controls="hdlv2-oc-view-' + v[0] + '" aria-selected="false" tabindex="-1">' + v[1] + '</button>';
@@ -366,6 +365,15 @@
       +   '<div class="hdlv2-liveq hdlv2-listen-card" id="hdlv2-listen-card"></div>'
       + '</div>'
       + '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div></div>';
+  }
+
+  // After the report: the consultation's words as stored, read only, with none of the transcript's buttons. Not the box
+  // the page saves or Listen writes in (#hdlv2-consult-notes), so nothing there runs and the box opens where it did.
+  function transcriptRead(consult) {
+    var words = consult.raw_notes || consult.typed_notes || '';
+    if (!words) return '<p class="hdlv2-oc-empty">No transcript was saved for this consultation.</p>';
+    return '<p class="hdlv2-oc-chips"><label for="hdlv2-oc-transcript">Consultation transcript</label><span class="hdlv2-oc-who">For you</span></p>'
+      + '<textarea id="hdlv2-oc-transcript" class="hdlv2-consult-notes-input hdlv2-oc-paper" rows="10" readonly>' + esc(words) + '</textarea>';
   }
 
   // Plan 92 Addendum 5 row 1 (bound by Addendum 8): on this page the client's report reads in rows. A chart, the
@@ -711,9 +719,8 @@
 
   function bindAddRecButton() {
     // v0.32.9 — Add button is suppressed post-Final (canonical add path is
-    // the addendum form), but the remove-button delegation below MUST still
-    // bind so practitioners can prune cards from the next regen. Don't
-    // early-return on missing openBtn — only skip the openBtn.addEventListener.
+    // the addendum form). The ✕ on each card is one listener on the page
+    // (removeRec, plan 92 Addendum 9), so post-Final pruning still works.
     var openBtn = document.getElementById('hdlv2-add-rec-btn');
     var wrap    = document.getElementById('hdlv2-add-rec-form-wrap');
 
@@ -732,41 +739,41 @@
         bindInlineRecForm();
       });
     }
+  }
 
-    // Bind remove buttons on existing rec list (delegated per-card).
-    // Runs regardless of openBtn visibility so post-Final pruning still works.
-    var recsList = document.querySelector('.hdlv2-organised-recs');
-    if (recsList) {
-      recsList.addEventListener('click', function (e) {
-        var btn = e.target.closest('.hdlv2-organised-rec-remove');
-        if (!btn) return;
-        var idx = parseInt(btn.getAttribute('data-idx'), 10);
-        if (isNaN(idx) || idx < 0) return;
-        if (!confirm('Remove this recommendation?')) return;
-        btn.disabled = true;
-        fetch(CFG.api_base + '/remove-recommendation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
-          body: JSON.stringify({ consultation_id: state.consultId, index: idx })
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          if (res && res.success && res.ai_organised_notes) {
-            state.data.consultation.ai_organised_notes = res.ai_organised_notes;
-            document.getElementById('hdlv2-action-wrap').innerHTML = renderActionStage(state.data.consultation);
-            bindActionButton();
-            bindAddRecButton();
-          } else {
-            btn.disabled = false;
-            window.HDLV2UI.toast('Could not remove that recommendation. Please try again.', "error");
-          }
-        })
-        .catch(function () {
+  // Plan 92 Addendum 9 (WALK 99 F1): one listener on the page for the ✕ on every recommendation, wherever its list is
+  // drawn. It was bound to the first list with that class, and the one-box page draws the brief's list (no ✕) first.
+  // The question is asked in the page, never in a browser pop-up.
+  function removeRec(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.hdlv2-organised-rec-remove') : null;
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute('data-idx'), 10);
+    if (isNaN(idx) || idx < 0) return;
+    window.HDLV2UI.confirm({ title: 'Remove this recommendation?', confirmLabel: 'Remove', cancelLabel: 'Cancel' }).then(function (yes) {
+      if (!yes) return;
+      btn.disabled = true;
+      fetch(CFG.api_base + '/remove-recommendation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+        body: JSON.stringify({ consultation_id: state.consultId, index: idx })
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.success && res.ai_organised_notes) {
+          state.data.consultation.ai_organised_notes = res.ai_organised_notes;
+          document.getElementById('hdlv2-action-wrap').innerHTML = renderActionStage(state.data.consultation);
+          bindActionButton();
+          bindAddRecButton();
+        } else {
           btn.disabled = false;
-          window.HDLV2UI.toast('Connection error — recommendation not removed.', "error");
-        });
+          window.HDLV2UI.toast('Could not remove that recommendation. Please try again.', "error");
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        window.HDLV2UI.toast('Connection error — recommendation not removed.', "error");
       });
-    }
+    });
   }
 
   function bindInlineRecForm() {
@@ -1390,14 +1397,20 @@
   function bindRefreshBrief() {
     var btn = document.getElementById('hdlv2-refresh-brief');
     if (!btn) return;
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function refresh(e, asked) {
       // v0.33.1 — flush any pending Brief edits before refresh, AND confirm
       // if the practitioner has dirty inline changes (Refresh re-runs Claude
       // and overwrites them).
       if (briefDirty || briefAutoSaveInflight) {
-        if (!confirm(
-          'Refresh re-generates the Brief from scratch using Claude. Your unsaved inline edits will be discarded.\n\nContinue?'
-        )) return;
+        var lose = 'Refresh re-generates the Brief from scratch using Claude. Your unsaved inline edits will be discarded.';
+        // Plan 92 Addendum 9 (R1b): the one-box page asks in the page, then comes back here; the two columns keep
+        // their question (the addendum's rule 3).
+        if (CFG.live_listen && !asked) {
+          window.HDLV2UI.confirm({ title: 'Refresh the summary?', body: lose, confirmLabel: 'Refresh summary', cancelLabel: 'Cancel' })
+            .then(function (yes) { if (yes) refresh(e, true); });
+          return;
+        }
+        if (!CFG.live_listen && !confirm(lose + '\n\nContinue?')) return;
         briefDirty = false;
         if (briefAutoSaveTimer) { clearTimeout(briefAutoSaveTimer); briefAutoSaveTimer = null; }
         briefAutoSavePending = false;
@@ -1641,7 +1654,7 @@
   }
 
   function toggleListen() {
-    if (listen && listen.isOn()) { listen.stop(); return; }
+    if (listen && listen.isOn()) { listen.stop(); listenSave(); return; }
     if (!window.HDLV2LiveListen) { listenState('unavailable'); return; }
     if (!listen) {
       listen = window.HDLV2LiveListen.create({ url: CFG.listen_url, nonce: CFG.nonce, progressId: state.progressId, onText: listenHeard, onState: listenState, onLevel: listenLevel });
@@ -1693,10 +1706,18 @@
 
   function listenHeard(seq, text) {
     appendToNotes(text);
+    if (!(listen && listen.isOn())) listenSave(); // the last piece lands after the stop
     // The strip keeps only the newest words (the notes box has them all): about three lines' worth, cut at a word.
     listenTail = (listenTail + ' ' + text).trim();
     if (listenTail.length > 320) listenTail = '… ' + listenTail.slice(-320).replace(/^\S*\s+/, '');
     listenStrip();
+  }
+
+  // Plan 92 Addendum 9 (WALK 99 O1): stopping "Listen" saves the transcript at once, and so does the last piece, which
+  // lands after the stop; a timed save could be two minutes away. A failed save goes back to the timed saves, which are
+  // otherwise unchanged (plan 86).
+  function listenSave() {
+    notesNow().then(function (saved) { if (!saved) scheduleNotesSave(); });
   }
 
   // "Heard just now": the words as text (never as HTML), hidden until there are some.
@@ -1904,16 +1925,23 @@
     ask.innerHTML = '<span class="hdlv2-health-question">' + (health.approved ? 'This replaces the approved note.' : 'This replaces the note you changed.') + ' ' + again + '?</span>'
       + '<button type="button" id="hdlv2-health-yes" class="hdlv2-btn-secondary">' + again + '</button>'
       + '<button type="button" id="hdlv2-health-no" class="hdlv2-btn-secondary">Cancel</button>';
-    document.getElementById('hdlv2-health-yes').addEventListener('click', function () { mountHealth(health); writeHealth(); });
+    // Either answer redraws the panel; what was typed in the note stays in it (keepNote).
+    var note = document.getElementById('hdlv2-health-note');
+    var redraw = function () { var typed = note ? note.value : null; mountHealth(health); keepNote(typed); };
+    document.getElementById('hdlv2-health-yes').addEventListener('click', function () { redraw(); writeHealth(); });
     document.getElementById('hdlv2-health-no').addEventListener('click', function () {
-      var ta = document.getElementById('hdlv2-health-note'), typed = ta ? ta.value : null;
-      mountHealth(health);
-      // One-column page: "Cancel" keeps what was typed in the note (the question was asked to protect it).
-      var again = document.getElementById('hdlv2-health-note');
-      if (CFG.live_listen && again && typed !== null && typed !== again.value) { again.value = typed; again.dispatchEvent(new Event('input')); }
+      redraw();
       document.getElementById('hdlv2-health-write').focus();
     });
     document.getElementById('hdlv2-health-yes').focus();
+  }
+
+  // One-column page: words typed in the note and not approved go back in the field after a redraw that did not
+  // replace the note: "Cancel", and an "Analyze again" that failed (plan 92 Addendum 9, WALK 99 F2). The two
+  // columns as before.
+  function keepNote(typed) {
+    var ta = document.getElementById('hdlv2-health-note');
+    if (CFG.live_listen && ta && typeof typed === 'string' && typed !== ta.value) { ta.value = typed; ta.dispatchEvent(new Event('input')); }
   }
 
   function writeHealth() {
@@ -1921,6 +1949,7 @@
     var btn = document.getElementById('hdlv2-health-write');
     var err = document.getElementById('hdlv2-health-error');
     var before = body.innerHTML;
+    var note = document.getElementById('hdlv2-health-note'), typed = note ? note.value : null;
     // The note cannot be approved while it is being rewritten.
     var locked = ['hdlv2-health-write', 'hdlv2-health-note', 'hdlv2-health-approve', 'hdlv2-health-withdraw', 'hdlv2-oc-analyze', 'hdlv2-oc-to-note', 'hdlv2-oc-note-edit']
       .map(function (id) { return document.getElementById(id); }).filter(Boolean);
@@ -1950,7 +1979,7 @@
         healthWriting = false;
         if (res && res.notes === false) throw res;
         locked.forEach(function (el) { el.disabled = false; }); // what is not redrawn below (the transcript's "Analyze") works again
-        if (res && res.dropped) return readBackHealth();
+        if (res && res.dropped) return readBackHealth(typed);
         if (!res || !res.analysis_html) throw res;
         mountHealth(res);
         focusHealth('hdlv2-health-write');
@@ -1973,15 +2002,19 @@
 
   // The connection dropped (a proxy timeout, a lost network): the server may have finished, so show what it
   // saved rather than claim nothing changed.
-  function readBackHealth() {
+  // `typed`: the note as it stood when the writing began; it stays in the field unless the server replaced the note.
+  function readBackHealth(typed) {
+    var had = health.note || '';
     return fetch(CFG.api_base + '/' + state.progressId, { headers: { 'X-WP-Nonce': CFG.nonce } })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         mountHealth((data && data.health_analysis) || health);
+        if ((health.note || '') === had) keepNote(typed);
         focusHealth('hdlv2-health-write');
         document.getElementById('hdlv2-health-error').textContent = 'The connection dropped while it was writing. What you see is what was saved.';
       }, function () {
         mountHealth(health);
+        keepNote(typed);
         focusHealth('hdlv2-health-write');
         document.getElementById('hdlv2-health-error').textContent = 'The connection dropped while it was writing. Reload the page to see what was saved.';
       });
@@ -2002,7 +2035,10 @@
         focusHealth('hdlv2-health-approve');
       })
       .catch(function (res) {
-        status.textContent = (res && res.message) || 'The note could not be saved. Please try again.';
+        // One-column page: a dropped connection, or an answer that is not the server's, says the page's own line and
+        // never the browser's words (plan 92 Addendum 9, WALK 99 F3). The two columns as before.
+        status.textContent = CFG.live_listen && res instanceof Error ? 'Connection error. Please try again.'
+          : (res && res.message) || 'The note could not be saved. Please try again.';
       });
   }
 
@@ -3590,6 +3626,7 @@
   }
 
   // ── START ──
+  root.addEventListener('click', removeRec);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
