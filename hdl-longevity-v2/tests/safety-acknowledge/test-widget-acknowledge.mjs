@@ -172,6 +172,7 @@ function router(cfg, answers) {
   const r = { cfg, answers, shown: [], kept: [], ackBack: 0, infoSeen: false, id: 'hdlw-122', SFX_SYMPTOMS: lists.SFX_SYMPTOMS, SFX_MH: lists.SFX_MH,
     kept_: null, updateProgress() {}, updateStep() {}, updateNavArrows() {}, stepEl: { innerHTML: '' }, escHtml: esc, injectAckStyles() {},
     contentEl: { innerHTML: '', scrollIntoView() {} }, handlers: {} };
+  r.told = []; r.tell = (t) => r.told.push(t); // plan 98: what the host page is told
   r.kept = { set: (a, s) => r.kept_.push(s) }; r.kept_ = [];
   ['renderQ1', 'renderQ2', 'renderQ3', 'renderQ4', 'renderQ5', 'renderQ6', 'renderQ7', 'renderQ8', 'renderQ9', 'renderContact', 'renderResult']
     .forEach((n, i) => { r[n] = () => r.shown.push(i); });
@@ -191,11 +192,14 @@ ok(r.shown[r.shown.length - 1] === 1, 'R3 later, Continue on step 01 goes to ste
 vm.runInContext('goTo(10)', r);
 ok(r.shown[r.shown.length - 1] === 1 && r.contentEl.innerHTML.indexOf('id="hdlw-122-ack-go"') !== -1 && r.stepEl.innerHTML === '<b>Safety</b>', 'R4 the result waits: the information step shows first');
 ok(!('_safety' in r.answers) && !('_safetyDone' in r.answers), 'R5 the information step sets no safety answer');
+ok(JSON.stringify(r.told) === '["hdlw:safety-check"]', 'R5b the host page is told the safety step was reached (altituding stops its reminder), once');
 r.handlers['hdlw-122-ack-go']();
 ok(r.shown[r.shown.length - 1] === 10 && r.infoSeen === true, 'R6 "' + W.info_button + '" → the result');
+ok(r.told.length === 1, 'R6b the result tells nothing more about the safety step');
 r = router({}, {});
 vm.runInContext('goTo(5); goTo(10)', r);
 ok(JSON.stringify(r.shown) === '[5,10]' && r.contentEl.innerHTML === '', 'R7 switch off: straight on, no information step (as today)');
+ok(r.told.length === 0, 'R7b switch off: the router tells nothing (the old step tells, as today)');
 r = router(ON, { q1_age: 40, q1_sex: 'male', _name: 'E2E 1211 S2', _email: 'e@example.test' });
 vm.runInContext('goTo(10)', r);
 ok(JSON.stringify(r.shown) === '[0]' && r.ackBack === 10, 'R8 the settings came late (no tick yet) and the contact step is sent: step 01 first');
