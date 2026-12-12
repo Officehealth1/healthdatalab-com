@@ -7,8 +7,8 @@
  *   O1 the page: a top line (the client's name, a red-flag link, "Go to the consultation"), four links, then the four
  *      parts in order (the client's report, Health Data, Before you start, The consultation); the top line does not
  *      repeat the report's numbers, the age or the sex; the parts are h2, the titles inside them h3.
- *   O2 the box: a tablist of three in order; each tab names its panel; the panels say which tab names them; one box
- *      only after the report is made (no transcript) or with the analysis off (no switch).
+ *   O2 the box: a tablist of three in order; each tab names its panel; the panels say which tab names them; after the
+ *      report the transcript is read only (Addendum 9 R4); one box only with the analysis off (no switch).
  *   O3 the state table of the addendum, state by state: the view the box opens on, the one filled button, the buttons
  *      that are off with the reason shown; none filled while the analysis is written.
  *   O4 Health Data in the one-column page: every field of today, no "Health Background" group (it is in the brief);
@@ -31,7 +31,7 @@ const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', impo
 const css = fs.readFileSync(new URL('../../assets/css/hdlv2-consultation.css', import.meta.url), 'utf8');
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
-const NAMES = ['drawsFlags', 'liveList', 'oneColumn', 'partTitle', 'consultBox', 'transcriptView', 'boxOpens', 'boxLead', 'boxOff', 'renderHealthFields', 'backgroundRows',
+const NAMES = ['drawsFlags', 'liveList', 'oneColumn', 'partTitle', 'consultBox', 'transcriptView', 'transcriptRead', 'boxOpens', 'boxLead', 'boxOff', 'renderHealthFields', 'backgroundRows',
   'briefPart', 'renderBriefMeta', 'healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'redFlags', 'flagRows', 'showFlags'];
 const missing = NAMES.filter((n) => fn(n) === '');
 ok(missing.length === 0, 'the page\'s parts and the box\'s state are top-level functions in the consultation script' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
@@ -80,7 +80,8 @@ ok(['transcript', 'analysis', 'note'].every((v) => b.includes('id="hdlv2-oc-tab-
 ok((b.match(/<textarea/g) || []).length === 1 && /<label for="hdlv2-consult-notes">Consultation transcript<\/label>/.test(b), 'O2.3 the transcript view holds the one text box of the page, labelled "Consultation transcript"');
 ok(at(b, 'id="hdlv2-consult-notes"') < at(b, 'id="hdlv2-listen-card"') && at(b, 'id="hdlv2-listen-card"') < at(b, 'id="hdlv2-liveq-body"'), 'O2.4 the box, then its buttons, then the questions (beside it on a wide screen)');
 b = run('consultBox(' + JSON.stringify(Object.assign({}, DATA, { final_report: { id: 7 } })) + ', {})');
-ok(!/hdlv2-consult-notes|Transcript</.test(b) && /id="hdlv2-oc-tab-analysis"/.test(b), 'O2.5 after the report is made: no transcript, the analysis and the note stay');
+// plan 92 Addendum 9 R4 (WALK 99 F4): after the report the transcript stays on show, read only, none of its buttons
+ok(!/hdlv2-consult-notes|hdlv2-listen-card/.test(b) && /id="hdlv2-oc-tab-transcript"[^>]*>Transcript</.test(b) && /id="hdlv2-oc-tab-analysis"/.test(b), 'O2.5 after the report is made: the transcript read only (not the box the page saves), the analysis and the note stay');
 run('CFG.health_analysis = 0');
 b = run('consultBox(' + JSON.stringify(DATA) + ', {})');
 ok(!/role="tab/.test(b) && /id="hdlv2-oc-view-transcript"/.test(b) && !/hdlv2-oc-view-analysis/.test(b), 'O2.6 with the analysis off: one view, no switch');

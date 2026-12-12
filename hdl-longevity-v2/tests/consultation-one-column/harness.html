@@ -22,7 +22,9 @@
          redflags_hidden=1 (plan 92 Addendum 8, Story 9: the page draws no red-flag data)
          analysis=1 (an analysis is already stored when the page opens)
   A test drives it through window.__H: calls (every request), said, questions, analyses (the answers, in
-  turn; the last one repeats), fail (a path part → that request answers 500).
+  turn; the last one repeats), fail (a path part → that request answers 500), drop (a path part → that request
+  never answers: the connection dropped, as the browser says it).
+  final=1 is a consultation whose report is made: its transcript and its organised summary are stored.
 -->
 <h1 class="hdlv2-consultation-page-title">Consultation</h1>
 <div id="hdlv2-consultation" class="hdlv2-consultation-root"></div>
@@ -54,11 +56,15 @@
     questions: [{ questions: five(''), red_flag: 'A tight chest twice last week on walking uphill. Suggest she contacts her GP today.', nothing: false },
       { questions: five(' (2)'), red_flag: '', nothing: false }],
     analyses: [block(FLAG + REST, 1), block('<p>Red flags: none identified.</p>' + REST.replace('six months', 'six months, second reading'), 2)],
-    fail: {}
+    fail: {},
+    drop: {}
   };
   var turn = function (list, n) { return list[Math.min(n, list.length - 1)]; };
   var count = function (part) { return H.calls.filter(function (c) { return c.url.indexOf(part) >= 0; }).length; };
 
+  var ORGANISED = { health_summary: 'Tired most afternoons for six months; sleeps about six hours and wakes at three.', health_history: 'Type 2 diabetes for four years.',
+    recommendations: [{ text: 'Keep one wake time for two weeks.', category: 'Sleep', priority: 'High', frequency: 'Daily' },
+      { text: 'Walk ten minutes after lunch.', category: 'Exercise', priority: 'Medium', frequency: 'Daily' }], follow_up_actions: ['See the GP about the tight chest.'], additional_notes: '' };
   var LINK = new Array(65).join('0'); // the report renderer wants 64 hex characters; made up
   var DATA = {
     client_name: 'Ada Example', token: LINK, ff_milestone_preview: false,
@@ -69,10 +75,10 @@
       follow_up_actions: ['Check when she last saw her GP.'], additional_notes: '' },
     final_report: Q.get('final') === '1' ? { id: 7, generated_at: '2026-11-28 10:00:00' } : null,
     health_analysis: Q.get('analysis') === '1' ? block(FLAG + REST, 0) : { analysis_html: '', written: '', note: '', approved: '' },
-    consultation: { id: 3, raw_notes: '', typed_notes: '', ai_organised_notes: null, health_data_changes: [], staged_milestones: null }
+    consultation: Q.get('final') === '1'
+      ? { id: 3, raw_notes: H.said.join('\n\n'), typed_notes: H.said.join('\n\n'), ai_organised_notes: ORGANISED, health_data_changes: [], staged_milestones: null }
+      : { id: 3, raw_notes: '', typed_notes: '', ai_organised_notes: null, health_data_changes: [], staged_milestones: null }
   };
-  var ORGANISED = { health_summary: 'Tired most afternoons for six months; sleeps about six hours and wakes at three.', health_history: 'Type 2 diabetes for four years.',
-    recommendations: [{ text: 'Keep one wake time for two weeks.', category: 'Sleep', priority: 'High', frequency: 'Daily' }], follow_up_actions: ['See the GP about the tight chest.'], additional_notes: '' };
 
   var real = window.fetch.bind(window);
   var json = function (status, body) { return Promise.resolve({ ok: status < 400, status: status, json: function () { return Promise.resolve(body); } }); };
@@ -84,6 +90,7 @@
     var seen = count(path);
     H.calls.push({ url: path, method: (opts && opts.method) || 'GET', body: body });
     for (var part in H.fail) if (H.fail[part] && path.indexOf(part) >= 0) return json(500, { code: 'harness_refused', message: 'The harness refused this request.' });
+    for (var gone in H.drop) if (H.drop[gone] && path.indexOf(gone) >= 0) return Promise.reject(new TypeError('Failed to fetch'));
     if (path === '/reports/draft') return real('draft-fixture.json');
     if (path === '/consultation/10') return json(200, DATA);
     if (path === '/audio/listen-piece') return json(200, { seq: Number(opts.body && opts.body.get ? opts.body.get('seq') : seen + 1), text: H.said[seen % H.said.length] });
@@ -91,6 +98,7 @@
     if (path === '/consultation/health-analysis') return new Promise(function (res) { setTimeout(function () { res(json(200, turn(H.analyses, seen))); }, 600); });
     if (path === '/consultation/health-note') return json(200, { success: true, note: body.note || '', approved: body.approve ? '28 Nov 2026' : '' });
     if (path === '/consultation/organise') return json(200, { success: true, ai_organised_notes: ORGANISED });
+    if (path === '/consultation/remove-recommendation') return json(200, { success: true, ai_organised_notes: Object.assign({}, ORGANISED, { recommendations: ORGANISED.recommendations.filter(function (r, i) { return i !== body.index; }) }) });
     return json(200, { success: true });
   };
 })();
