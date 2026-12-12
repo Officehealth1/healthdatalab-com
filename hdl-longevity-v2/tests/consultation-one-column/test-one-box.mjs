@@ -105,7 +105,10 @@ for (const [name, s, view, lead, off, on = []] of ROWS) {
     'O3 ' + name + ': opens on ' + view + ', filled: ' + (lead || 'none') + (off.length ? ', off with a reason: ' + off.join(', ') : '') + (t.view === view && t.lead === lead ? '' : ' (got ' + t.view + ', ' + t.lead + ')'));
 }
 ok(T(S({ analysis: 'done', note: true }), 'note').lead === 'hdlv2-health-approve', 'O3.n on the note\'s view, a note not approved: "Approve for the report" is the filled one');
-ok(T(S({ analysis: 'done', note: true }), 'transcript').lead === 'hdlv2-oc-analyze' && T(S({ listening: true, analysis: 'done', note: true }), 'transcript').lead === 'hdlv2-listen', 'O3.t back on the transcript: "Analyze" (or "Listen" while listening)');
+// planner's gate line 2: after an analysis (states 5, 6, 7) no Transcript button is filled; a paid re-run never leads
+ok(T(S({ analysis: 'done', note: true }), 'transcript').lead === null && T(S({ analysis: 'done', note: true, approved: true }), 'transcript').lead === 'hdlv2-action-btn'
+  && !('hdlv2-oc-analyze' in T(S({ analysis: 'done', note: true }), 'transcript').off) && T(S({ listening: true, analysis: 'done', note: true }), 'transcript').lead === 'hdlv2-listen',
+  'O3.t back on the transcript after an analysis: no Transcript button filled, "Analyze" an outline and usable (only "Listen" while listening; "Finalize" under the box once approved)');
 ok(T(S({ analysis: 'off' })).lead === 'hdlv2-action-btn' && T(S({ analysis: 'off' })).view === 'transcript', 'O3.o with the analysis off: after the words, "Finalize consultation" is the filled one');
 ok(T(S({ analysis: 'done', note: true, review: true })).lead === null, 'O3.r while the summary is reviewed (after "Finalize consultation"), the review\'s own buttons lead');
 ok(T(S({ analysis: 'failed', note: true, approved: true })).view === 'analysis' && T(S({ analysis: 'failed', note: true, approved: true })).lead === 'hdlv2-health-write', 'O3.f a failed analysis over an approved note: the analysis\'s view, "Analyze again" filled');
@@ -157,13 +160,16 @@ ok(!/position:\s*(fixed|sticky)/.test(block) && !/spin|rotate\(/.test(block), 'O
 ok(/:focus-visible/.test(block) && /\[aria-disabled="true"\]/.test(block), 'O8.4 a focus ring on the switch and the links; an "off" button looks off');
 
 console.log('── O9 the red-flag switch ──');
-ok(/\bdrawsFlags\(\)/.test(fn('oneColumn')) && /\bdrawsFlags\(\)/.test(fn('healthPanel')) && /\bdrawsFlags\(\)/.test(fn('liveList')) && (js.match(/CFG\.redflags_hidden/g) || []).length === 1, 'O9.0 one helper reads the switch; the top line, the card, the analysis and the questions\' answer ask it');
+ok(/\bdrawsFlags\(\)/.test(fn('oneColumn')) && /\bdrawsFlags\(\)/.test(fn('liveList')) && (js.match(/CFG\.redflags_hidden/g) || []).length === 1, 'O9.0 one helper reads the switch; the top line, the card and the questions\' answer ask it');
 run('CFG.redflags_hidden = 1');
 p = page(DATA);
 ok(!/red.?flag/i.test(p) && !/id="hdlv2-flags"|hdlv2-oc-flagchip/.test(p), 'O9.1 switch on, the page as it loads: no red-flag link, no card, no red-flag word (the states after it: the browser walk\'s TR1)');
 const FLAGGED = '<p>RED FLAG<br>- What: A.<br>- Why: B.<br>- When: Same day<br>- Who: GP.<br>- How: Say so.</p><p>1. Bottom line<br>Fine.</p>';
 const whole = run('healthPanel(' + JSON.stringify({ analysis_html: FLAGGED, written: 'x', note: 'n', approved: '' }) + ')');
-ok(whole.includes(FLAGGED), 'O9.2 switch on: the analysis is shown whole, as the AI wrote it (nothing cut; its own words are counted in the report)');
+// planner's gate line 1: a block in the prompt's own shape is not drawn (switch off it goes to the card); any other shape stays whole
+ok(!/red.?flag|What: A\./i.test(whole) && whole.includes('<p>1. Bottom line<br>Fine.</p>'), 'O9.2 switch on: the RED FLAG block in the prompt\'s own shape is not drawn, in the text or a card; the rest is');
+const odd = '<p>Red flags: none identified.</p><p>1. Bottom line<br>Fine.</p>';
+ok(run('healthPanel(' + JSON.stringify({ analysis_html: odd, written: 'x', note: 'n', approved: '' }) + ')').includes(odd), 'O9.2b switch on: any other shape stays whole (counted in the report, not cut)');
 run('liveAsked = []; liveShown = []');
 const set = run('liveList(' + JSON.stringify({ questions: [], red_flag: 'Chest pain.' }) + ')');
 ok(!/red.?flag|Chest pain/i.test(set) && /Nothing to add yet/.test(set), 'O9.3 switch on: a set that brings only a red flag shows "Nothing to add yet."');

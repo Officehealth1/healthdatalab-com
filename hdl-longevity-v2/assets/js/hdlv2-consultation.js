@@ -436,7 +436,8 @@
     if (s.analysis === 'wait' || s.review) return null;
     if (s.analysis === 'failed' && view === 'analysis') return 'hdlv2-health-write';
     if (s.approved) return 'hdlv2-action-btn';
-    if (view === 'transcript') return s.listening || !s.text ? 'hdlv2-listen' : s.analysis === 'off' ? 'hdlv2-action-btn' : 'hdlv2-oc-analyze';
+    // After an analysis (states 5 to 7) no Transcript button leads: a paid re-run is never the next step (planner's gate).
+    if (view === 'transcript') return s.listening || !s.text ? 'hdlv2-listen' : s.analysis === 'off' ? 'hdlv2-action-btn' : s.analysis === 'done' ? null : 'hdlv2-oc-analyze';
     if (view === 'analysis') return s.analysis === 'done' ? 'hdlv2-oc-to-note' : 'hdlv2-health-write';
     return s.note ? 'hdlv2-health-approve' : null;
   }
@@ -1737,8 +1738,9 @@
     // v0.49.30 (plan 92 Addendum 8) — the one-column page: the analysis is one view of the consultation box, its
     // buttons under it; a red flag in the prompt's own shape goes to the red card (redFlags), every word, once.
     if (CFG.live_listen) {
-      // Story 9: with the switch on nothing is moved to a card: the analysis shows whole, as the AI wrote it.
-      var f = drawsFlags() ? redFlags(h.analysis_html || '') : null;
+      // A block in the prompt's own shape is not drawn in the text: switch off, it is in the card; switch on (Story 9,
+      // the planner's gate), nowhere. Any other shape shows whole.
+      var f = redFlags(h.analysis_html || '');
       return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">Only you see this</span>' + (h.written ? '<span>Written ' + esc(h.written) + '</span>' : '') + '</p>'
         + '<div id="hdlv2-health-body" class="hdlv2-health-body" role="region" aria-label="Consultation analysis">'
         +   (h.analysis_html ? '<div class="hdlv2-organised-body hdlv2-rich-text">' + (f ? f.rest : h.analysis_html) + '</div>' : '<p class="hdlv2-oc-empty">No analysis yet. It is written when you press "Analyze".</p>')
