@@ -2192,24 +2192,27 @@
     return CFG.api_base.replace(/\/$/, '') + '/jobs/' + jobId + '/status';
   }
 
+  // Plan 87, F1 — the job is asked first and the clock read after its answer, so "taking longer" is
+  // never said about a job not asked; a job the server does not know (404) fails plainly instead of waiting.
   function fnPollJob(c, btn, jobId, startedAt) {
     if (!btn.isConnected) return; // tab left or panel torn down: stop; _fnJobs keeps the job for fnResume
-    if (Date.now() - startedAt > 3 * 60 * 1000) {
-      delete _fnJobs[c.user_id];
-      fnError(btn, 'The flight notes are taking longer than expected. Please try again in a moment.');
-      return;
-    }
     var url = fnJobStatusUrl(jobId) + (fnJobStatusUrl(jobId).indexOf('?') === -1 ? '?' : '&') + '_=' + Date.now();
     fetch(url, { headers: CFG.nonce ? { 'X-WP-Nonce': CFG.nonce } : {}, cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (job) {
+      .then(function (r) { return r.json().then(function (j) { return { code: r.status, job: j }; }, function () { return { code: r.status, job: null }; }); })
+      .then(function (res) {
         if (!btn.isConnected) return;
-        if (!job || !job.status || job.status === 'pending' || job.status === 'running') {
+        var job = res.job;
+        if (res.code !== 404 && (!job || !job.status || job.status === 'pending' || job.status === 'running')) {
+          if (Date.now() - startedAt > 3 * 60 * 1000) {
+            delete _fnJobs[c.user_id];
+            fnError(btn, 'The flight notes are taking longer than expected. Please try again in a moment.');
+            return;
+          }
           setTimeout(function () { fnPollJob(c, btn, jobId, startedAt); }, 2500);
           return;
         }
         delete _fnJobs[c.user_id];
-        if (job.status === 'completed') { fnFetchAndDownload(c, btn); return; }
+        if (job && job.status === 'completed') { fnFetchAndDownload(c, btn); return; }
         fnError(btn, 'The flight notes could not be generated. Please try again.');
       })
       .catch(function () { setTimeout(function () { fnPollJob(c, btn, jobId, startedAt); }, 2500); });
@@ -2254,7 +2257,7 @@
     btn.classList.add('is-loading');
     btn.disabled = true;
     if (!job.jobId) { job.btn = btn; return; } // the first answer is still on its way: it lands on this button
-    fnPollJob(c, btn, job.jobId, job.startedAt);
+    fnPollJob(c, btn, job.jobId, Date.now()); // plan 87 F1: the wait seen on return gets its own three minutes
   }
 
   function buildDetailPanel(c) {
