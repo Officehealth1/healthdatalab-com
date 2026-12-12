@@ -137,9 +137,14 @@ $cases = array(
     'findings' => array( 'client_email' => 'k@example.test', 'client_name' => 'Kim Test', 'practitioner_id' => 206, 'crisis' => false, 'findings' => $finding ),
     'crisis'   => array( 'client_email' => 'k@example.test', 'client_name' => 'Kim Test', 'practitioner_id' => 206, 'crisis' => true, 'findings' => $finding ),
 );
+/** Plan 95 adds the practitioner as Reply-To on client letters; everything else must stay byte for byte. */
+function sn_no_reply_to( $mails ) {
+    foreach ( $mails as &$m ) { $m[3] = array_values( array_filter( (array) ( $m[3] ?? array() ), function ( $h ) { return 0 !== stripos( $h, 'Reply-To:' ); } ) ); }
+    return $mails;
+}
 foreach ( $cases as $name => $d ) {
     $GLOBALS['mails'] = array(); HDLV2_Email_Templates_Old::client_safety_alert( $d ); $o = $GLOBALS['mails'];
-    $GLOBALS['mails'] = array(); HDLV2_Email_Templates::client_safety_alert( $d );     $n2 = $GLOBALS['mails'];
+    $GLOBALS['mails'] = array(); HDLV2_Email_Templates::client_safety_alert( $d );     $n2 = sn_no_reply_to( $GLOBALS['mails'] );
     check( "F5 client email ($name) identical to 0.48.65 without a notice context", $o && $o === $n2 );
 }
 $pd = array( 'practitioner_email' => 'p@example.test', 'practitioner_id' => 206, 'client_name' => 'Kim Test', 'dashboard_url' => 'https://stby.example.test/clients/', 'flags_html' => HDLV2_Flags_Store::practitioner_flags_html( $finding ) );
@@ -388,7 +393,7 @@ foreach ( array( 'PH' => 'PH', '' => 'unknown' ) as $cc => $name ) {
 }
 $d = $mk( 'GB', array( 'symptoms' => array( 'stroke_speech', 'new_lump', 'weight_loss' ), 'mh' => array( 'low_mood', 'anxiety' ) ) );
 $GLOBALS['mails'] = array(); HDLV2_Email_Templates_0486::client_safety_alert( $d ); $o = $GLOBALS['mails'];
-$GLOBALS['mails'] = array(); HDLV2_Email_Templates::client_safety_alert( $d );      $n2 = $GLOBALS['mails'];
+$GLOBALS['mails'] = array(); HDLV2_Email_Templates::client_safety_alert( $d );      $n2 = sn_no_reply_to( $GLOBALS['mails'] );
 check( 'R7b UK email byte-identical to 0.48.66 (chips, cards and mood lines keep "GP")', $o && $o === $n2 && false !== strpos( $o[0][2], 'Worth a GP visit this week' ) );
 $GLOBALS['mails'] = array();
 HDLV2_Email_Templates::client_safety_alert( $mk( 'GB', array( 'mh' => array( 'self_harm' ), 'symptoms' => array( 'new_lump' ) ) ) );

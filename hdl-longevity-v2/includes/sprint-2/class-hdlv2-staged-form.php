@@ -1882,7 +1882,6 @@ class HDLV2_Staged_Form {
         $client_email = $progress->client_email ?: ( $stage_data['email'] ?? '' );
         $client_name  = $progress->client_name ?: ( $stage_data['name'] ?? '' );
         $token_url    = site_url( '/assessment/?token=' . $progress->token );
-        $html_headers = array( 'Content-Type: text/html; charset=UTF-8' );
 
         // ── Stage 1: Quick Insight ──
         if ( $stage === 1 ) {
@@ -1922,7 +1921,7 @@ class HDLV2_Staged_Form {
                     'rate_message'    => $this->rate_message( $rate, $bio_age, $age ),
                     'practitioner_id' => $progress->practitioner_user_id ?? null,
                 ) );
-                wp_mail( $client_email, 'Your Quick Health Insight — HealthDataLab', $html, $html_headers );
+                wp_mail( $client_email, 'Your Quick Health Insight — HealthDataLab', $html, HDLV2_Email_Templates::client_headers( $progress->practitioner_user_id ?? null ) );
             }
 
             // Practitioner notification stays — Make.com Module 40 fires its
@@ -2022,7 +2021,7 @@ class HDLV2_Staged_Form {
                     'draft_url'       => $draft_url,
                 ) );
                 wp_mail( $client_email, 'Your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' is Ready', $html,
-                    array( 'Content-Type: text/html; charset=UTF-8' ) );
+                    HDLV2_Email_Templates::client_headers( $progress->practitioner_user_id ?? null ) );
             }
 
             $this->notify_practitioner_html( $progress,

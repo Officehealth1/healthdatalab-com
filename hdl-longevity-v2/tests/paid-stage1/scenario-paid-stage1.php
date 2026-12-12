@@ -156,6 +156,8 @@ class HDLV2_Email_Templates {
     public static function base_layout( ...$a ) { return '<html>' . $a[0] . '</html>'; }
     public static function derive_first_name( $name, $email = '' ) { return (string) $name; }
     public static function widget_verification( ...$a ) { return '<html>stub</html>'; }
+    // plan 95: invite_headers() takes its Reply-To line from here (the real builder is tested in tests/letter-replies/).
+    public static function reply_to_line( $n, $e ) { return 'Reply-To: "' . addcslashes( $n, '\\"' ) . '" <' . $e . '>'; }
     public static function __callStatic( $m, $a ) { return ''; }
 }
 
