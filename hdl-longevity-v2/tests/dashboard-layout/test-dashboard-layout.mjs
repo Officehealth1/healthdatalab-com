@@ -214,8 +214,16 @@ console.log('Stories 4 and 5: every screen, keyboard');
   check('4e the box\'s group head and its bulk bar wrap', /\.hdlv2-aq-banner \.hdlv2-aq-group-head,\.hdlv2-aq-banner \.hdlv2-aq-bulk\{flex-wrap:wrap;/.test(css));
   // Found by the widths run (T8): four controls under 40 px and status words cut off in the narrow blocks.
   check('4f the page\'s own small controls reach 40 px (Client Tools, the box\'s fold, Download PDF, Start next six weeks)',
-    /\.dashboard-header button\.action-button,\.hdlv2-aq-banner \.hdlv2-aq-toggle,\.hdlv2-detail-panel\.is-layout \.hdlv2-fn-btn,\.hdlv2-detail-panel\.is-layout \.hdlv2-tl-grant-btn\{min-height:40px;min-width:40px;/.test(css));
-  check('4g in the blocks a status word wraps instead of being cut off', /td\.status-badge-cell \*\{white-space:normal;overflow-wrap:break-word;/.test(css));
+    /\.dashboard-header button\.action-button,\.hdlv2-aq-banner \.hdlv2-aq-toggle,\.hdlv2-detail-panel\.is-layout \.hdlv2-fn-btn,\.hdlv2-detail-panel\.is-layout \.hdlv2-tl-grant-btn,\.hdlv2-detail-panel\.is-layout \.hdlv2-dl-btn\{min-height:40px;min-width:40px;/.test(css));
+  // The widths run at 1,280 (table) found the status cell 304 px wide on one line: the list scrolled inside its box.
+  check('4g a status word wraps instead of widening the list or being cut off, table and blocks', /^      '\.clients-table\.is-layout td\.status-badge-cell \*\{white-space:normal;overflow-wrap:break-word;\}',$/m.test(css));
+  check('4h a long name or address in a lead row wraps (320-414 px)', /\.hdlv2-lay-lead \.hdlv2-aq-item-name,\.hdlv2-lay-lead \.hdlv2-aq-item-meta\{min-width:0;overflow-wrap:anywhere;\}/.test(css));
+  check('4i "See it as …" wraps on its own row under 641 px', /\.hdlv2-detail-panel\.is-layout>\.hdlv2-view-as\{grid-column:1\/-1;grid-row:2;white-space:normal;\}/.test(css));
+  check('4j at 320 px the step buttons and the lead details\' boxes shrink to the screen', /\.hdlv2-detail-tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\}/.test(css)
+    && /\.hdlv2-pending-detail-note\+\.hdlv2-pending-detail-grid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(200px,100%\),1fr\)\);\}/.test(css)
+    && /@media \(max-width:379px\)\{[^']*\.hdlv2-detail-tabs\{grid-template-columns:minmax\(0,1fr\);\}/.test(css));
+  // The first session's rule named the contact grid :first-of-type, but the note div comes first: it matched nothing (T8).
+  check('4k the lead details do not repeat the row\'s facts (the contact grid after the note)', /\.hdlv2-lay-lead \.hdlv2-pending-detail-note\+\.hdlv2-pending-detail-grid \.hdlv2-pending-kv:not\(:nth-child\(5\)\)\{display:none;\}/.test(css));
   const lay = take(now, 'layoutRow'), tbl = take(now, 'layoutTable');
   check('5a the list keeps its table meaning (roles table, rowgroup, row, columnheader, cell)', ["'table'", "'rowgroup'", "'columnheader'"].every((r) => tbl.includes(r))
     && ["'row'", "'cell'"].every((r) => lay.includes(r)));
