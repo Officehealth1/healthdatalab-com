@@ -161,6 +161,8 @@ console.log('Story 6: the box');
     && count(h, ' hidden data-lay-rest') === 2 && h.includes('Show all 7'));
   const all = queueHtml(now, ON, LEADS, CLIENTS, { _showAllLeads: true });
   check('6d "Show all" pressed: every row shown, "Show the first 5 only"', count(all, ' hidden data-lay-rest') === 0 && all.includes('Show the first 5 only'));
+  // Found on the test site (T8): the row's display:flex beat the hidden attribute, so all 23 rows showed.
+  check('6e a hidden lead row stays hidden (the row\'s own display rule does not beat [hidden])', /\.hdlv2-lay-lead\[hidden\]\{display:none/.test(take(now, 'injectLayoutStyles')));
 }
 
 // ── Story 7 (Should): fewer buttons on every row ──
@@ -206,6 +208,14 @@ console.log('Stories 4 and 5: every screen, keyboard');
   check('4a under 1,241 px the table becomes blocks; the head row is hidden from sight only', /@media \(max-width:1240px\)/.test(css) && /clip-path:inset\(50%\)/.test(css));
   check('4b each value under its column\'s word (data-l label, not a rail)', /td\[data-l\]::before\{content:attr\(data-l\)/.test(css) && !/border-left/.test(css));
   check('4c every control at least 40 px tall', /min-height:40px/.test(css));
+  // Found on the test site at 390 px (T8): V1's own `.clients-table{min-width:640px}` under 768 px, and the box's bulk bar
+  // on one line, made the page 532 px wide.
+  check('4d the blocks drop V1\'s 640 px table minimum', /\.clients-table\.is-layout,\.clients-table\.is-layout tbody,[^{]*\{display:block;width:100%;min-width:0;/.test(css));
+  check('4e the box\'s group head and its bulk bar wrap', /\.hdlv2-aq-banner \.hdlv2-aq-group-head,\.hdlv2-aq-banner \.hdlv2-aq-bulk\{flex-wrap:wrap;/.test(css));
+  // Found by the widths run (T8): four controls under 40 px and status words cut off in the narrow blocks.
+  check('4f the page\'s own small controls reach 40 px (Client Tools, the box\'s fold, Download PDF, Start next six weeks)',
+    /\.dashboard-header button\.action-button,\.hdlv2-aq-banner \.hdlv2-aq-toggle,\.hdlv2-detail-panel\.is-layout \.hdlv2-fn-btn,\.hdlv2-detail-panel\.is-layout \.hdlv2-tl-grant-btn\{min-height:40px;min-width:40px;/.test(css));
+  check('4g in the blocks a status word wraps instead of being cut off', /td\.status-badge-cell \*\{white-space:normal;overflow-wrap:break-word;/.test(css));
   const lay = take(now, 'layoutRow'), tbl = take(now, 'layoutTable');
   check('5a the list keeps its table meaning (roles table, rowgroup, row, columnheader, cell)', ["'table'", "'rowgroup'", "'columnheader'"].every((r) => tbl.includes(r))
     && ["'row'", "'cell'"].every((r) => lay.includes(r)));

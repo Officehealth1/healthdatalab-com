@@ -5239,6 +5239,7 @@
       '.hdlv2-aq-banner .hdlv2-aq-btn{min-height:40px;}',
       '.hdlv2-aq-banner .hdlv2-lay-say{margin:0 0 6px;font-size:14px;color:#2c3e50;}',
       '.hdlv2-aq-banner .hdlv2-aq-item.hdlv2-lay-lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 0;border-top:1px solid #e4e6ea;min-height:52px;}',
+      '.hdlv2-aq-banner .hdlv2-aq-item.hdlv2-lay-lead[hidden]{display:none;}',
       '.hdlv2-lay-lead .hdlv2-aq-check{width:18px;height:18px;accent-color:#3d8da0;}',
       '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-name{flex:0 1 190px;min-width:110px;font-weight:600;color:#2c3e50;}',
       '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-meta{flex:1 1 240px;color:#2c3e50;font-size:14px;}',
@@ -5248,6 +5249,7 @@
       '.hdlv2-lay-lead .hdlv2-pending-detail-note,.hdlv2-lay-lead .hdlv2-pending-detail-grid:first-of-type .hdlv2-pending-kv:not(:nth-child(5)){display:none;}',
       '.hdlv2-lay-detfoot{margin:10px 0 0;}',
       '.hdlv2-lay-more{padding:4px 0;border-top:1px solid #e4e6ea;}',
+      '.hdlv2-aq-banner .hdlv2-aq-group-head,.hdlv2-aq-banner .hdlv2-aq-bulk{flex-wrap:wrap;row-gap:6px;}',
       // shared controls
       '.hdlv2-lay-ico{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1px solid #e4e6ea;background:#fff;color:#004F59;padding:0;cursor:pointer;}',
       '.hdlv2-lay-ico:hover{background:#f8f9fb;}',
@@ -5255,6 +5257,7 @@
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-lay-quiet{border-color:transparent;color:#2c3e50;}',
       '.hdlv2-lay-link{background:none;border:0;padding:8px 0;min-height:40px;color:#004F59;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;}',
       '.hdlv2-lay-link:hover{text-decoration:underline;}',
+      '.dashboard-header button.action-button,.hdlv2-aq-banner .hdlv2-aq-toggle,.hdlv2-detail-panel.is-layout .hdlv2-fn-btn,.hdlv2-detail-panel.is-layout .hdlv2-tl-grant-btn{min-height:40px;min-width:40px;}',
       '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible,.hdlv2-lay-ab>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
       // the list: one line for dates, the row's word button, the arrow, "⋯"
       '.clients-table.is-layout td.date-cell{white-space:nowrap;}',
@@ -5316,7 +5319,7 @@
       '@media (max-width:1240px){'
         + '.hdlv2-lay-guide{display:block;}'
         + '.clients-table.is-layout thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}'
-        + '.clients-table.is-layout,.clients-table.is-layout tbody,.clients-table.is-layout tr.hdlv2-detail-row,.clients-table.is-layout tr.hdlv2-detail-row>td{display:block;width:100%;}'
+        + '.clients-table.is-layout,.clients-table.is-layout tbody,.clients-table.is-layout tr.hdlv2-detail-row,.clients-table.is-layout tr.hdlv2-detail-row>td{display:block;width:100%;min-width:0;}'
         + '.clients-table.is-layout tr.client-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;grid-template-areas:"nm st as ac" "fe le to ac";gap:8px 16px;padding:12px 16px;border-top:1px solid #e4e6ea;}'
         + '.clients-table.is-layout tr.client-row>td{display:block!important;height:auto;padding:0;border:0;white-space:normal;min-width:0;max-width:none;}'
         + '.clients-table.is-layout tr.client-row>td:nth-child(1){grid-area:nm;}.clients-table.is-layout tr.client-row>td:nth-child(2){grid-area:fe;}'
@@ -5324,6 +5327,7 @@
         + '.clients-table.is-layout tr.client-row>td:nth-child(5){grid-area:st;}.clients-table.is-layout tr.client-row>td:nth-child(6){grid-area:as;}'
         + '.clients-table.is-layout tr.client-row>td:nth-child(7){grid-area:ac;align-self:center;white-space:nowrap;}'
         + '.clients-table.is-layout td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#2c3e50;margin-bottom:2px;}'
+        + '.clients-table.is-layout tr.client-row>td.status-badge-cell *{white-space:normal;overflow-wrap:break-word;}'
         + '.hdlv2-detail-panel.is-layout{width:auto!important;}'
       + '}',
       '@media (max-width:900px){.clients-table.is-layout tr.client-row{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"nm st as" "fe le to" "ac ac ac";}}',
