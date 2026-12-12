@@ -10,7 +10,8 @@
  *      not recognised, so nothing is cut and the analysis shows whole.
  *   R4 "Red flags: none identified.": not recognised, no row.
  *   R5 the model's bold and a heading in its own paragraph are still the prompt's shape; two blocks give two rows.
- *   R6 the panel in the one-column page: "Consultation analysis", "Analyze" then "Analyze again"; with the listen
+ *   R6 the panel in the one-column page: named "Consultation analysis", "Analyze" then "Analyze again" under it (plan 92
+ *      Addendum 8: the analysis is one view of the consultation box); with the listen
  *      switch off the panel is plan 13's, word for word.
  * Run: node tests/consultation-one-column/test-red-flags.mjs   Exit: 0 all pass, 1 any fail
  */
@@ -96,10 +97,10 @@ console.log('── R6 the panel ──');
 const H = { analysis_html: para(B) + REST, written: '28 Nov 2026, 10:00', note: 'A note.', approved: '' };
 const panel = (h) => run('healthPanel(' + JSON.stringify(h) + ')');
 let p = panel(H);
-ok(/<h4>Consultation analysis<\/h4>/.test(p) && !/Health analysis/.test(p), 'R6.1 (T1.7) the section is titled "Consultation analysis"');
+ok(/aria-label="Consultation analysis"/.test(p) && !/Health analysis/.test(p), 'R6.1 (T1.7) the analysis is named "Consultation analysis" (plan 92 Addendum 8: its tab reads "Analysis")');
 ok(!/RED FLAG|- What:/.test(p) && p.includes(REST), 'R6.2 a recognised block is not drawn again inside the analysis; the rest is');
 ok(run('healthWord(' + JSON.stringify(H) + ')') === 'Analyze again' && run('healthWord({ analysis_html: "" })') === 'Analyze', 'R6.3 the button\'s word: "Analyze", then "Analyze again"');
-ok(!/id="hdlv2-health-write"/.test(p), 'R6.4 the button is not inside the panel: it sits in the page\'s button row, beside "Finalize consultation"');
+ok(/id="hdlv2-health-write"/.test(p) && p.indexOf('id="hdlv2-health-write"') > p.indexOf(REST), 'R6.4 (plan 92 Addendum 8) the button sits in the analysis view\'s own row, under the analysis');
 p = panel(Object.assign({}, H, { analysis_html: odd['a label missing'] }));
 ok(p.includes(odd['a label missing']), 'R6.5 an unrecognised block stays whole inside the analysis');
 run('CFG.live_listen = 0');

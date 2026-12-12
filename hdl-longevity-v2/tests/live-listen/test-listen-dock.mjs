@@ -15,7 +15,8 @@
  *   D.6 each state's line, word for word.
  *   D.7 "Listen" on: the mic and upload icons are disabled with "Listening is on."; off: back. "Listen" is
  *       disabled while the recorder is busy.
- *   D.8 the screen: with live_listen the page is one column with the card's place above the transcript; no native
+ *   D.8 the screen: with live_listen the page is one column with the card's place under the transcript (plan 92
+ *       Addendum 8); no native
  *       pop-up and no microphone code in the listen code; the pieces' hourly limit says so.
  *   D.30 a meter of five bars, aria-hidden.  D.31 onLevel sets its level; 0 flattens it.
  *   D.32 the meter is hidden when not listening and still when paused; the card is marked while listening.
@@ -193,9 +194,10 @@ w.recorder.busy = false; w.run('liveBusy()');
 ok(w.d.reg['hdlv2-listen'].disabled === false, 'D.7d and back when it is not');
 
 // D.8, T1.7
-const page = fn('oneColumn');
-ok(/hdlv2-onecol/.test(page) && page.indexOf('id="hdlv2-listen-card"') > -1 && page.indexOf('id="hdlv2-listen-card"') < page.indexOf('id="hdlv2-consult-notes"') && page.indexOf('id="hdlv2-consult-notes"') < page.indexOf('id="hdlv2-liveq-body"'),
-  'D.8a with live_listen the page is one column: the card above the transcript box, the questions under it');
+const page = fn('oneColumn') + fn('transcriptView');
+// plan 92 Addendum 8: the box first, its buttons (the card) under it, the questions after (beside it on a wide screen)
+ok(/hdlv2-onecol/.test(page) && /notesBox\(/.test(page) && page.indexOf('notesBox(') < page.indexOf('id="hdlv2-listen-card"') && page.indexOf('id="hdlv2-listen-card"') < page.indexOf('id="hdlv2-liveq-body"'),
+  'D.8a with live_listen the page is one column: the transcript box, the card under it, then the questions');
 ok(!/document\.body\.appendChild/.test(cut('  // ── LISTEN', '  // ── END LISTEN ──')), 'D.8a2 the listen code puts nothing on the page body');
 ok(/<label for="hdlv2-consult-notes">Consultation transcript<\/label>/.test(page), 'T1.7 the box Listen fills is labelled "Consultation transcript"');
 const listenSrc = cut('  // ── LISTEN', '  // ── END LISTEN ──');
