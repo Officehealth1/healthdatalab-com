@@ -1826,6 +1826,9 @@
       td.setAttribute('role', 'cell');
       if (i > 0 && i < 6 && words[i]) td.setAttribute('data-l', words[i]);
     });
+    // An invitation stays as V1 draws it (as in unifyMatchedRowActions): its paper plane resends the invite and its
+    // bin cancels it, and the Words table has no word for either, so they keep V1's icons and spoken names.
+    if (row.classList.contains('invite-row')) return;
     // "–" where there are no entries (V1 writes "N/A" and a total of 0).
     var dates = row.querySelectorAll('.date-cell'), none = true;
     dates.forEach(function (td) {
@@ -5267,8 +5270,9 @@
       '.hdlv2-v2-only-row td.client-name::after{content:none;}',
       '.clients-table.is-layout td.action-cell{white-space:nowrap;}',
       '.clients-table.is-layout td.action-cell>*{vertical-align:middle;margin:0 3px 0 0;}',
-      '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout .send-form-btn{display:inline-flex;align-items:center;justify-content:center;width:136px;height:auto;min-height:40px;padding:8px 6px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}',
-      '.clients-table.is-layout .hdlv2-resend-link-btn svg,.clients-table.is-layout .send-form-btn svg{display:none;}',
+      '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout tr:not(.invite-row) .send-form-btn{display:inline-flex;align-items:center;justify-content:center;width:136px;height:auto;min-height:40px;padding:8px 6px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}',
+      '.clients-table.is-layout .hdlv2-resend-link-btn svg,.clients-table.is-layout tr:not(.invite-row) .send-form-btn svg{display:none;}',
+      '.clients-table.is-layout tr.invite-row .action-icon-btn{width:40px;height:40px;}',
       '.clients-table.is-layout .hdlv2-btn-off{opacity:.55;cursor:default;}',
       '.clients-table.is-layout .hdlv2-expand-btn{width:40px;height:40px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;}',
       '.clients-table.is-layout .hdlv2-expand-btn.open{background:#004F59;border-color:#004F59;color:#fff;}',
@@ -5335,7 +5339,7 @@
       '@media (max-width:900px){.clients-table.is-layout tr.client-row{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"nm st as" "fe le to" "ac ac ac";}}',
       '@media (max-width:640px){'
         + '.clients-table.is-layout tr.client-row{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"nm nm nm nm nm nm" "st st st as as as" "fe fe le le to to" "ac ac ac ac ac ac";padding:12px;}'
-        + '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout .send-form-btn{width:auto;flex:1;}'
+        + '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout tr:not(.invite-row) .send-form-btn{width:auto;flex:1;}'
         + '.clients-table.is-layout tr.client-row>td:nth-child(7){display:flex!important;gap:6px;}'
         + '.hdlv2-detail-panel.is-layout{padding:4px 12px 18px;}'
         + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}'

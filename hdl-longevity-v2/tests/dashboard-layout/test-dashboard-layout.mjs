@@ -233,6 +233,37 @@ console.log('Stories 4 and 5: every screen, keyboard');
   check('5e "Show status guide" as a link when the head row is not drawn', /Show status guide/.test(tbl));
 }
 
+// ── Fix row R1 (Must, ledger row 4): a client row that is still an invitation ──
+// V1 draws it with its own five controls: the paper plane resends the invite (spoken "Resend invite to …"), the bin
+// cancels it (spoken "Cancel invite for …"), three are disabled. Dressed, it read "Send Form" and its "⋯" drew V1's
+// squares on top of each other (test site, 2026-12-13). So the new layout leaves it as V1 draws it: the table's roles
+// and column words only, every control in place and unworded, no "⋯", and the word-button style does not reach it.
+console.log('Fix row R1: an invitation row');
+{
+  const btn = (cls, title) => ({ cls, title, added: '', classList: { contains: (c) => cls.split(' ').includes(c) },
+    getAttribute: (k) => (k === 'title' ? title : null), querySelector: () => null, insertAdjacentHTML(_w, h) { this.added += h; } });
+  const ctl = [btn('action-icon-btn send-form-btn', 'Send Form'), btn('action-icon-btn message-btn btn-disabled', 'Message'),
+    btn('action-icon-btn view-tracker-btn btn-disabled', 'View Tracker'), btn('action-icon-btn details-btn btn-disabled', 'View Profile'),
+    btn('action-icon-btn cancel-invite-btn', 'Remove')];
+  const cell = { moved: 0, firstChild: ctl[0], appendChild(x) { this.moved++; return x; }, insertBefore(x) { this.moved++; return x; },
+    querySelector: (sel) => (/send-form-btn/.test(sel) ? ctl[0] : null), querySelectorAll: (sel) => (/action-icon-btn/.test(sel) ? ctl : []) };
+  const tds = Array.from({ length: 7 }, () => ({ attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }));
+  const row = { attrs: {}, dataset: { clientName: 'E2E 1213 D15' }, children: tds, setAttribute(k, v) { this.attrs[k] = v; },
+    classList: { contains: (c) => c === 'client-row' || c === 'invite-row' },
+    querySelector: (sel) => (sel === '.action-cell' ? cell : null), querySelectorAll: () => [] };
+  const F = load(now, ['layoutRow', 'menuWord', 'actionWord', 'resendState', 'rn', 'esc', 'attrEsc'], scopeWith(ON, { state: { byHash: {} } }));
+  let threw = '';
+  try { F.layoutRow(row, ['Client', 'First Entry', 'Last Entry', 'Total', 'Status', 'Assessment', 'Action']); } catch (e) { threw = e.message; }
+  const css = take(now, 'injectLayoutStyles');
+  check('R1 an invitation row is left as V1 draws it: roles and column words, its five controls in place and unworded, no "⋯"; the word-button style skips it, its icons reach 40 px',
+    !threw && row.attrs.role === 'row' && tds.every((td) => td.attrs.role === 'cell') && tds[1].attrs['data-l'] === 'First Entry'
+    && ctl.every((b) => !b.added) && cell.moved === 0
+    && /,\.clients-table\.is-layout tr:not\(\.invite-row\) \.send-form-btn\{display:inline-flex;/.test(css)
+    && /,\.clients-table\.is-layout tr:not\(\.invite-row\) \.send-form-btn\{width:auto;flex:1;\}/.test(css)
+    && /\.clients-table\.is-layout tr:not\(\.invite-row\) \.send-form-btn svg\{display:none;\}/.test(css)
+    && /\.clients-table\.is-layout tr\.invite-row \.action-icon-btn\{width:40px;height:40px;\}/.test(css));
+}
+
 // ── Story 8 (Should): the open record reads top to bottom ──
 console.log('Story 8: the open record');
 {
