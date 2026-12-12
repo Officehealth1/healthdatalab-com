@@ -245,9 +245,10 @@ const STATUSES = ['not_started', 'low_data', 'awaiting_why_release', 'stage3_in_
 check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE, STATUSES.every((st) => wOff.stepLabel({ status: st }) === wOld.stepLabel({ status: st }) && wOff.renderV2Assessment({ status: st }) === wOld.renderV2Assessment({ status: st })));
 check('D12 switch on: no "WHY" or "Form" step; the paid report is named', STATUSES.every((st) => !/\bWHY\b|\bForm\b/.test(wOn.stepLabel({ status: st }) + wOn.renderV2Assessment({ status: st })))
   && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && wOn.renderV2Assessment({ status: 'awaiting_consult' }).includes('Longevity Report &#10003;'));
-check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip names the consultation report (source)',
+// Plan 87 F3: the tooltip now takes recordTabs' names (F3b proves the words); D13 reads that it does.
+check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip takes the record\'s tab names (source)',
   /if \(CFG\.record_journey\) \{\s*groups\.release_why\.label = rn\('paid', 'Full Report'\) \+ ': ready to open the form';\s*groups\.awaiting_consult\.label = rn\('paid', 'Full Report'\) \+ ': ready to record consultation';/.test(now)
-  && /CFG\.record_journey \? rn\('consultation', 'Trajectory Plan'\) : 'Final'/.test(take(now, 'injectMiniStages')));
+  && /CFG\.record_journey\s*\? recordTabs\(c\)/.test(take(now, 'injectMiniStages')));
 
 // ── (e) Story 5, script part: the flight plan's empty state ──
 console.log('(e) Story 5: the Weekly Flight Plan before any plan');

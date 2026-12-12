@@ -1416,7 +1416,8 @@
         delete _queuePendingActioning[leadId];
         if (!res.ok) {
           var msg = (res.body && (res.body.message || res.body.code)) || (action + ' failed');
-          window.HDLV2UI.toast('Could not ' + action + ' this lead: ' + msg, "error");
+          // Plan 87, F3 — with hdlv2_ff_record_journey on, a failed single Confirm says "upgrade", as its button does.
+          window.HDLV2UI.toast('Could not ' + (action === 'confirm' && CFG.record_journey ? 'upgrade' : action) + ' this lead: ' + msg, "error");
           pollNow();
           return;
         }
@@ -2010,7 +2011,10 @@
     var dots = deriveJourneyState(c);
     var wrap = document.createElement('span');
     wrap.className = 'hdlv2-mini-stages';
-    wrap.title = 'Stage 1 · ' + rn('paid', 'Full Report') + ' · WHY · ' + rn('paid', 'Full Report') + ' · form · Consultation · ' + (CFG.record_journey ? rn('consultation', 'Trajectory Plan') : 'Final') + ' · Weekly Flight Plan';
+    // Plan 87, F3 — with hdlv2_ff_record_journey on, the tooltip names the record's own tabs (recordTabs), in order.
+    wrap.title = CFG.record_journey
+      ? recordTabs(c).filter(function (t) { return t && t[0] !== 'progress'; }).map(function (t) { return t[1]; }).join(' · ')
+      : 'Stage 1 · ' + rn('paid', 'Full Report') + ' · WHY · ' + rn('paid', 'Full Report') + ' · form · Consultation · Final · Weekly Flight Plan';
     // Hash for reconcileRows() so idle polls don't re-render the strip.
     wrap.setAttribute('data-state-hash', (c.status || '') + '|' + (c.has_final_report ? '1' : '0'));
     var html = '';
