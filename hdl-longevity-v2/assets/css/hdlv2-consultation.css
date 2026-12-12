@@ -1294,6 +1294,8 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-paper { background: #fff; font: 400 15px/1.7 'Inter', sans-serif; color: #2c3e50; }
 .hdlv2-oc-paper[readonly] { border-color: #e4e6ea; }
 .hdlv2-oc-paper:not([readonly]) { border-color: #3d8da0; }
+/* the base box drops the outline (its bar draws the ring); the paper boxes stand alone, so they draw their own */
+.hdlv2-oc-paper:focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
 /* the questions: one line each, a tick box labelled by the question */
 .hdlv2-onecol .hdlv2-liveq-list { margin: 0; padding: 0; list-style: none; }
 .hdlv2-onecol .hdlv2-liveq-list li { padding: 8px 0; border-top: 1px solid #e4e6ea; }

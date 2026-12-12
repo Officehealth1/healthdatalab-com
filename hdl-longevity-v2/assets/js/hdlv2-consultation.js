@@ -1716,8 +1716,9 @@
   // Plan 92 Addendum 9 (WALK 99 O1): stopping "Listen" saves the transcript at once, and so does the last piece, which
   // lands after the stop; a timed save could be two minutes away. A failed save goes back to the timed saves, which are
   // otherwise unchanged (plan 86).
+  var listenSaving = Promise.resolve(); // one after the other: the stop's save and the last piece's never cross
   function listenSave() {
-    notesNow().then(function (saved) { if (!saved) scheduleNotesSave(); });
+    listenSaving = listenSaving.then(notesNow).then(function (saved) { if (!saved) scheduleNotesSave(); });
   }
 
   // "Heard just now": the words as text (never as HTML), hidden until there are some.
@@ -1984,6 +1985,7 @@
         mountHealth(res);
         focusHealth('hdlv2-health-write');
         if (res.note_written === false) {
+          keepNote(typed); // the server kept the old note and sent it back: what was typed stays
           document.getElementById('hdlv2-health-error').textContent = 'The analysis is ready. The client\'s note could not be written. Please try again.';
         }
       })
