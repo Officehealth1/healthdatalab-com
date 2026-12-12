@@ -110,7 +110,7 @@ function queueHtml(src, cfg, leads = LEADS, clients = CLIENTS, extra = {}) {
 }
 
 // ── Story 1 (Must): switch off = today ──
-console.log('Story 1: with the switch off, nothing has changed');
+console.log('Story 1: with the switch off, nothing has changed except Client Tools\' colours (Planner\'s addition 1)');
 check('1a off: the box (groups, rows, words) equals fb1dd24', queueHtml(now, {}) === queueHtml(old, {}));
 check('1b off: a lead row equals fb1dd24', offNow.renderPendingLeadAQRow(LEADS[0], true) === offOld.renderPendingLeadAQRow(LEADS[0], true));
 check('1c off: the record\'s tabs equal fb1dd24', JSON.stringify(offNow.recordTabs(CLIENTS[1])) === JSON.stringify(offOld.recordTabs(CLIENTS[1]))
@@ -238,7 +238,44 @@ console.log('Story 9: the report step');
   const lp = take(now, 'loadPaidLayout');
   check('9a one switch "What they chose · Health data"', lp.includes('What they chose') && lp.includes('Health data') && /role="tablist"/.test(lp));
   check('9b the plan sits under "Show the plan as the client sees it"', take(now, 'loadPlanLayout').includes('Show the plan as the client sees it'));
-  check('9c each health value once (the repeated tiles are not drawn in the record)', /hdlv2-lay-once/.test(take(now, 'injectLayoutStyles')) || /once/.test(lp));
+}
+// 9c-9g run the step's real loaders on one record and count on the drawn text (T6 replaced the first session's
+// placeholder 9c, which only looked for a class name).
+{
+  const REC = {
+    stage2: { completed_at: '2026-12-12', released: true, distilled_why: 'Stay in my own home', ai_reformulation: 'Their summary words',
+      choices: { stage3_done: true, picks: [{ label: 'Walk anywhere', needs: ['Strength', 'Balance'] }],
+        abilities: [{ label: 'Strength', need: 3.75, count: 5, need_now: 5, need_now_capped: true, score: 2.5, at_90: 1.6, focus: true,
+          measures: [{ label: 'Chair stand', score: 2 }] }, { label: 'Connection', need: 2.5, count: 2, score: null, measures: [] }] } },
+    stage3: { completed_at: '2026-12-12', rate: 1.08, bio_age: 56.4, bmi: 25.3, height: 165, weight: 68, waist: 80, hip: 100, whr: 0.81, whtr: 0.48,
+      bp_systolic: 124, bp_diastolic: 80, resting_hr: 66, family_history: 'Mother: blood pressure',
+      scores: { bmiScore: 4, whrScore: 2, whtrScore: 5, bloodPressureScore: 3, heartRateScore: 4, physicalActivity: 2, sleepDuration: 3 },
+      score_words: { physicalActivity: 'Low', sleepDuration: '6–7 hours' } },
+  };
+  const STEP = ['loadPaid', 'loadPaidLayout', 'loadStage2', 'loadStage3', 'rn', 'esc', 'attrEsc'];
+  const draw = async (src, cfg, loader) => {
+    const F = load(src, STEP, scopeWith(cfg, { fetchClientRecord: () => Promise.resolve(REC) }));
+    const box = el('div');
+    F[loader]({ user_id: 9, progress_id: 9 }, box);
+    await new Promise((r) => setTimeout(r, 0));
+    return box.innerHTML;
+  };
+  const text = (h) => h.replace(/<[^>]+>/g, ' ');
+  const VALUES = [['BMI', '25.3'], ['waist-to-hip', '0.81'], ['waist-to-height', '0.48'], ['blood pressure', '124/80'], ['heart rate', '66 bpm']];
+  const nowStep = await draw(now, ON, 'loadPaidLayout'), oldStep = await draw(old, {}, 'loadPaid');
+  const got = VALUES.map(([n, v]) => n + ' ' + count(text(oldStep), v) + '→' + count(text(nowStep), v)).join(', ');
+  check('9c each health value once in the step (old→new: ' + got + ')', VALUES.every(([, v]) => count(text(nowStep), v) === 1 && count(text(oldStep), v) === 2));
+  check('9d rate of ageing is not repeated in the step; the four numbers carry the form\'s rate (old ' + count(text(oldStep), '1.08') + ', new ' + count(text(nowStep), '1.08') + ')',
+    count(text(nowStep), '1.08') === 0 && count(text(oldStep), '1.08') === 1 && /data\.stage3 && typeof data\.stage3\.rate === 'number'/.test(take(now, 'mountSnapshot')));
+  const folds = (nowStep.match(/<details class="hdlv2-lay-(fold|ab)"><summary>/g) || []).length;
+  check('9e the summary, each choice, each ability and the method note open on a press (' + folds + ' folds, 5 expected)', folds === 5
+    && /<summary>Read their summary<\/summary>/.test(nowStep) && /<summary>How these numbers are worked out<\/summary>/.test(nowStep));
+  check('9f nothing in the step is lost: every old word is in the new step', ['Their summary words', 'Strength · Balance', 'need 3.75 of 5 · 5 of their choices',
+    'keeping it to 90 needs 5 or more now', 'Chair stand 2/5 · about 1.6 at 90', 'no answer yet', 'Need is out of 5', 'Biological age', '56.4', '165 cm', 'Low',
+    '6–7 hours', 'Mother: blood pressure'].every((w) => text(nowStep).includes(w) && text(oldStep).includes(w)));
+  check('9g a value drawn once keeps its score\'s colour (waist-to-hip low, blood pressure mid)', /sev-low">0\.81</.test(nowStep) && /sev-mid">124\/80 mmHg</.test(nowStep));
+  const offSteps = await Promise.all(['loadStage2', 'loadStage3'].flatMap((l) => [draw(now, {}, l), draw(old, {}, l)]));
+  check('1k off: the report step\'s two parts equal fb1dd24 for the same record', offSteps[0] === offSteps[1] && offSteps[2] === offSteps[3] && offSteps[0].length > 500);
 }
 
 // ── Story 11 (Should): Client Tools says the same word ──

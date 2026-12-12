@@ -3168,8 +3168,8 @@
   }
 
   // Plan 100, Story 9 — the paid report's step in the new layout: one switch, "What they chose · Health data",
-  // each part drawn by its own loader, unchanged inside; one part shows at a time. Arrow keys move the switch.
-  // shortcut: the folds inside each part and "each value once" are plan 100's T6, not built yet (handoff).
+  // each part drawn by its own loader with its folds (`lay`); one part shows at a time. Arrow keys move the switch.
+  // The poll refresher redraws this step when the record changes: the part the practitioner had open stays open.
   function loadPaidLayout(c, target) {
     target.innerHTML = '<div class="hdlv2-lay-switch" role="tablist" aria-label="' + attrEsc(rn('paid', 'Full Report')) + ': which part">'
       + '<button type="button" role="tab" data-lay-part="why" aria-selected="true" tabindex="0">What they chose</button>'
@@ -3185,14 +3185,16 @@
     target.appendChild(form);
     why.innerHTML = HDLV2Loading.skeleton('tab');
     form.innerHTML = HDLV2Loading.skeleton('tab');
-    loadStage2(c, why);
-    loadStage3(c, form);
+    loadStage2(c, why, true);
+    loadStage3(c, form, true);
     var parts = Array.prototype.slice.call(target.querySelectorAll('[data-lay-part]'));
     var pick = function (b) {
       parts.forEach(function (x) { var on = x === b; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
       why.hidden = b.getAttribute('data-lay-part') !== 'why';
       form.hidden = !why.hidden;
+      if (target.parentNode) target.parentNode._layPart = b.getAttribute('data-lay-part');
     };
+    if (target.parentNode && target.parentNode._layPart === 'form' && parts[1]) pick(parts[1]);
     parts.forEach(function (b, i) {
       b.addEventListener('click', function () { pick(b); });
       b.addEventListener('keydown', function (e) {
@@ -3400,7 +3402,9 @@
     });
   }
 
-  function loadStage2(c, target) {
+  // Plan 100, Story 9 — `lay` (the new layout's report step only): the summary, each choice, each ability's small
+  // print and the method note open on a press; the words inside are today's.
+  function loadStage2(c, target, lay) {
     if (!c.progress_id) {
       target.innerHTML = '<div class="hdlv2-detail-empty">No client record yet.</div>';
       return;
@@ -3427,6 +3431,7 @@
       var reform = s2.ai_reformulation
         ? '<div class="hdlv2-vision-card"><div class="hdlv2-vision-card-label">WHY &middot; summary</div>' + esc(s2.ai_reformulation) + '</div>'
         : '';
+      if (lay && reform) reform = '<details class="hdlv2-lay-fold"><summary>Read their summary</summary>' + reform + '</details>';
 
       // v0.47.93 — single-form clients only (server sends s2.choices): what
       // they chose, and the abilities those choices depend on with the
@@ -3435,29 +3440,37 @@
       var choices = '';
       if (s2.choices) {
         var picked = (s2.choices.picks || []).map(function (p) {
+          if (lay) return '<details class="hdlv2-lay-ab"><summary>' + esc(p.label) + '</summary><p>' + esc((p.needs || []).join(' \u00b7 ')) + '</p></details>';
           return '<div class="hdlv2-why-choice">' + esc(p.label) + '<small>' + esc((p.needs || []).join(' \u00b7 ')) + '</small></div>';
         }).join('');
         var abilities = (s2.choices.abilities || []).map(function (a) {
           var measured = (a.measures || []).filter(function (m) { return m.score != null; })
             .map(function (m) { return m.label + (m.source === 'stage1' ? ' (Stage 1) ' : ' ') + m.score + '/5'; }).join(', ');
+          var name = esc(a.label) + (a.focus ? '<span class="hdlv2-tab-new">Focus</span>' : '');
+          var need = 'need ' + esc(a.need) + ' of 5 \u00b7 ' + esc(a.count) + ' of their choices'
+            + (a.need_now == null ? '' : ' \u00b7 keeping it to 90 needs ' + (a.need_now_capped ? '5 or more' : 'about ' + esc(a.need_now)) + ' now');
+          var score = a.score == null ? 'no answer yet' : esc(a.score) + '/5';
+          var from = esc(measured) + (a.at_90 == null ? '' : ' \u00b7 about ' + esc(a.at_90) + ' at 90 on today\'s path');
+          if (lay) {
+            return '<details class="hdlv2-lay-ab"><summary><span>' + name + '</span><span class="hdlv2-score-val">' + score + '</span></summary>'
+              + '<p>' + need + '</p>' + (a.score == null ? '' : '<p>' + from + '</p>') + '</details>';
+          }
           return '<div class="hdlv2-score-row hdlv2-why-ability">'
-            + '<span>' + esc(a.label) + (a.focus ? '<span class="hdlv2-tab-new">Focus</span>' : '')
-            +   '<small>need ' + esc(a.need) + ' of 5 \u00b7 ' + esc(a.count) + ' of their choices'
-            +     (a.need_now == null ? '' : ' \u00b7 keeping it to 90 needs ' + (a.need_now_capped ? '5 or more' : 'about ' + esc(a.need_now)) + ' now')
-            +   '</small></span>'
-            + (a.score == null
-                ? '<span class="hdlv2-score-val">no answer yet</span>'
-                : '<span class="hdlv2-score-val">' + esc(a.score) + '/5'
-                  + '<small>' + esc(measured) + (a.at_90 == null ? '' : ' \u00b7 about ' + esc(a.at_90) + ' at 90 on today\'s path') + '</small></span>')
+            + '<span>' + name
+            +   '<small>' + need + '</small></span>'
+            + '<span class="hdlv2-score-val">' + score + (a.score == null ? '' : '<small>' + from + '</small>') + '</span>'
             + '</div>';
         }).join('');
         choices = '<div class="hdlv2-why-choices">'
           + '<div class="hdlv2-score-group"><h4>What they chose</h4>' + picked + '</div>'
           + '<div class="hdlv2-score-group"><h4>Abilities their choices depend on</h4>' + abilities
+          +   (lay ? '<details class="hdlv2-lay-fold"><summary>How these numbers are worked out</summary>' : '')
           +   '<div class="hdlv2-consult-caption">Need is out of 5: 5 means every choice leans on the ability fully. Scores are out of 5, averaged from the answers listed. They are not a test of the ability itself. Stage 1 answers run 1 to 5, ' + rn('paid', 'Full Report') + ' form answers 0 to 5. The projection to 90 uses published average losses for each ability, age and sex (about 5 to 34% a decade): an estimate.'
           +     (s2.choices.stage3_done ? '' : ' ' + rn('paid', 'Full Report') + ' form not finished: based on Stage 1 answers only.') + '</div>'
+          +   (lay ? '</details>' : '')
           + '</div>'
           + '</div>';
+        if (lay) choices = '<p class="hdlv2-lay-hint">Press a line to see more.</p>' + choices;
       }
 
       // Working link, never a dead button: the real WHY PDF once the D-2
@@ -3490,7 +3503,8 @@
     });
   }
 
-  function loadStage3(c, target) {
+  // Plan 100, Story 9 — `lay`: the new layout's report step draws each health value once (see laySev below).
+  function loadStage3(c, target, lay) {
     if (!c.progress_id) {
       target.innerHTML = '<div class="hdlv2-detail-empty">No client record yet.</div>';
       return;
@@ -3509,21 +3523,31 @@
       // mobile, never horizontal scroll). Then Section 6 Health
       // Background block (v0.38.0 — family_history, medications,
       // existing_conditions — surfaced via /dashboard/client-record).
+      // Plan 100, Story 9 — in the new layout (`lay`) each value is drawn once: the four numbers above the steps carry
+      // the rate, the ratios join Body measurements and pressure and heart rate make Vitals (the drawing's groups),
+      // and the score rows that repeated them are not drawn, so each value keeps its score's colour here.
+      function laySev(key) {
+        var n = lay && s3.scores ? parseFloat(s3.scores[key]) : NaN;
+        return isNaN(n) ? '' : sevCls(n);
+      }
+      var bmi = esc(s3.bmi     != null ? s3.bmi          : '—');
+      if (s3.bmi != null && laySev('bmiScore')) bmi = '<span class="hdlv2-score-answer sev-' + laySev('bmiScore') + '">' + bmi + '</span>';
       var topStats = '<div class="hdlv2-s3-stats">'
-        +   '<div class="hdlv2-st-stat"><strong>' + esc(s3.rate != null ? Number(s3.rate).toFixed(2) + '×' : '—') + '</strong><span>Rate of ageing</span></div>'
+        +   (lay ? '' : '<div class="hdlv2-st-stat"><strong>' + esc(s3.rate != null ? Number(s3.rate).toFixed(2) + '×' : '—') + '</strong><span>Rate of ageing</span></div>')
         +   '<div class="hdlv2-st-stat"><strong>' + esc(s3.bio_age != null ? Number(s3.bio_age).toFixed(1) : '—') + '</strong><span>Biological age</span></div>'
-        +   '<div class="hdlv2-st-stat"><strong>' + esc(s3.bmi     != null ? s3.bmi          : '—') + '</strong><span>BMI</span></div>'
+        +   '<div class="hdlv2-st-stat"><strong>' + bmi + '</strong><span>BMI</span></div>'
         + '</div>';
 
       var bodyLeft = [], bodyRight = [];
+      var ratios = lay ? bodyLeft : bodyRight, vitals = lay ? [] : bodyRight;
       if (s3.height != null) bodyLeft.push(['Height', s3.height + ' cm']);
       if (s3.weight != null) bodyLeft.push(['Weight', s3.weight + ' kg']);
       if (s3.waist  != null) bodyLeft.push(['Waist',  s3.waist  + ' cm']);
       if (s3.hip    != null) bodyLeft.push(['Hip',    s3.hip    + ' cm']);
-      if (s3.whr    != null) bodyRight.push(['Waist-to-Hip', s3.whr]);
-      if (s3.whtr   != null) bodyRight.push(['Waist-to-Height', s3.whtr]);
-      if (s3.bp_systolic && s3.bp_diastolic) bodyRight.push(['Blood pressure', s3.bp_systolic + '/' + s3.bp_diastolic + ' mmHg']);
-      if (s3.resting_hr != null) bodyRight.push(['Resting heart rate', s3.resting_hr + ' bpm']);
+      if (s3.whr    != null) ratios.push(['Waist-to-Hip', s3.whr, laySev('whrScore')]);
+      if (s3.whtr   != null) ratios.push(['Waist-to-Height', s3.whtr, laySev('whtrScore')]);
+      if (s3.bp_systolic && s3.bp_diastolic) vitals.push(['Blood pressure', s3.bp_systolic + '/' + s3.bp_diastolic + ' mmHg', laySev('bloodPressureScore')]);
+      if (s3.resting_hr != null) vitals.push(['Resting heart rate', s3.resting_hr + ' bpm', laySev('heartRateScore')]);
 
       // Raw-measurement group — same card shape as scoreGroup() so all six
       // groups read uniformly in the grid; values are plain (no /5 pill).
@@ -3532,7 +3556,7 @@
         return '<div class="hdlv2-score-group">'
           + '<h4>' + esc(title) + '</h4>'
           + rows.map(function (r) {
-              return '<div class="hdlv2-score-row"><span>' + esc(r[0]) + '</span><span class="hdlv2-score-val">' + esc(r[1]) + '</span></div>';
+              return '<div class="hdlv2-score-row"><span>' + esc(r[0]) + '</span><span class="hdlv2-score-val' + (r[2] ? ' hdlv2-score-answer sev-' + r[2] : '') + '">' + esc(r[1]) + '</span></div>';
             }).join('')
           + '</div>';
       }
@@ -3586,6 +3610,7 @@
           pairs.forEach(function (pair) {
             var v = s3.scores[pair[0]];
             if (v == null) return;
+            if (lay && derivedVals[pair[0]]) return;
             var n = parseFloat(v);
             if (isNaN(n)) return;
             // v0.46.50 — the row's data IS the client's actual answer (server
@@ -3616,7 +3641,7 @@
       // stack at the bottom of cols 1 and 3 with bold headings.
       var cols = packCols([
         [ kvGroup('Body measurements', bodyLeft),
-          kvGroup('Ratios & vitals',   bodyRight) ],
+          kvGroup(lay ? 'Vitals' : 'Ratios & vitals', vitals) ],
         [ scoreGroup('Activity & body', [
             ['physicalActivity',   'Physical activity'],
             ['sitToStand',         'Sit-to-stand'],
@@ -5230,7 +5255,7 @@
       '.hdlv2-aq-banner .hdlv2-aq-btn.hdlv2-lay-quiet{border-color:transparent;color:#2c3e50;}',
       '.hdlv2-lay-link{background:none;border:0;padding:8px 0;min-height:40px;color:#004F59;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;}',
       '.hdlv2-lay-link:hover{text-decoration:underline;}',
-      '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
+      '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible,.hdlv2-lay-ab>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
       // the list: one line for dates, the row's word button, the arrow, "⋯"
       '.clients-table.is-layout td.date-cell{white-space:nowrap;}',
       '.hdlv2-v2-only-row td.client-name::after{content:none;}',
@@ -5278,6 +5303,12 @@
       '.hdlv2-lay-switch button[aria-selected="true"]{background:#004F59;border-color:#004F59;color:#fff;}',
       '.hdlv2-lay-fold{margin-top:10px;}',
       '.hdlv2-lay-fold>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#004F59;font-weight:500;}',
+      // the report step: each choice and ability is a line that opens; the two columns never wider than the screen
+      '.hdlv2-lay-hint{margin:10px 0 0;font-size:14px;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-why-choices{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));}',
+      '.hdlv2-lay-ab{border-top:1px solid #e4e6ea;}',
+      '.hdlv2-lay-ab>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;cursor:pointer;font-size:14px;color:#2c3e50;}',
+      '.hdlv2-lay-ab>p{margin:0 0 8px;font-size:14px;color:#2c3e50;}',
       '[data-lay-six]:not(:empty){margin:0 0 12px;}',
       // the status guide above the list, for the block layout only
       '.hdlv2-lay-guide{display:none;}',
