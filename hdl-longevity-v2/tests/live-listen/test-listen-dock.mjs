@@ -41,7 +41,7 @@ const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', impo
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
 const line = (head) => cut(head, '\n');
-const NAMES = ['liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions', 'tickQuestion', 'flagLine', 'showFlags',
+const NAMES = ['drawsFlags', 'liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions', 'tickQuestion', 'flagLine', 'showFlags',
   'listenCard', 'mountListen', 'toggleListen', 'listenState', 'appendToNotes', 'listenHeard', 'listenLevel', 'listenStrip', 'showReportPreparing'];
 const VARS = ['  var liveAsked = ', '  var liveBusyTimer = ', '  var liveShown = ', '  var LISTEN_LINES = ', '  var listen = ', '  var listenKey = ', '  var listenTail = '];
 const GONE = ['listenDock', 'listenMaybeAsk', 'foldListen', 'listenPeek', 'listenMore', 'markAsked'].filter((n) => fn(n) !== '')

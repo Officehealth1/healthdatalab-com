@@ -18,6 +18,8 @@
  *      line in today's words; "Take out of the report" kept once approved.
  *   O7 the red-flag link at the top counts what the red card holds and hides with nothing in it.
  *   O8 the stylesheet's Addendum 8 block: DESIGN.md's colours only, no bar down one side, nothing pinned, no spinner.
+ *   O9 Planner's addition 2, Story 9: with redflags_hidden the page draws no red-flag data (no link, no card, no red
+ *      line from a set); the analysis text is shown whole (nothing cut); one helper decides; absent, Story 4 as before.
  * Run: node tests/consultation-one-column/test-one-box.mjs   Exit: 0 all pass, 1 any fail
  */
 import fs from 'node:fs';
@@ -29,7 +31,7 @@ const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', impo
 const css = fs.readFileSync(new URL('../../assets/css/hdlv2-consultation.css', import.meta.url), 'utf8');
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
-const NAMES = ['oneColumn', 'partTitle', 'consultBox', 'transcriptView', 'boxOpens', 'boxLead', 'boxOff', 'renderHealthFields', 'backgroundRows',
+const NAMES = ['drawsFlags', 'liveList', 'oneColumn', 'partTitle', 'consultBox', 'transcriptView', 'boxOpens', 'boxLead', 'boxOff', 'renderHealthFields', 'backgroundRows',
   'briefPart', 'renderBriefMeta', 'healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'redFlags', 'flagRows', 'showFlags'];
 const missing = NAMES.filter((n) => fn(n) === '');
 ok(missing.length === 0, 'the page\'s parts and the box\'s state are top-level functions in the consultation script' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
@@ -46,7 +48,7 @@ const ctx = {
   formatRelativeTime: () => '1 min ago', document: { getElementById: (id) => reg[id] || null },
 };
 vm.createContext(ctx);
-const VARS = ['  var SUB = '].map((h) => cut(h, '\n'));
+const VARS = ['  var SUB = ', '  var liveAsked = ', '  var liveShown = '].map((h) => cut(h, '\n'));
 vm.runInContext(VARS.join('\n') + '\n' + NAMES.map(fn).join('\n'), ctx);
 const run = (code) => vm.runInContext(code, ctx);
 const at = (s, n) => s.indexOf(n);
@@ -154,6 +156,23 @@ ok(off.length === 0, 'O8.1 DESIGN.md\'s colours only' + (off.length ? ' (off: ' 
 ok(!/border-(left|right)\s*:|border-inline-start|box-shadow:\s*inset/.test(block), 'O8.2 no bar down one side');
 ok(!/position:\s*(fixed|sticky)/.test(block) && !/spin|rotate\(/.test(block), 'O8.3 nothing pinned to the window, no spinner');
 ok(/:focus-visible/.test(block) && /\[aria-disabled="true"\]/.test(block), 'O8.4 a focus ring on the switch and the links; an "off" button looks off');
+
+console.log('── O9 the red-flag switch ──');
+ok(/\bdrawsFlags\(\)/.test(fn('oneColumn')) && /\bdrawsFlags\(\)/.test(fn('healthPanel')) && /\bdrawsFlags\(\)/.test(fn('liveList')) && (js.match(/CFG\.redflags_hidden/g) || []).length === 1, 'O9.0 one helper reads the switch; the top line, the card, the analysis and the questions\' answer ask it');
+run('CFG.redflags_hidden = 1');
+p = page(DATA);
+ok(!/red.?flag/i.test(p) && !/id="hdlv2-flags"|hdlv2-oc-flagchip/.test(p), 'O9.1 switch on: the page holds no red-flag link, no card, no red-flag word');
+const FLAGGED = '<p>RED FLAG<br>- What: A.<br>- Why: B.<br>- When: Same day<br>- Who: GP.<br>- How: Say so.</p><p>1. Bottom line<br>Fine.</p>';
+const whole = run('healthPanel(' + JSON.stringify({ analysis_html: FLAGGED, written: 'x', note: 'n', approved: '' }) + ')');
+ok(whole.includes(FLAGGED), 'O9.2 switch on: the analysis is shown whole, as the AI wrote it (nothing cut; its own words are counted in the report)');
+run('liveAsked = []; liveShown = []');
+const set = run('liveList(' + JSON.stringify({ questions: [], red_flag: 'Chest pain.' }) + ')');
+ok(!/red.?flag|Chest pain/i.test(set) && /Nothing to add yet/.test(set), 'O9.3 switch on: a set that brings only a red flag shows "Nothing to add yet."');
+run('CFG.live_listen = 0');
+ok(!/Red flag|Chest pain/.test(run('liveList(' + JSON.stringify({ questions: [{ question: 'Q?', why: '' }], red_flag: 'Chest pain.' }) + ')')), 'O9.4 switch on: the questions\' red line is not drawn in the two-column card either');
+run('CFG.live_listen = 1; CFG.redflags_hidden = 0');
+p = page(DATA);
+ok(/id="hdlv2-flags"/.test(p) && /hdlv2-oc-flagchip/.test(p) && !run('healthPanel(' + JSON.stringify({ analysis_html: FLAGGED, written: 'x', note: 'n', approved: '' }) + ')').includes('RED FLAG'), 'O9.5 switch 0: Story 4 as before (the card and the link; the block goes to the card)');
 
 console.log(`\nPASS=${PASS} FAIL=${FAIL}`);
 process.exit(FAIL ? 1 : 0);

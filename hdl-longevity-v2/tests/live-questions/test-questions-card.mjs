@@ -23,7 +23,7 @@ const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', impo
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
 const line = (head) => cut(head, '\n');
-const NAMES = ['liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions'];
+const NAMES = ['drawsFlags', 'liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions']; // drawsFlags: plan 92 Addendum 8, Story 9
 const SRC = [line('  function esc('), line('  var liveAsked = '), line('  var liveBusyTimer = '), ...NAMES.map(fn)].join('\n');
 ok(NAMES.every((n) => fn(n) !== '') && line('  var liveAsked = ') !== '', 'the card functions are top-level in the consultation script');
 

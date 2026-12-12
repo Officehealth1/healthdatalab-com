@@ -19,6 +19,7 @@
   service the product uses, from the made-up number. Serve hdl-longevity-v2/ over http and open
     tests/consultation-one-column/harness.html?progress_id=10
   Query: listen=0 (the listen switch off) · questions=0 · health=0 · final=1 (a client whose report is made)
+         redflags_hidden=1 (plan 92 Addendum 8, Story 9: the page draws no red-flag data)
          analysis=1 (an analysis is already stored when the page opens)
   A test drives it through window.__H: calls (every request), said, questions, analyses (the answers, in
   turn; the last one repeats), fail (a path part → that request answers 500).
@@ -34,7 +35,8 @@
     { api_base: API + '/consultation', list_url: API + '/consultations/list', clients_url: '#', nonce: 'harness' },
     on('health') ? { health_analysis: 1 } : {},
     on('questions') ? { live_questions: 1 } : {},
-    on('questions') && on('listen') ? { live_listen: 1, listen_url: API + '/audio/listen-piece' } : {}
+    on('questions') && on('listen') ? { live_listen: 1, listen_url: API + '/audio/listen-piece' } : {},
+    on('questions') && on('listen') && Q.get('redflags_hidden') === '1' ? { redflags_hidden: 1 } : {}
   );
   window.HDLV2_DRAFT_REPORT = { rest_url: API + '/reports/draft', nonce: 'harness' };
 

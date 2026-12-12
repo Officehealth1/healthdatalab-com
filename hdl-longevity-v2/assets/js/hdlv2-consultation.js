@@ -289,7 +289,7 @@
     return '<div class="hdlv2-consult-layout hdlv2-onecol">'
       + '<header class="hdlv2-oc-band hdlv2-oc-top" aria-label="Client">'
       +   '<p class="hdlv2-oc-name">' + esc(data.client_name || '') + '</p>'
-      +   '<a class="hdlv2-oc-flagchip" id="hdlv2-oc-flagchip" href="#hdlv2-flags" hidden></a>'
+      +   (drawsFlags() ? '<a class="hdlv2-oc-flagchip" id="hdlv2-oc-flagchip" href="#hdlv2-flags" hidden></a>' : '')
       +   '<a class="hdlv2-oc-go" href="#hdlv2-oc-work">Go to the consultation</a>'
       + '</header>'
       + '<nav class="hdlv2-oc-band hdlv2-oc-toc" aria-label="On this page"><ol>' + parts.map(function (p, i) {
@@ -305,10 +305,10 @@
       + '<section class="hdlv2-oc-band hdlv2-oc-consult" id="hdlv2-oc-work" tabindex="-1">' + partTitle(4, parts[3][1], '')
       +   consultBox(data, consult)
       // The red card: the analysis's red-flag rows and a set's red line, every word, whatever the box shows.
-      +   '<div class="hdlv2-oc-flags" id="hdlv2-flags" role="region" aria-label="Red flags" tabindex="-1" hidden>'
+      +   (drawsFlags() ? '<div class="hdlv2-oc-flags" id="hdlv2-flags" role="region" aria-label="Red flags" tabindex="-1" hidden>'
       +     '<div id="hdlv2-flags-rows"></div>'
       +     '<div id="hdlv2-flags-line" aria-live="polite"></div>'
-      +   '</div>'
+      +   '</div>' : '')
       +   '<div class="hdlv2-oc-finish">'
       +     '<div class="hdlv2-consult-section" id="hdlv2-action-wrap">' + renderActionStage(consult) + '</div>'
       +     '<p id="hdlv2-action-status" class="hdlv2-save-status" role="status"></p>'
@@ -316,6 +316,12 @@
       + '</section>'
       + '<section class="hdlv2-oc-band hdlv2-consult-section hdlv2-addenda-wrap" id="hdlv2-addenda-wrap">' + renderAddendaSection(data) + '</section>'
       + '</div>';
+  }
+
+  // Planner's addition 2 (Story 9): whether this page draws red-flag data (redflags_hidden, from
+  // hdlv2_ff_practitioner_redflags_hidden through HDLV2_Live_Listen::config). The one place the page asks.
+  function drawsFlags() {
+    return !CFG.redflags_hidden;
   }
 
   function partTitle(n, title, small) {
@@ -1486,7 +1492,8 @@
     // v0.49.06 — with the listen switch on a set says when it landed.
     // v0.49.14 (plan 17) — and its red line is drawn in the page's red section instead (flagLine), in the same words.
     var html = CFG.live_listen ? '<h3 class="hdlv2-liveq-title">Suggested questions</h3><p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
-    if (res.red_flag && !CFG.live_listen) {
+    var flag = drawsFlags() && res.red_flag; // Story 9: with the switch on the set's red line is not drawn
+    if (flag && !CFG.live_listen) {
       html += '<p class="hdlv2-liveq-flag"><strong>Red flag:</strong> ' + esc(res.red_flag) + '</p>';
     }
     // v0.49.30 (plan 17 T3) — one line a question, each a tick box labelled by it: the ticked ones stay, above the
@@ -1497,7 +1504,7 @@
       return html + (liveShown.length ? '<ol class="hdlv2-liveq-list">' + liveShown.map(function (q, i) {
         var on = liveAsked.indexOf(q) > -1;
         return '<li id="hdlv2-liveq-row-' + i + '"' + (on ? ' class="hdlv2-liveq-done"' : '') + '><label><input type="checkbox" id="hdlv2-liveq-tick-' + i + '"' + (on ? ' checked' : '') + '> <span class="hdlv2-liveq-q">' + esc(q) + '</span></label></li>';
-      }).join('') + '</ol>' : (res.red_flag ? '' : '<p class="hdlv2-consult-hint">Nothing to add yet.</p>'));
+      }).join('') + '</ol>' : (flag ? '' : '<p class="hdlv2-consult-hint">Nothing to add yet.</p>'));
     }
     if (res.questions.length) {
       html += '<ol class="hdlv2-liveq-list">' + res.questions.map(function (q, i) {
@@ -1505,7 +1512,7 @@
           + (q.why ? '<span class="hdlv2-liveq-why">Why: ' + esc(q.why) + '</span>' : '')
           + '</li>';
       }).join('') + '</ol>';
-    } else if (!res.red_flag) {
+    } else if (!flag) {
       html += '<p class="hdlv2-consult-hint">Nothing to add yet.</p>';
     }
     return html;
@@ -1730,7 +1737,8 @@
     // v0.49.30 (plan 92 Addendum 8) — the one-column page: the analysis is one view of the consultation box, its
     // buttons under it; a red flag in the prompt's own shape goes to the red card (redFlags), every word, once.
     if (CFG.live_listen) {
-      var f = redFlags(h.analysis_html || '');
+      // Story 9: with the switch on nothing is moved to a card: the analysis shows whole, as the AI wrote it.
+      var f = drawsFlags() ? redFlags(h.analysis_html || '') : null;
       return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">Only you see this</span>' + (h.written ? '<span>Written ' + esc(h.written) + '</span>' : '') + '</p>'
         + '<div id="hdlv2-health-body" class="hdlv2-health-body" role="region" aria-label="Consultation analysis">'
         +   (h.analysis_html ? '<div class="hdlv2-organised-body hdlv2-rich-text">' + (f ? f.rest : h.analysis_html) + '</div>' : '<p class="hdlv2-oc-empty">No analysis yet. It is written when you press "Analyze".</p>')

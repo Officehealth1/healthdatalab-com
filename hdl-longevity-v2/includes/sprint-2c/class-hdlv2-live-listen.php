@@ -46,9 +46,20 @@ class HDLV2_Live_Listen {
         return HDLV2_Live_Questions::on() && (bool) get_option( self::OPTION, false );
     }
 
+    /**
+     * v0.49.30 (plan 92 Addendum 8, Planner's addition 2, Story 9) — the one-box page draws no red-flag data when
+     * hdlv2_ff_practitioner_redflags_hidden is 1 (absent or 0: drawn as before). The one reader of that switch. Only
+     * the page's drawing changes: the AI is asked and answers as before. Test site only until Matthew's written yes.
+     */
+    public static function redflags_hidden() {
+        return (bool) get_option( 'hdlv2_ff_practitioner_redflags_hidden', false );
+    }
+
     /** The consultation screen's settings with live_listen and the piece address added when on; untouched when off. */
     public static function config( array $cfg ) {
-        return self::on() ? $cfg + array( 'live_listen' => 1, 'listen_url' => rest_url( 'hdl-v2/v1/audio/listen-piece' ) ) : $cfg;
+        if ( ! self::on() ) return $cfg;
+        return $cfg + array( 'live_listen' => 1, 'listen_url' => rest_url( 'hdl-v2/v1/audio/listen-piece' ) )
+            + ( self::redflags_hidden() ? array( 'redflags_hidden' => 1 ) : array() );
     }
 
     /** Enqueues the listening script when on (it borrows the audio component's type pick and meter); nothing when off. */
