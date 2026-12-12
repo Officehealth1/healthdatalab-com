@@ -1213,6 +1213,8 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-band + .hdlv2-oc-band { border-top: 1px solid #e4e6ea; }
 .hdlv2-oc-band[hidden], .hdlv2-oc-band:empty { display: none; }
 .hdlv2-oc-band.hdlv2-consult-section { margin: 0; }
+/* a link that jumps to a part or the red card lands below the site's own sticky top bar (seen on the test site) */
+.hdlv2-oc-band[tabindex="-1"], .hdlv2-oc-flags { scroll-margin-top: 72px; }
 .hdlv2-oc-band:focus { outline: none; }
 .hdlv2-oc-band:focus-visible { outline: 2px solid #3d8da0; outline-offset: -2px; }
 
