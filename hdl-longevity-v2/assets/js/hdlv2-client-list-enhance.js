@@ -129,6 +129,7 @@
       // immediately (the staleness net treats 0 as maximally stale), so
       // recovery stays ~60s. The V1 server-rendered table is unaffected.
       if (list === null || typeof list === 'undefined') {
+        markQueueLoadFailed();
         pollVersion(); // prime the digest — a later advance still repulls
         return;
       }
@@ -977,6 +978,13 @@
     // the banner does not auto-re-expand on activity anymore.
     if (collapsed.date !== todayLocal()) { clearCollapseState(); setToggleUI(false); return; }
     setToggleUI(true);
+  }
+
+  // Plan 87, F2 — the box's first answer failed: one plain line in place of the grey lines; the next good answer
+  // (renderActionQueue, from the retry) replaces it.
+  function markQueueLoadFailed() {
+    var body = state.actionQueueEl && state.actionQueueEl.querySelector('[data-role="body"]');
+    if (body) body.innerHTML = '<div class="hdlv2-aq-empty" role="status">Could not load. Trying again.</div>';
   }
 
   function renderActionQueue(list) {
