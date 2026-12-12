@@ -748,7 +748,7 @@ class HDLV2_Timeline_Links {
 
     /** @return bool the invitee's email went. */
     private static function send_consent_emails( $owner, $link, $lead, $withdraw_url, $seat ) {
-        $headers = array( 'Content-Type: text/html; charset=UTF-8' );
+        $headers = HDLV2_Email_Templates::client_headers( (int) $owner->practitioner_user_id );
         $data    = array(
             'owner_first' => self::first_name( $owner->client_name, $owner->client_email ),
             'label'       => (string) $link->label,

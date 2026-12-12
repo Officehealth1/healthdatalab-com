@@ -1582,6 +1582,11 @@ class HDLV2_Final_Report {
             'practitioner_email'          => '',
             'practitioner_initials'       => '',
         );
+        // v0.49.32 (plan 95) — the Final Report letter (Make module 17) says "just reply". The fields above stay
+        // empty for the PDF; these two carry the record's practitioner to the letter's reply address ('' when none).
+        $reply_to = HDLV2_Email_Templates::reply_to( (int) $progress->practitioner_user_id );
+        $overrides['reply_to_name']  = $reply_to ? $reply_to['name'] : '';
+        $overrides['reply_to_email'] = $reply_to ? $reply_to['email'] : '';
 
         self::fire_webhook(
             $progress,
@@ -1656,7 +1661,7 @@ class HDLV2_Final_Report {
                 $client_email,
                 'Your ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . ' is Ready — HealthDataLab',
                 $html,
-                array( 'Content-Type: text/html; charset=UTF-8' )
+                HDLV2_Email_Templates::client_headers( $practitioner_id )
             );
         } elseif ( $client_email && $skip_link_email ) {
             // Logged so we can confirm the gate fired during smoke tests on

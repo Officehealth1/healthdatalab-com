@@ -113,6 +113,45 @@ class HDLV2_Email_Templates {
     }
 
     /**
+     * v0.49.32 (plan 95) — who a client's Reply reaches: the practitioner's name (the widget's brand, else the
+     * display name) and address, or null when there is no usable address. One source for every client letter's
+     * Reply-To and the automation path's reply fields (HDLV2_Final_Report::fire_for_automation_tier()).
+     */
+    public static function reply_to( $practitioner_id ) {
+        $prac = self::resolve_practitioner_block( $practitioner_id );
+        if ( '' === $prac['email'] || ! is_email( $prac['email'] ) ) {
+            return null;
+        }
+        return array( 'name' => self::header_safe( $prac['name'] ), 'email' => $prac['email'] );
+    }
+
+    /**
+     * The Reply-To header line, or '' when the address is not one address. The name is quoted (an apostrophe,
+     * "Matthew D'haemer", survives RFC 5322 parsing, v0.36.23) and loses line breaks, so no header can ride in.
+     */
+    public static function reply_to_line( $name, $email ) {
+        if ( ! is_string( $email ) || ! is_email( $email ) ) {
+            return '';
+        }
+        $name = self::header_safe( $name );
+        return 'Reply-To: ' . ( '' === $name ? '' : '"' . addcslashes( $name, '\\"' ) . '" ' ) . '<' . $email . '>';
+    }
+
+    /** Headers for a letter to a client: HTML, plus the practitioner as Reply-To when there is one. */
+    public static function client_headers( $practitioner_id ) {
+        $headers = array( 'Content-Type: text/html; charset=UTF-8' );
+        $to      = self::reply_to( $practitioner_id );
+        if ( $to ) {
+            $headers[] = self::reply_to_line( $to['name'], $to['email'] );
+        }
+        return $headers;
+    }
+
+    private static function header_safe( $text ) {
+        return trim( preg_replace( '/[\x00-\x1F\x7F]+/', ' ', (string) $text ) );
+    }
+
+    /**
      * Legacy alias — returns practitioner logo URL OR the HDL wordmark fallback.
      *
      * Pre-v0.36.23 callers (Make.com payload builders, the practitioner
@@ -552,8 +591,9 @@ class HDLV2_Email_Templates {
      *   - Subject includes client full name + DD/MM/YYYY HH:mm
      *
      * Send-only from address (noreply@healthdatalab.net via WP default).
-     * Reply-To intentionally NOT set — the help line tells the client
-     * to compose a fresh message to the practitioner's address.
+     * v0.49.32 (plan 95): Reply-To is the practitioner, as on every client
+     * letter: a Reply to the no-reply address reaches nobody. The help line
+     * still names the practitioner's address.
      */
     public static function why_gate_released( $data ) {
         $first       = self::derive_first_name( $data['client_name'] ?? '', $data['client_email'] ?? '' );
@@ -613,7 +653,7 @@ class HDLV2_Email_Templates {
             $preheader
         );
 
-        wp_mail( $email, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        wp_mail( $email, $subject, $html, self::client_headers( $data['practitioner_id'] ?? null ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -631,7 +671,7 @@ class HDLV2_Email_Templates {
 
         $html = self::base_layout( $content, $data['practitioner_id'] ?? null, 'Time for Your Check-in' );
 
-        wp_mail( $email, 'Time for your weekly check-in — HealthDataLab', $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        wp_mail( $email, 'Time for your weekly check-in — HealthDataLab', $html, self::client_headers( $data['practitioner_id'] ?? null ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -673,7 +713,7 @@ class HDLV2_Email_Templates {
 
         $html = self::base_layout( $content, $data['practitioner_id'] ?? null, $banner );
 
-        wp_mail( $email, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        wp_mail( $email, $subject, $html, self::client_headers( $data['practitioner_id'] ?? null ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -712,7 +752,7 @@ class HDLV2_Email_Templates {
 
         $html = self::base_layout( $content, $data['practitioner_id'] ?? null, 'Quarterly Review' );
 
-        wp_mail( $email, 'Quarterly Review Due — HealthDataLab', $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        wp_mail( $email, 'Quarterly Review Due — HealthDataLab', $html, self::client_headers( $data['practitioner_id'] ?? null ) );
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -848,7 +888,7 @@ class HDLV2_Email_Templates {
         $html = self::base_layout( $content, $data['practitioner_id'] ?? null, $banner );
         // v0.46.21 (QA F3) — return wp_mail()'s boolean so the caller can detect
         // a failed crisis/GP-nudge send and avoid stamping messaged_at on it.
-        return wp_mail( $email, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        return wp_mail( $email, $subject, $html, self::client_headers( $data['practitioner_id'] ?? null ) );
     }
 
     /**
@@ -1132,7 +1172,8 @@ class HDLV2_Email_Templates {
             <p style='color:#2c3e50;line-height:1.7;margin:0 0 20px;font-size:15px;'>Your personalised longevity report has been finalised by your practitioner. Your PDF copy will arrive in a separate email shortly &mdash; or review your " . HDLV2_Report_Names::say( 'paid', 'full report' ) . " online now:</p>"
             . self::cta_button( $url, 'View Your ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) )
             . self::dashboard_button()
-            . "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>Questions? Just reply to this email — your practitioner will see it.</p>";
+            // v0.49.32 (plan 95): the letter invites a reply only when a practitioner can receive it.
+            . ( self::reply_to( $data['practitioner_id'] ?? null ) ? "<p style='font-size:12px;color:" . self::MUTED . ";line-height:1.5;margin:20px 0 0;text-align:center;'>Questions? Just reply to this email — your practitioner will see it.</p>" : '' );
 
         return self::base_layout( $content, $data['practitioner_id'] ?? null, 'Your ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) );
     }

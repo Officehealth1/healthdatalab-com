@@ -53,6 +53,7 @@ class HDLV2_Compatibility {
 class HDLV2_Email_Templates {
     public static function derive_first_name( $n, $e = '' ) { return 'Sam'; }
     public static function base_layout( $c, $p = null, $b = '', $pre = '' ) { return '<html>' . $c . '</html>'; }
+    public static function client_headers( $p ) { return array( 'Content-Type: text/html; charset=UTF-8' ); } // plan 95
 }
 class HDLV2_Timeline {
     public static function add_entry( $client_id, $prac_id, $type, $title, $summary = '', $detail = null, $st = '', $sid = null, $flags = false, $priv = false ) {

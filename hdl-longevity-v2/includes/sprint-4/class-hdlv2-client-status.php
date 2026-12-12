@@ -1168,7 +1168,7 @@ class HDLV2_Client_Status {
             ? HDLV2_Email_Templates::derive_first_name( $progress->client_name, $recipient )
             : '';
         list( $subject, $html ) = $this->build_resend_email( $d, $first, $url, $prac_id );
-        $sent = wp_mail( $recipient, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+        $sent = wp_mail( $recipient, $subject, $html, HDLV2_Email_Templates::client_headers( $prac_id ) );
 
         // Rule 4 — audit trail: sender, recipient, stage, timestamp.
         if ( class_exists( 'HDLV2_Timeline' ) ) {

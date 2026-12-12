@@ -1313,7 +1313,7 @@ class HDLV2_Widget_Config {
             $data['visitor_email'],
             $subject,
             $html,
-            array( 'Content-Type: text/html; charset=UTF-8' )
+            HDLV2_Email_Templates::client_headers( $data['practitioner_user_id'] ?? ( $config->practitioner_user_id ?? null ) )
         );
     }
 
@@ -3197,15 +3197,16 @@ class HDLV2_Widget_Config {
 
     /**
      * Sent by HealthDataLab, replies go to the practitioner.
-     * v0.36.23 — Reply-To display-name quoted so apostrophes ("Matthew
-     * D'haemer") survive RFC 5322 parsing in Gmail / Outlook MUAs.
+     * v0.49.32 (plan 95) — the Reply-To line comes from the one builder every
+     * client letter uses (quoted name, no line break, one address); a bad
+     * address now means no Reply-To line instead of a broken one.
      */
     private static function invite_headers( $practitioner_name, $practitioner_email ) {
-        return array(
+        return array_values( array_filter( array(
             'Content-Type: text/html; charset=UTF-8',
             'From: "HealthDataLab" <noreply@healthdatalab.net>',
-            'Reply-To: "' . addcslashes( $practitioner_name, '\\"' ) . '" <' . $practitioner_email . '>',
-        );
+            HDLV2_Email_Templates::reply_to_line( $practitioner_name, $practitioner_email ),
+        ) ) );
     }
 
     /**

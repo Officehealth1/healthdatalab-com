@@ -43,6 +43,7 @@ function site_url( $p = '' ) { return 'https://stby.test' . $p; }
 function add_query_arg( $key, $value, $url ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value; }
 function wp_salt( $s = '' ) { return 'test-salt-' . $s; }
 function is_email( $x ) { return is_string( $x ) && false !== filter_var( $x, FILTER_VALIDATE_EMAIL ); }
+if ( ! function_exists( 'get_userdata' ) ) { function get_userdata( $id ) { return false; } } // plan 95: Reply-To lookup; no accounts here
 function apply_filters( $t, $v ) { return $v; }
 function wp_mail( $to, $subject, $body, $headers = array() ) { $GLOBALS['mails'][] = compact( 'to', 'subject', 'body' ); return empty( $GLOBALS['mail_fail'] ); }
 
