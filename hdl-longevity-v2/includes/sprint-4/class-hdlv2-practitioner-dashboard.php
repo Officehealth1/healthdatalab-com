@@ -196,6 +196,14 @@ class HDLV2_Practitioner_Dashboard {
         // Skeleton CSS for the detail tabs + flight-notes button, enqueued
         // directly so it never depends on which page registered hdlv2-flight-plan first.
         wp_enqueue_style( 'hdlv2-loading-css' );
+        // Plan 87 — Inter + Poppins web fonts, loaded the way the consultation page loads them (same handle, so a
+        // page with both gets one copy). DESIGN.md: Poppins for headings and large numbers, Inter for the rest.
+        wp_enqueue_style(
+            'hdlv2-draft-fonts',
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap',
+            array(),
+            null
+        );
         // v0.48.36 — the client's product tiles at the top of their panel (the tiles' own small
         // stylesheet, not the whole client dashboard one).
         $products_on = class_exists( 'HDLV2_Products' ) && HDLV2_Products::enabled();
@@ -204,7 +212,6 @@ class HDLV2_Practitioner_Dashboard {
         }
 
         $consultation_slug = apply_filters( 'hdlv2_consultation_slug', 'consultation' );
-        $flight_plan_slug  = apply_filters( 'hdlv2_flight_plan_slug', 'my-flight-plan' );
 
         // Iridology add-on (IrisMapper) — entitlement booleans for the enhancer.
         // One cached (5-min), fail-closed HTTP call per render, ONLY when the
@@ -236,14 +243,8 @@ class HDLV2_Practitioner_Dashboard {
         wp_localize_script( 'hdlv2-client-list-enhance', 'hdlv2_client_enhance', HDLV2_Report_Names::config( array(
             'api_base'         => rest_url( 'hdl-v2/v1' ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
-            // v0.41.14 — separate nonce for the V1 wp_ajax_health_tracker_delete_client
-            // endpoint, which expects health_tracker_nonce (not wp_rest). Lets the V2
-            // splicer's delete-client button reuse V1's battle-tested soft-delete handler
-            // without duplicating backend logic. Endpoint URL is admin-ajax.php.
-            'delete_nonce'     => wp_create_nonce( 'health_tracker_nonce' ),
-            'ajax_url'         => admin_url( 'admin-ajax.php' ),
+            // Plan 87 — delete_nonce, ajax_url and flight_plan_url went: no script reads them.
             'consultation_url' => home_url( '/' . trim( $consultation_slug, '/' ) . '/' ),
-            'flight_plan_url'  => home_url( '/' . trim( $flight_plan_slug, '/' ) . '/' ),
             // W11 (v0.41.32) — automation-tier UI gate. JS reads this and
             // skips ALL new code paths (badge injection, filter chips, the
             // self-reported Consultation tab) when false. With flag off the

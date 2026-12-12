@@ -184,7 +184,9 @@ check('B1 switch on: the button reads "Upgrade to Longevity Report"', />Upgrade 
 check('B2 switch on: the detail sentence', ON.buildPendingLeadDetailHTML(LEAD).includes('Not a client yet. Upgrade to create their account and send their Longevity Report link.'));
 check('B3 switch on: "Upgrade selected (1)"', /Upgrade selected \(1\)/.test(ON.bulkBarHtml(1)));
 check('B4 the busy word and the bulk question follow the switch (source)', now.includes("'Upgrading…'") && now.includes("' leads to the ' + rn('paid', 'Full Report') + '? Each one gets their link by email.'") && now.includes("'Upgrading '"));
-check('B5 switch off: the row is exactly as at ' + BASE, OFF.renderPendingLeadAQRow(LEAD, true) === OLD.renderPendingLeadAQRow(LEAD, true));
+// Plan 87 restyles the row's buttons (inline styles); the words, controls and their order stay pinned to the base.
+const noStyle = (h) => h.replace(/ style="[^"]*"/g, '');
+check('B5 switch off: the row is exactly as at ' + BASE + ' (inline styles aside: plan 87)', noStyle(OFF.renderPendingLeadAQRow(LEAD, true)) === noStyle(OLD.renderPendingLeadAQRow(LEAD, true)));
 check('B6 switch off: the detail and the bulk bar are exactly as at ' + BASE, OFF.buildPendingLeadDetailHTML(LEAD) === OLD.buildPendingLeadDetailHTML(LEAD) && OFF.bulkBarHtml(1) === OLD.bulkBarHtml(1));
 
 // ── (c) Story 3: the practitioner is told it worked ──
@@ -233,21 +235,28 @@ for (const st of ['not_started', 'low_data', 'stage3_in_progress', 'awaiting_con
   check('D7 switch off (' + st + '): the strip is exactly as at ' + BASE, tOff.tabStripHtml && tOff.tabStripHtml(c, 'progress') === baseStrip(c));
 }
 check('D8 the paid report\'s tab draws the WHY block above the form block (source)', /function loadPaid\(c, target\)[\s\S]{0,900}loadStage2\(c, why\)[\s\S]{0,200}loadStage3\(c, form\)/.test(now));
-check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', take(now, 'loadStage2') === take(old, 'loadStage2'));
+// Plan 87: loadStage2 now writes attrEsc in its attributes and palette colours in its tag; D9 holds its purpose, the
+// caption, word for word against the base.
+const caption = (src) => (take(src, 'loadStage2').match(/hdlv2-consult-caption[^\n]*/g) || []).join('\n');
+check('D9 the WHY tab\'s caption is untouched (pinned by tests/single-form)', caption(now) !== '' && caption(now) === caption(old));
 check('D10 the poll refresher knows the paid report\'s tab', /tab === 'paid'/.test(take(now, 'reportRecordKey')) && /stage2[\s\S]*stage3/.test(take(now, 'reportTabSig')));
 
 // The other stage words on the list follow the same names (facts § 1).
-const W = ['stepLabel', 'renderV2Assessment', 'rn', 'esc'];
+const W = ['stepLabel', 'renderV2Assessment', 'rn', 'esc', 'uiIcon'];
 const wOn = load(now, W, Object.assign(page({ cfg: { record_journey: true } }).scope, { document: textDoc }));
 const wOff = load(now, W, page({ cfg: { record_journey: false } }).scope);
 const wOld = load(old, W, page().scope);
 const STATUSES = ['not_started', 'low_data', 'awaiting_why_release', 'stage3_in_progress', 'awaiting_consult', 'active', 'progress_normal', 'needs_attention', 'inactive', 'x'];
-check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE, STATUSES.every((st) => wOff.stepLabel({ status: st }) === wOld.stepLabel({ status: st }) && wOff.renderV2Assessment({ status: st }) === wOld.renderV2Assessment({ status: st })));
+// Plan 87 T5: the typed tick and warning sign became inline icons (the warning moved beside the label); the
+// words are pinned to the base with the icons read back as the glyphs they replaced.
+const glyphs = (h) => String(h).replace(/ <svg class="hdlv2-ico"[\s\S]*?<\/svg>/g, ' &#10003;');
+check('D11 switch off: the row\'s step label and assessment badge are exactly as at ' + BASE + ' (icons for glyphs: plan 87)', STATUSES.every((st) => (wOff.stepLabel({ status: st }) + (st === 'needs_attention' ? ' ⚠' : '')) === wOld.stepLabel({ status: st }) && glyphs(wOff.renderV2Assessment({ status: st })) === wOld.renderV2Assessment({ status: st })));
 check('D12 switch on: no "WHY" or "Form" step; the paid report is named', STATUSES.every((st) => !/\bWHY\b|\bForm\b/.test(wOn.stepLabel({ status: st }) + wOn.renderV2Assessment({ status: st })))
-  && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && wOn.renderV2Assessment({ status: 'awaiting_consult' }).includes('Longevity Report &#10003;'));
-check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip names the consultation report (source)',
+  && wOn.stepLabel({ status: 'low_data' }) === 'Longevity Report' && /Longevity Report <svg class="hdlv2-ico"/.test(wOn.renderV2Assessment({ status: 'awaiting_consult' })));
+// Plan 87 F3: the tooltip now takes recordTabs' names (F3b proves the words); D13 reads that it does.
+check('D13 switch on: the two queue heads drop "WHY" and "form", and the dots\' tooltip takes the record\'s tab names (source)',
   /if \(CFG\.record_journey\) \{\s*groups\.release_why\.label = rn\('paid', 'Full Report'\) \+ ': ready to open the form';\s*groups\.awaiting_consult\.label = rn\('paid', 'Full Report'\) \+ ': ready to record consultation';/.test(now)
-  && /CFG\.record_journey \? rn\('consultation', 'Trajectory Plan'\) : 'Final'/.test(take(now, 'injectMiniStages')));
+  && /CFG\.record_journey\s*\? recordTabs\(c\)/.test(take(now, 'injectMiniStages')));
 
 // ── (e) Story 5, script part: the flight plan's empty state ──
 console.log('(e) Story 5: the Weekly Flight Plan before any plan');
@@ -451,9 +460,73 @@ for (const on of [true, false]) {
   const content = el('div'); ROOT.appendChild(content);
   F.loadTab('progress', { user_id: 5, progress_id: 9, status: 'awaiting_consult' }, content);
   await flush();
-  check('L8 switch ' + (on ? 'on: "No progress data yet." on the line of its sentence' : 'off: the block title as today'), on
+  check('L8 switch ' + (on ? 'on: "No progress data yet." on the line of its sentence' : 'off: the block title as today (navy, plan 87)'), on
     ? /<strong>No progress data yet\.<\/strong> Charts populate/.test(content.innerHTML) && !/display:block/.test(content.innerHTML)
-    : /<strong style="display:block;color:#333;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
+    : /<strong style="display:block;color:#2c3e50;margin-bottom:6px;">No progress data yet\.<\/strong>Charts populate/.test(content.innerHTML));
+}
+
+// ── (m) Plan 87, Addendum 1: the three fix rows of BUILD 82's gate ──
+console.log('(m) plan 87 F1: back on Flight Notes more than three minutes after the press');
+for (const [st, code, want] of [['completed', 200, 'file'], ['running', 200, 'wait'], ['failed', 200, 'fail'], [null, 404, 'fail']]) {
+  const timers = [], downloads = [];
+  const P = page({ scope: { fetchClientRecord: () => later(), fetchEffortOutcomes: () => later(), renderProgressJourneyState: () => '',
+    setTimeout: (f) => { timers.push(f); return 0; },
+    fetch: (url) => Promise.resolve(url.includes('/jobs/')
+      ? { ok: code === 200, status: code, json: () => Promise.resolve(code === 200 ? { status: st } : { code: 'not_found', message: 'Job not found.', data: { status: 404 } }) }
+      : { ok: true, status: 200, json: () => Promise.resolve({ pdf_url: 'https://pdf.test/f.pdf', filename: 'f.pdf' }) }) } });
+  P.scope.document.createElement = (t) => { const e = el(t); if (t === 'a') e.click = () => downloads.push(e.href); return e; };
+  P.scope._fnJobs[5] = { jobId: 7, startedAt: Date.now() - 4 * 60000 };
+  const F = load(now, LOADERS, P.scope);
+  const content = el('div'); ROOT.appendChild(content);
+  F.loadTab('flight-notes', CLIENT(), content);
+  await flush();
+  const text = (content.querySelector('.hdlv2-fn-status') || {}).textContent || '';
+  const btn = content.querySelector('.hdlv2-fn-btn');
+  const asked = timers.length + downloads.length > 0 || text !== '';
+  const label = 'F1 job ' + (st || 'not found') + ' four minutes after the press: ';
+  if (want === 'file') check(label + 'the file is handed over, no failure line', downloads.length === 1 && text === '');
+  if (want === 'wait') check(label + '"Preparing PDF…" goes on, no failure line', btn.classList.contains('is-loading') && text === '' && timers.length === 1);
+  if (want === 'fail') check(label + 'the plain failure line', text === 'The flight notes could not be generated. Please try again.' && !btn.classList.contains('is-loading'));
+  check(label + 'never "taking longer" about a job it has not asked', asked && !/taking longer/.test(text));
+}
+
+console.log('(m) plan 87 F2: the box after a failed first answer');
+{
+  const P = page();
+  const parent = el('div'); const table = el('table'); parent.appendChild(table); table.closest = () => null;
+  const freshness = el('span');
+  Object.assign(P.scope, { state: { table, actionQueueEl: null, freshnessEl: null, byHash: {}, pendingLeads: [] }, lastFetchedAt: 0, ensureBannerStyles() {}, toggleActionQueue() {},
+    fetchV2Clients: () => Promise.resolve(null), fetchPendingLeads: () => Promise.resolve([]), pollVersion() {}, startPolling() {}, startFreshnessTicker() {} });
+  P.scope.window.addEventListener = () => {}; P.scope.document.addEventListener = () => {}; P.scope.document.querySelectorAll = () => [];
+  const S = load(now, ['init', 'mountActionQueueShell', 'markQueueLoadFailed', 'renderActionQueue', 'updateFreshnessIndicator', 'esc', 'rn'], P.scope);
+  S.init();
+  await flush();
+  const wrap = P.scope.state.actionQueueEl;
+  const body = wrap && wrap.querySelector('[data-role="body"]');
+  P.scope.state.freshnessEl = freshness; S.updateFreshnessIndicator();
+  check('F2a first answer failed: one line "Could not load. Trying again." and no skeleton', !!body && /Could not load\. Trying again\./.test(body.innerHTML) && !/skel-/.test(body.innerHTML));
+  check('F2b first answer failed: no "Updated …" stamp', freshness.textContent === '');
+  S.renderActionQueue([]);
+  check('F2c the next good answer replaces the line', !/Could not load/.test(body.innerHTML) && /all caught up/.test(body.innerHTML));
+}
+
+console.log('(m) plan 87 F3: the words follow the switch');
+for (const on of [true, false]) {
+  const P = page({ cfg: { record_journey: on } });
+  Object.assign(P.scope, { state: { pendingLeads: [LEAD] }, _queuePendingActioning: {}, pollNow() {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ message: 'This lead was already handled.' }) }) });
+  const F = load(now, ['doQueuePendingAction', 'upgradedMessage', 'rn'], P.scope);
+  const row = el('li'); row.querySelectorAll = () => [];
+  F.doQueuePendingAction({ closest: () => row }, 'confirm', 41);
+  await flush();
+  const want = (on ? 'Could not upgrade this lead: ' : 'Could not confirm this lead: ') + 'This lead was already handled.';
+  check('F3a switch ' + (on ? 'on' : 'off') + ': "' + want + '"', P.toasts.some(([m, t]) => m === want && t === 'error'));
+  const D = load(now, ['injectMiniStages', 'recordTabs', 'deriveJourneyState', 'stepLabel', 'rn', 'esc'], P.scope);
+  const cell = el('td'); D.injectMiniStages(cell, { status: 'awaiting_consult' });
+  const title = (cell.children[0] || {}).title || '';
+  check('F3b switch ' + (on ? 'on: the dots\' tooltip is the record\'s tab names' : 'off: the dots\' tooltip as today'), on
+    ? title === 'Stage 1 · Longevity Report · Flight Notes · Consultation · Comprehensive Report · Weekly Flight Plan'
+    : title === 'Stage 1 · Longevity Report · WHY · Longevity Report · form · Consultation · Final · Weekly Flight Plan');
 }
 
 console.log('\nPASS=' + pass + ' FAIL=' + fail);

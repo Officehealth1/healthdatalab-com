@@ -459,7 +459,7 @@
     if (fileInput) fileInput.addEventListener('change', function () {
       var file = fileInput.files[0];
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) { alert('Logo must be under 5MB.'); fileInput.value = ''; return; }
+      if (file.size > 5 * 1024 * 1024) { notify('Logo must be under 5MB.'); fileInput.value = ''; return; }
 
       if (logoLabel) logoLabel.textContent = 'Uploading...';
       if (dropzone) dropzone.style.pointerEvents = 'none';
@@ -487,7 +487,7 @@
             updatePreview();
           } else {
             var msg = (typeof res.data === 'string') ? res.data : 'Upload failed';
-            alert(msg);
+            notify(msg);
             if (logoLabel) logoLabel.textContent = 'Click to upload your logo';
           }
           fileInput.value = '';
@@ -547,8 +547,8 @@
         var emailVal = (document.getElementById('invite-client-email') || {}).value || '';
         var notesVal = (document.getElementById('invite-client-notes') || {}).value || '';
 
-        if (nameVal.trim().length < 2) { alert('Client name must be at least 2 characters.'); return; }
-        if (!emailVal.trim() || emailVal.indexOf('@') === -1) { alert('Please enter a valid email address.'); return; }
+        if (nameVal.trim().length < 2) { notify('Client name must be at least 2 characters.'); return; }
+        if (!emailVal.trim() || emailVal.indexOf('@') === -1) { notify('Please enter a valid email address.'); return; }
 
         // Show loading
         var loadingEl = document.getElementById('invite-client-loading');
@@ -586,8 +586,7 @@
                 if (closeSuccessBtn) closeSuccessBtn.onclick = function () { successOv.style.display = 'none'; location.reload(); };
                 successOv.querySelectorAll('.invite-client-popup-close').forEach(function (b) { b.onclick = function () { successOv.style.display = 'none'; location.reload(); }; });
               } else {
-                alert('Invite created! Link: ' + res.data.invite_link);
-                location.reload();
+                showInviteLinkBox(res.data.invite_link); // closing it reloads the page, as the old box's OK did
               }
               // Clear form
               if (document.getElementById('invite-client-name')) document.getElementById('invite-client-name').value = '';
@@ -595,13 +594,13 @@
               if (document.getElementById('invite-client-notes')) document.getElementById('invite-client-notes').value = '';
             } else {
               var errMsg = (res.data && res.data.message) ? res.data.message : 'Failed to create invite. Please try again.';
-              alert(errMsg);
+              notify(errMsg);
             }
           })
           .catch(function () {
             if (loadingEl) loadingEl.style.display = 'none';
             v1Form.querySelectorAll('input, textarea, button').forEach(function (el) { el.disabled = false; });
-            alert('Network error. Please try again.');
+            notify('Network error. Please try again.');
           });
       });
     }
@@ -1093,6 +1092,57 @@
     }
   });
 
+  // Plan 87, T4 — "Client Tools" answers in the page's own message (hdlv2-ui-modal.js, a declared dependency),
+  // never the browser's box.
+  function notify(msg) {
+    if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') window.HDLV2UI.toast(msg, 'error');
+  }
+
+  // Plan 87, T4 — a new invite link shown in the page (set as text, with a copy button) where the browser's box
+  // showed it. Closing it reloads the page, as that box's OK did.
+  function showInviteLinkBox(link) {
+    var overlay = document.createElement('div');
+    overlay.className = 'hdlv2-invite-linkbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'hdlv2-invite-linkbox-title');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;';
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#fff;border:1px solid #e4e6ea;border-radius:12px;padding:24px;width:calc(100% - 32px);max-width:480px;box-sizing:border-box;color:#2c3e50;';
+    var title = document.createElement('h3');
+    title.id = 'hdlv2-invite-linkbox-title';
+    title.style.cssText = 'margin:0 0 12px;font:600 18px/1.3 Poppins,Inter,sans-serif;color:#004F59;';
+    title.textContent = 'Invite created!';
+    var linkEl = document.createElement('p');
+    linkEl.style.cssText = 'margin:0 0 16px;padding:10px 12px;background:#f8f9fb;border:1px solid #e4e6ea;border-radius:8px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;user-select:all;';
+    linkEl.textContent = link;
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+    var btnCss = 'padding:10px 20px;border-radius:8px;font:500 14px/1.2 Inter,-apple-system,sans-serif;cursor:pointer;';
+    var copy = document.createElement('button');
+    copy.type = 'button';
+    copy.style.cssText = btnCss + 'background:#3d8da0;border:1px solid #3d8da0;color:#fff;';
+    copy.textContent = 'Copy link';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.style.cssText = btnCss + 'background:#fff;border:1px solid #e4e6ea;color:#3d8da0;';
+    close.textContent = 'Close';
+    copy.addEventListener('click', function () {
+      var done = function () { copy.textContent = 'Copied!'; setTimeout(function () { copy.textContent = 'Copy link'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () {});
+    });
+    close.addEventListener('click', function () { location.reload(); });
+    overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') location.reload(); });
+    row.appendChild(close);
+    row.appendChild(copy);
+    card.appendChild(title);
+    card.appendChild(linkEl);
+    card.appendChild(row);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    copy.focus();
+  }
+
   function handlePendingLeadAction(btn) {
     var action = btn.getAttribute('data-pl-action');
     var leadId = parseInt(btn.getAttribute('data-lead-id'), 10);
@@ -1103,7 +1153,19 @@
     // primary defense; this is just belt-and-braces.
     if (_pendingLeadActioning[leadId]) return;
 
-    if (action === 'reject' && !window.confirm('Reject this lead? They will not receive any further emails. You can’t undo this without them resubmitting the widget.')) {
+    // Plan 87, T4 — Reject asks in the page's own dialog (same words), never the browser's box.
+    if (action === 'reject' && !btn.hasAttribute('data-asked')) {
+      if (!(window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function')) return;
+      window.HDLV2UI.confirm({
+        title: 'Reject this lead?',
+        body: 'They will not receive any further emails. You can’t undo this without them resubmitting the widget.',
+        confirmLabel: 'Yes, reject',
+        cancelLabel: 'Cancel'
+      }).then(function (ok) {
+        if (!ok) return;
+        btn.setAttribute('data-asked', '1');
+        handlePendingLeadAction(btn);
+      });
       return;
     }
 
@@ -1135,7 +1197,7 @@
         delete _pendingLeadActioning[leadId];
         if (!res.ok) {
           var msg = (res.body && (res.body.message || res.body.code)) || (action + ' failed');
-          alert('Could not ' + action + ' this lead: ' + msg);
+          notify('Could not ' + action + ' this lead: ' + msg);
           loadPendingLeads(); // re-fetch so the buttons reset cleanly
           return;
         }
@@ -1150,7 +1212,7 @@
       })
       .catch(function () {
         delete _pendingLeadActioning[leadId];
-        alert('Network error. Please try again.');
+        notify('Network error. Please try again.');
         loadPendingLeads();
       });
   }

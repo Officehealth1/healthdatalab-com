@@ -33,15 +33,15 @@ class HDLV2_Client_Status {
     );
 
     const COLORS = array(
-        'not_started'          => '#94a3b8',
-        'low_data'             => '#f59e0b',
+        'not_started'          => '#888',
+        'low_data'             => '#d97706',
         'awaiting_why_release' => '#d97706',
-        'stage3_in_progress'   => '#0ea5e9',
+        'stage3_in_progress'   => '#3b82f6',
         'awaiting_consult'     => '#3b82f6',
         'active'               => '#10b981',
         'progress_normal'      => '#10b981',
         'needs_attention'      => '#dc2626',
-        'inactive'             => '#6b7280',
+        'inactive'             => '#888',
     );
 
     private static $instance = null;
@@ -1056,7 +1056,7 @@ class HDLV2_Client_Status {
             'label'   => self::STAGE3_IN_PROGRESS === $status
                 ? HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form in progress'
                 : ( self::LABELS[ $status ] ?? $status ),
-            'color'   => self::COLORS[ $status ] ?? '#94a3b8',
+            'color'   => self::COLORS[ $status ] ?? '#888',
             'reasons' => $reasons,
         );
     }
