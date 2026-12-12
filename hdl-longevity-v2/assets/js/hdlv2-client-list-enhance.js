@@ -5084,9 +5084,9 @@
       // Stage 3\'s .hdlv2-score-answer). Scoped under .hdlv2-st-list and
       // placed after the base rule above so they win the colour at equal
       // specificity; unscored rows keep the #111 base.
-      '.hdlv2-st-list li > span.sev-high { color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
-      '.hdlv2-st-list li > span.sev-mid { color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
-      '.hdlv2-st-list li > span.sev-low { color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-st-list li > span.sev-high { flex:0 1 auto; margin-left:auto; color:#2c3e50; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-st-list li > span.sev-mid { flex:0 1 auto; margin-left:auto; color:#2c3e50; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 8px; }',
+      '.hdlv2-st-list li > span.sev-low { flex:0 1 auto; margin-left:auto; color:#2c3e50; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:1px 8px; }',
       '.hdlv2-st-score { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; background:#fafbfc; border:1px solid #e4e6ea; border-radius:6px; font-size:12px; color:#2c3e50; }',
       '.hdlv2-progress-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #3d8da0; margin: 0 0 4px; }',
       '.hdlv2-progress-headline { font-size: 13px; color: #2c3e50; margin: 0 0 14px; line-height: 1.55; max-width: 760px; }',
