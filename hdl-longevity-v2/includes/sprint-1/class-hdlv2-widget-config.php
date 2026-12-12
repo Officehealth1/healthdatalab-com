@@ -199,10 +199,20 @@ class HDLV2_Widget_Config {
             return;
         }
 
+        // Plan 87 — "Client Tools" asks and answers in the page's own dialog and message (hdlv2-ui-modal.js), never
+        // the browser's box. Registered here too because this script loads on every page for a practitioner;
+        // where the Clients page registered it first, this registration is a no-op.
+        wp_register_script(
+            'hdlv2-ui-modal',
+            HDLV2_PLUGIN_URL . 'assets/js/hdlv2-ui-modal.js',
+            array(),
+            HDLV2_VERSION,
+            true
+        );
         wp_enqueue_script(
             'hdlv2-dashboard',
             HDLV2_PLUGIN_URL . 'assets/js/hdlv2-dashboard.js',
-            array( 'hdlv2-loading' ),
+            array( 'hdlv2-loading', 'hdlv2-ui-modal' ),
             HDLV2_VERSION,
             true
         );

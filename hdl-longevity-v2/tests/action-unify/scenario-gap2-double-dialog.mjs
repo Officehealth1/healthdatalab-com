@@ -87,7 +87,8 @@ function fetchStub() {
 
 let handleResendLink;
 try {
-  const code = [extract('resendConfirmCopy'), extract('doResendLink'), extract('handleResendLink')].join('\n');
+  // Plan 87: the dialog goes through askUI (the screen's own dialog, no browser fallback).
+const code = ['var _noDialogLogged = false;', extract('askUI'), extract('resendConfirmCopy'), extract('doResendLink'), extract('handleResendLink')].join('\n');
   const factory = new Function(
     'state', 'window', 'CFG', 'fetch', 'encodeURIComponent',
     code + '\nreturn handleResendLink;'

@@ -1191,14 +1191,12 @@
         var leadId = parseInt(btn.getAttribute('data-lead-id'), 10);
         if (!leadId || _queuePendingActioning[leadId]) return;
         if (action === 'reject') {
-          var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
-            ? window.HDLV2UI.confirm({
+          var ask = askUI({
                 title: 'Reject this lead?',
                 body: 'They will not receive any further emails. You can’t undo this without them resubmitting the widget.',
                 confirmLabel: 'Yes, reject',
                 cancelLabel: 'Cancel'
-              })
-            : Promise.resolve(window.confirm('Reject this lead? They will not receive any further emails.'));
+              });
           ask.then(function (ok) { if (ok) doQueuePendingAction(btn, action, leadId); });
         } else {
           doQueuePendingAction(btn, action, leadId);
@@ -1537,14 +1535,12 @@
         if (!pid) return;
         var stub = { progress_id: pid, name: btn.closest('.hdlv2-aq-item').querySelector('.hdlv2-aq-item-name').textContent };
         // v0.20.10 — themed modal instead of browser-native confirm().
-        var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
-          ? window.HDLV2UI.confirm({
+        var ask = askUI({
               title: 'Open the ' + rn('paid', 'Full Report') + ' form for ' + stub.name + '?',
               body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
               confirmLabel: 'Yes, send invite',
               cancelLabel: 'Cancel'
-            })
-          : Promise.resolve(window.confirm('Open the ' + rn('paid', 'Full Report') + ' form for ' + stub.name + '?\n\nThis emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.'));
+            });
         ask.then(function (ok) {
           if (!ok) return;
           releaseFromQueue(btn, stub);
@@ -2148,6 +2144,15 @@
   // Claude+PDFMonkey render never holds a PHP worker). The click either gets an
   // instant cached URL, or a { queued, job_id } we poll until the render lands,
   // then re-fetch the (now cached) URL through the same ownership-checked route.
+  // Plan 87, T4 — the screen's own dialog only, never the browser's box. HDLV2UI is a declared dependency of this
+  // script; if it failed to load, the action is not taken and the console says so once.
+  var _noDialogLogged = false;
+  function askUI(opts) {
+    if (window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function') return window.HDLV2UI.confirm(opts);
+    if (!_noDialogLogged && window.console) { _noDialogLogged = true; window.console.warn('HDLV2: the dialog script did not load; the action was not taken.'); }
+    return Promise.resolve(false);
+  }
+
   function fnReset(btn) { btn.classList.remove('is-loading'); btn.disabled = false; }
 
   // v0.49.24 (plan 82, Story 1) — a Flight Notes job still being made, by client, so the tab can be left
@@ -2162,8 +2167,6 @@
       line.textContent = msg;
     } else if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') {
       window.HDLV2UI.toast(msg, 'error');
-    } else {
-      window.alert(msg);
     }
   }
 
@@ -2810,14 +2813,12 @@
 
   function releaseWhy(c, btn, panel) {
     // v0.20.10 — themed modal instead of browser-native confirm().
-    var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
-      ? window.HDLV2UI.confirm({
+    var ask = askUI({
           title: 'Open the ' + rn('paid', 'Full Report') + ' form for ' + (c.name || c.email) + '?',
           body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
           confirmLabel: 'Yes, send invite',
           cancelLabel: 'Cancel'
-        })
-      : Promise.resolve(window.confirm('Open the ' + rn('paid', 'Full Report') + ' form for ' + (c.name || c.email) + '?\n\nThis emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.'));
+        });
     ask.then(function (confirmed) {
       if (!confirmed) return;
       _doReleaseWhy(c, btn, panel);
@@ -4291,14 +4292,12 @@
       '⚠ Re-inviting the same email later creates a NEW assessment — it will NOT restore previous data.\n\n' +
       'Archived data is kept indefinitely. To recover, contact office@healthdatalab.com ($89 admin fee, no time limit).\n\n' +
       'Permanent deletion only happens on explicit client request (GDPR).';
-    var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
-      ? window.HDLV2UI.confirm({
+    var ask = askUI({
           title: 'Remove ' + name + ' from your clients?',
           body:  body,
           confirmLabel: 'Remove client',
           cancelLabel:  'Keep'
-        })
-      : Promise.resolve(window.confirm('Remove ' + name + ' from your clients?\n\n' + body));
+        });
 
     ask.then(function (confirmed) {
       if (!confirmed) return;
@@ -4655,9 +4654,7 @@
     // through the fetch and re-enables on completion.
     btn.disabled = true;
     var copy = resendConfirmCopy(c);
-    var ask = (window.HDLV2UI && window.HDLV2UI.confirm)
-      ? window.HDLV2UI.confirm({ title: copy.title, body: copy.body, confirmLabel: copy.confirmLabel, cancelLabel: copy.cancelLabel })
-      : Promise.resolve(window.confirm(copy.title + '\n\n' + copy.body));
+    var ask = askUI({ title: copy.title, body: copy.body, confirmLabel: copy.confirmLabel, cancelLabel: copy.cancelLabel });
     ask.then(function (confirmed) {
       if (!confirmed) { btn.disabled = false; return; }
       doResendLink(btn, c);
