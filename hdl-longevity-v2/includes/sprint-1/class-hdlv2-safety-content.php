@@ -15,6 +15,9 @@
  * Change VERSION whenever a sentence or a number changes. Every number is
  * opened on its official page before it goes in, with the link and the date.
  *
+ * Plan 83 adds the acknowledgement that replaces the check when
+ * hdlv2_ff_safety_acknowledge is on (see ACKNOWLEDGE below).
+ *
  * @package HDL_Longevity_V2
  * @since 0.48.66
  */
@@ -148,6 +151,38 @@ class HDLV2_Safety_Content {
 		),
 	);
 
+	/**
+	 * Plan 83 — Matthew's decision of 2026-12-11: the free check collects no
+	 * red-flag ticks. A required "I understand" tick on the first question, and
+	 * where the ticks were, an information box that records nothing.
+	 *
+	 * DRAFT, NOT SIGNED: every new sentence here waits for his written sign-off
+	 * before any release. info_today and info_week are the safety email's own
+	 * urgency chips, letter for letter; the warning signs and the support lines
+	 * are not here, the widget reuses its own. Change ACK_VERSION whenever a
+	 * sentence changes; a "d" in it marks unsigned draft words.
+	 *
+	 * d2 (addendum 2): the box says it once. The tick's sentence travels as three
+	 * plain parts so the widget can show the middle one in red without any HTML
+	 * in the words; answers ticked under d1 are still taken (acknowledge_record).
+	 */
+	const ACK_VERSION = '2026-12-11.d2';
+	const ACKNOWLEDGE = array(
+		'label_start' => 'I understand this longevity report is',
+		'label_key'   => 'not a replacement for a health assessment',
+		'label_end'   => 'with a health professional.',
+		'required'    => '(required)',
+		'more_button' => 'More',
+		'more'        => 'If you have any health concerns, make sure you are dealing with them with a health professional. Your answers give an estimate of how you are ageing. Nobody checks them for signs of illness, and we do not ask about symptoms. In an emergency, call your local emergency number.',
+		'needed'      => 'Please tick the box to continue.',
+		'info_title'  => 'Before your result',
+		'info_line'   => 'If you have any of these, please make sure you contact, or are already working with, a health professional.',
+		'info_today'  => 'Worth checking today',
+		'info_week'   => 'Worth a GP visit this week',
+		'info_small'  => 'This is information only. We do not ask you to tick anything here and we do not record it.',
+		'info_button' => 'Show my result',
+	);
+
 	/** The country is unknown or not in the table. */
 	const GENERIC = array(
 		'code'           => '',
@@ -165,6 +200,42 @@ class HDLV2_Safety_Content {
 	/** Both switches: the screen itself, and these notices on it. */
 	public static function enabled() {
 		return (bool) get_option( 'hdlv2_ff_safety_screen', false ) && (bool) get_option( 'hdlv2_ff_safety_notice_v2', false );
+	}
+
+	/** Plan 83 — the acknowledgement replaces the check; its switch stands alone. */
+	public static function acknowledge_enabled() {
+		return (bool) get_option( 'hdlv2_ff_safety_acknowledge', false );
+	}
+
+	/** The widget's share of the acknowledgement: the words, their version, and the warning signs' keys by urgency. */
+	public static function acknowledge_payload() {
+		$groups = array( 'today' => array(), 'week' => array() );
+		foreach ( HDLV2_Safety_Screen::SYMPTOM_FLAGS as $k => $def ) {
+			if ( 'TODAY' === $def['urgency'] ) {
+				$groups['today'][] = $k;
+			} elseif ( 'THIS_WEEK' === $def['urgency'] ) {
+				$groups['week'][] = $k;
+			}
+		}
+		return array( 'version' => self::ACK_VERSION, 'words' => self::ACKNOWLEDGE, 'groups' => $groups );
+	}
+
+	/**
+	 * The tick as the widget sends it, { notice: 'not_assessment', version }, to
+	 * the one record kept with the Stage 1 data: what was acknowledged, the words'
+	 * version and the server's time. A version is kept as sent (answers held
+	 * before a wording change are not refused); server_version is the wording the
+	 * server had when it took the answer (plan 83 addendum 1), so a hand-made
+	 * version can never stand alone. Null for anything else, a notice press included.
+	 */
+	public static function acknowledge_record( $raw ) {
+		if ( ! is_array( $raw )
+			|| 'not_assessment' !== ( $raw['notice'] ?? '' )
+			|| ! is_string( $raw['version'] ?? null )
+			|| ! preg_match( '/^\d{4}-\d{2}-\d{2}\.d?\d{1,3}\z/', $raw['version'] ) ) {
+			return null;
+		}
+		return array( 'notice' => 'not_assessment', 'version' => $raw['version'], 'server_version' => self::ACK_VERSION, 'at' => current_time( 'mysql', true ) );
 	}
 
 	/** The notices for a language; English when that language is absent. */
