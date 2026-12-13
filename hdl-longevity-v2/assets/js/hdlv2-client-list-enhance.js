@@ -1894,7 +1894,14 @@
   }
 
   // Story 5 — "⋯" opens below its button inside the screen, closes on Escape (focus back on "⋯"), on a press
-  // outside, on scroll, and after an item is pressed. One menu open at a time. Bound once.
+  // outside, and after an item is pressed. While the page scrolls it follows its button and closes once the button
+  // leaves the window (Addendum 3: the browser scrolls a half-hidden button into view as it is pressed, and closing
+  // on every scroll shut the menu in the same moment). One menu open at a time. Bound once.
+  function placeLayoutMenu(d) {
+    var r = d.querySelector('summary').getBoundingClientRect(), l = d.querySelector('.hdlv2-lay-menu-list');
+    l.style.left = Math.max(8, Math.min(window.innerWidth - l.offsetWidth - 8, r.right - l.offsetWidth)) + 'px';
+    l.style.top = (r.bottom + 4 + l.offsetHeight > window.innerHeight ? Math.max(8, r.top - l.offsetHeight - 4) : r.bottom + 4) + 'px';
+  }
   var _layMenusBound = false;
   function bindLayoutMenus() {
     if (_layMenusBound) return;
@@ -1904,9 +1911,7 @@
       var d = e.target;
       if (!d.matches || !d.matches('details.hdlv2-lay-menu') || !d.open) return;
       openOnes().forEach(function (x) { if (x !== d) x.open = false; });
-      var r = d.querySelector('summary').getBoundingClientRect(), l = d.querySelector('.hdlv2-lay-menu-list');
-      l.style.left = Math.max(8, Math.min(window.innerWidth - l.offsetWidth - 8, r.right - l.offsetWidth)) + 'px';
-      l.style.top = (r.bottom + 4 + l.offsetHeight > window.innerHeight ? Math.max(8, r.top - l.offsetHeight - 4) : r.bottom + 4) + 'px';
+      placeLayoutMenu(d);
     }, true);
     document.addEventListener('click', function (e) {
       var inMenu = e.target.closest && e.target.closest('details.hdlv2-lay-menu');
@@ -1916,7 +1921,12 @@
       if (e.key !== 'Escape') return;
       openOnes().forEach(function (x) { x.open = false; x.querySelector('summary').focus(); });
     });
-    window.addEventListener('scroll', function () { openOnes().forEach(function (x) { x.open = false; }); }, true);
+    window.addEventListener('scroll', function () {
+      openOnes().forEach(function (x) {
+        var r = x.querySelector('summary').getBoundingClientRect();
+        if (r.top >= 0 && r.bottom <= window.innerHeight) placeLayoutMenu(x); else x.open = false;
+      });
+    }, true);
   }
 
   // ──────────────────────────────────────────────────────────────────
@@ -5359,7 +5369,8 @@
       '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible,.hdlv2-lay-ab>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
       // the list: one line for dates, the row's word button, the arrow, "⋯"
       '.clients-table.is-layout td.date-cell{white-space:nowrap;color:#2c3e50;}',
-      '.hdlv2-v2-only-row td.client-name::after{content:none;}',
+      // V2's own sheet comes after this one with the same selector, so the table's two classes give this rule the weight
+      '.clients-table.is-layout .hdlv2-v2-only-row td.client-name::after{content:none;}',
       '.clients-table.is-layout td.action-cell{white-space:nowrap;}',
       '.clients-table.is-layout td.action-cell>*{vertical-align:middle;margin:0 3px 0 0;}',
       '.clients-table.is-layout .hdlv2-resend-link-btn,.clients-table.is-layout tr:not(.invite-row) .send-form-btn{display:inline-flex;align-items:center;justify-content:center;width:136px;height:auto;min-height:40px;padding:8px 6px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}',

@@ -505,21 +505,22 @@ const layCss = take(now, 'injectLayoutStyles');
     /lay \? colDefs\.reduce/.test(take(now, 'loadStage3')) && /lay && \(fh \|\| meds \|\| cond\)/.test(take(now, 'loadStage3')));
 }
 
+// Addendum 3: which of two CSS rules wins (weight, then order), read from the scripts' own style text
+const spec = (sel) => {
+  const s = sel.replace(/:not\(([^)]*)\)/g, ' $1 ').replace(/::[\w-]+/g, ' t ');
+  return [(s.match(/#[\w-]+/g) || []).length, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) || []).length,
+    (s.replace(/\[[^\]]+\]|[.#:][\w-]+/g, ' ').match(/(^|[\s>+~])[a-z][\w-]*/gi) || []).length];
+};
+const more = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+const rules = (src) => [...src.matchAll(/'([^'{}]+)\{([^'}]*)\}/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)
+  .map((sel) => ({ sel: sel.trim(), decl: Object.fromEntries(m[2].split(';').map((d) => d.split(':').map((x) => x.trim())).filter((d) => d[1]).map(([k, ...v]) => [k, v.join(':')])) })));
+const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
 {
   // Addendum 3, row 1 (Quim's picture, 2026-12-13): the "⋯" list drew its items as V1's 36 px teal squares with the
   // words running over each other. Cause: on the real page the layout's styles sit in <head>, V2's own button styles
   // after them, and V1 prints its styles in <body>, later still; so an item rule must OUTWEIGH every rule that sizes
   // or paints the same button, a tie loses. The competitors are V1's rules as the page serves them (a3/b1-cascade.txt)
   // and V2's own, read from injectStyles. Checked for the buttons each kind of row moves into the list.
-  const spec = (sel) => {
-    const s = sel.replace(/:not\(([^)]*)\)/g, ' $1 ').replace(/::[\w-]+/g, ' t ');
-    return [(s.match(/#[\w-]+/g) || []).length, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) || []).length,
-      (s.replace(/\[[^\]]+\]|[.#:][\w-]+/g, ' ').match(/(^|[\s>+~])[a-z][\w-]*/gi) || []).length];
-  };
-  const more = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-  const rules = (src) => [...src.matchAll(/'([^'{}]+)\{([^'}]*)\}/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)
-    .map((sel) => ({ sel: sel.trim(), decl: Object.fromEntries(m[2].split(';').map((d) => d.split(':').map((x) => x.trim())).filter((d) => d[1]).map(([k, ...v]) => [k, v.join(':')])) })));
-  const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
   // A rule reaches an item when its last part names only classes the item has (ancestors are taken to match).
   const reaches = (sel, cls, hover) => {
     const last = subject(sel);
@@ -562,7 +563,7 @@ const layCss = take(now, 'injectLayoutStyles');
   }
   check('A3b "⋯": an item is a full-width line of at least 40 px with its word, the icon beside it, the menu inside the window',
     MENU.some((r) => r.decl.display === 'flex' && r.decl.width === '100%' && r.decl['min-height'] === '40px')
-    && /window\.innerWidth - l\.offsetWidth - 8/.test(take(now, 'bindLayoutMenus')) && /r\.bottom \+ 4 \+ l\.offsetHeight > window\.innerHeight/.test(take(now, 'bindLayoutMenus')));
+    && /window\.innerWidth - l\.offsetWidth - 8/.test(take(now, 'placeLayoutMenu')) && /r\.bottom \+ 4 \+ l\.offsetHeight > window\.innerHeight/.test(take(now, 'placeLayoutMenu')));
 }
 {
   // Addendum 3, rows 2 and 4: what the sweep found under 40 px on the real page (a3/b2-sweep-before.txt). Each control
@@ -586,6 +587,33 @@ const layCss = take(now, 'injectLayoutStyles');
     /#hdlv2-preview-toggle a\{[^}]*min-width:40px;min-height:40px/.test(layCss) && min40('#invite-client-popup .hdlv2-ws-preview__demo'));
   check('A3j Client Tools\' Pending Leads: a lead\'s name and address wrap at narrow widths, never cut by an ellipsis (320 to 600 before)',
     /\.hdlv2-pl-row\{flex-wrap:wrap;/.test(layCss) && /\.hdlv2-pl-row>div:first-child>div\{white-space:normal!important;overflow-wrap:anywhere;/.test(layCss));
+  // row 3: a "⋯" partly under the window's edge did not open: the browser scrolls a pressed button into view, and the
+  // menu closed on any scroll. Now the open menu follows its button while the page scrolls, and closes when the
+  // button leaves the window. Run as the page runs it, with a fake window and one open menu.
+  {
+    const ls = {}, fakeWin = { innerWidth: 1440, innerHeight: 900, addEventListener: (t, f) => { ls['w' + t] = f; } };
+    const list = { offsetWidth: 220, offsetHeight: 174, style: {} };
+    let top = 860;
+    const sum = { getBoundingClientRect: () => ({ top, bottom: top + 40, right: 1340, left: 1300 }), focus() {} };
+    const menu = { open: true, matches: (s) => /details\.hdlv2-lay-menu/.test(s), querySelector: (s) => (s === 'summary' ? sum : list) };
+    const doc = { querySelectorAll: () => (menu.open ? [menu] : []), addEventListener: (t, f) => { ls['d' + t] = f; } };
+    const M = load(now, ['bindLayoutMenus', 'placeLayoutMenu'], { window: fakeWin, document: doc, _layMenusBound: false });
+    M.bindLayoutMenus();
+    ls.dtoggle({ target: menu }); const first = list.style.top;
+    top = 430; ls.wscroll();
+    const followed = menu.open && list.style.top === '474px';
+    top = 950; ls.wscroll();
+    check(`A3l "⋯" at the window's edge: it opens above its button (${first}), follows it when the page scrolls (${followed}), closes when the button leaves the window (${!menu.open})`,
+      first === '682px' && followed && !menu.open);
+  }
+  // Seen in the sweep's pictures: "V2 ONLY" still beside V2-only names. The layout's rule had the same weight as V2's
+  // own and goes into the page first, so V2's own won (W5 read the rule's text only).
+  {
+    const tag = (src, want) => rules(src).filter((r) => /hdlv2-v2-only-row td\.client-name::after$/.test(r.sel) && (want === undefined || r.decl.content === want));
+    const off = tag(layCss, 'none'), on = tag(take(now, 'injectStyles'));
+    check('A3m "V2 ONLY" is off the names in the new layout: its rule outweighs V2\'s own (a tie loses: V2\'s sheet comes later)',
+      off.length > 0 && on.length > 0 && off.every((r) => on.every((o) => more(spec(r.sel), spec(o.sel)) > 0)));
+  }
   // row 4 (test c): the keyboard as today; the real page's pass is a3/b3-keys-<width>.txt
   const menus = take(now, 'bindLayoutMenus');
   check('A3k keyboard: Escape closes "⋯" and puts the focus back on it; its items and the tick box keep the teal ring',
