@@ -252,6 +252,8 @@ class HDLV2_Widget_Config {
             'rest_nonce'      => wp_create_nonce( 'wp_rest' ),
             'v1_nonce'        => wp_create_nonce( 'health_tracker_nonce' ),
             'practitioner_id' => $user_id,
+            // Plan 100 — Pending Leads says the client page's word ("Upgrade") in the new layout.
+            'dashboard_layout' => class_exists( 'HDLV2_Practitioner_Dashboard' ) && HDLV2_Practitioner_Dashboard::dashboard_layout_on(),
             'widget_js_url'   => HDLV2_PLUGIN_URL . 'widget/hdl-lead-magnet.js',
             'widget_page_url' => site_url( '/rate-of-ageing-widget/' ),
             // v0.36.6 — clients_url drives the booking-link banner CTA's
