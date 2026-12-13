@@ -462,16 +462,24 @@ class HDLV2_Practitioner_Dashboard {
 
         // Plan 100, Story 12 — in the new layout the foot is one line that opens on a press, and its steps say
         // what happens today: one form, no stage the practitioner releases.
-        if ( $has_clients && self::dashboard_layout_on() ) {
+        // Plan 106 R1: the same fold for a practitioner with no client, after their "Customize your widget" box;
+        // the older heading and four steps are drawn only with the layout off.
+        $layout = self::dashboard_layout_on();
+        $fold   = '';
+        if ( $layout ) {
             $paid = HDLV2_Report_Names::say( 'paid', 'Full Report' );
-            $t .= '<details class="hdlv2-pdt-unfold"><summary>How the assessment unfolds <span class="hdlv2-pdt-summary-sub">&middot; and the ' . self::guide_words() . '</span></summary>';
-            $t .= '<ul class="hdlv2-pdt-steps">';
-            $t .= '<li><strong>Stage 1 &middot; Quick insight</strong>9 questions, about two minutes. Pace-of-ageing gauge sent by email.</li>';
-            $t .= '<li><strong>' . $paid . ' &middot; one form</strong>The client picks what matters to them, then 21 measurements in 5 sections. Writes the ' . $paid . ' by itself, for your review.</li>';
-            $t .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
-            $t .= '</ul>' . $help . '</details></section>';
-            return $t;
+            $fold .= '<details class="hdlv2-pdt-unfold"><summary>How the assessment unfolds <span class="hdlv2-pdt-summary-sub">&middot; and the ' . self::guide_words() . '</span></summary>';
+            $fold .= '<ul class="hdlv2-pdt-steps">';
+            $fold .= '<li><strong>Stage 1 &middot; Quick insight</strong>9 questions, about two minutes. Pace-of-ageing gauge sent by email.</li>';
+            $fold .= '<li><strong>' . $paid . ' &middot; one form</strong>The client picks what matters to them, then 21 measurements in 5 sections. Writes the ' . $paid . ' by itself, for your review.</li>';
+            $fold .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
+            $fold .= '</ul>' . $help . '</details>';
         }
+        if ( $has_clients && $layout ) {
+            return $t . $fold . '</section>';
+        }
+
+        if ( ! $layout ) {
 
         // ── Always visible: 4 steps reference grid ──
         // v0.35.3 (Quim 2026-05-07) — switched <ol> to <ul> because some
@@ -489,6 +497,7 @@ class HDLV2_Practitioner_Dashboard {
         $t .= '<li><strong>' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' &middot; form</strong>21 measurements, 5 sections. Writes the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' by itself, for your review.</li>';
         $t .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
         $t .= '</ul>';
+        } // end if ( ! $layout ) — 4 steps grid
 
         // ── Customize collapsible — empty state only ──
         if ( ! $has_clients ) {
@@ -511,8 +520,8 @@ class HDLV2_Practitioner_Dashboard {
 
         } // end if ( ! $has_clients ) — customize collapsible
 
-        // ── Always visible: Help footer ──
-        $t .= $help;
+        // ── Always visible: Help footer (in the new layout, inside the fold) ──
+        $t .= $layout ? $fold : $help;
 
         $t .= '</section>';
 
