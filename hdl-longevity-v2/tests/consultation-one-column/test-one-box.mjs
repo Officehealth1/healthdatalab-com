@@ -16,7 +16,7 @@
  *   O5 the brief: the client's three typed answers once, under "The client wrote"; the brief's own places kept.
  *   O6 the note's view: the same field (id, limit) read-only until "Edit the note"; "Approve for the report"; the state
  *      line in today's words; "Take out of the report" kept once approved.
- *   O7 the red-flag link at the top counts the red card's flags (plan 101 L2: a row and its short sentence are one) and hides with nothing in it.
+ *   O7 the red-flag link at the top: rows only, their number; a line only, "1 red flag"; both, "Red flags" (plan 101 L3b); hidden with nothing.
  *   O8 the stylesheet's Addendum 8 block: DESIGN.md's colours only, no bar down one side, nothing pinned, no spinner.
  *   O9 Planner's addition 2, Story 9: with redflags_hidden the page draws no red-flag data (no link, no card, no red
  *      line from a set); the analysis text is shown whole (nothing cut); one helper decides; absent, Story 4 as before.
@@ -145,7 +145,7 @@ ok(/Only you see this/.test(a) && /aria-label="Consultation analysis"/.test(a) &
 console.log('── O7 the red-flag link ──');
 el('hdlv2-flags'); el('hdlv2-flags-rows', '<div class="hdlv2-flag-row">a</div><div class="hdlv2-flag-row">b</div>'); el('hdlv2-flags-line', '<p>line</p>'); el('hdlv2-oc-flagchip');
 run('showFlags()');
-ok(reg['hdlv2-flags'].hidden === false && reg['hdlv2-oc-flagchip'].hidden === false && reg['hdlv2-oc-flagchip'].textContent === '2 red flags', 'O7.1 two rows and a line: "2 red flags" (plan 101 L2: the line is the first flag\'s short sentence), the card on show');
+ok(reg['hdlv2-flags'].hidden === false && reg['hdlv2-oc-flagchip'].hidden === false && reg['hdlv2-oc-flagchip'].textContent === 'Red flags', 'O7.1 two rows and a line: "Red flags", no number (plan 101 L3b: two model calls, one or two concerns), the card on show');
 reg['hdlv2-flags-rows'].innerHTML = ''; reg['hdlv2-flags-line'].innerHTML = '<p>line</p>'; run('showFlags()');
 ok(reg['hdlv2-oc-flagchip'].textContent === '1 red flag', 'O7.2 one: "1 red flag"');
 reg['hdlv2-flags-line'].innerHTML = ''; run('showFlags()');

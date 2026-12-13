@@ -75,9 +75,13 @@ ok(!show(r, '').cls.has('has-line'), 'L2.5b without it the card keeps its own he
 
 console.log('── L2.6 the top link ──');
 show(r, '<p class="hdlv2-liveq-flag">x</p>');
-ok(el('hdlv2-oc-flagchip').textContent === '1 red flag' && !el('hdlv2-oc-flagchip').hidden, 'L2.6a one row with its sentence: "1 red flag"');
+ok(el('hdlv2-oc-flagchip').textContent === 'Red flags' && !el('hdlv2-oc-flagchip').hidden, 'L2.6a (L3b) one row and a sentence: "Red flags", no number');
 show(two, '<p class="hdlv2-liveq-flag">x</p>');
-ok(el('hdlv2-oc-flagchip').textContent === '2 red flags', 'L2.6b two rows: "2 red flags"');
+ok(el('hdlv2-oc-flagchip').textContent === 'Red flags', 'L2.6b (L3b) two rows and a sentence: "Red flags"');
+show(r, '');
+ok(el('hdlv2-oc-flagchip').textContent === '1 red flag', 'L2.6b2 (L3b) one row only: "1 red flag"');
+show(two, '');
+ok(el('hdlv2-oc-flagchip').textContent === '2 red flags', 'L2.6b3 (L3b) two rows only: "2 red flags"');
 show('', '<p class="hdlv2-liveq-flag">x</p>');
 ok(el('hdlv2-oc-flagchip').textContent === '1 red flag', 'L2.6c a sentence alone: "1 red flag"');
 const box = show('', '');
@@ -97,6 +101,15 @@ ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row 
 ok(/padding:\s*8px 12px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag')), 'L2.8e the summary box keeps its 8 px 12 px inside, at a weight above the theme\'s p:last-of-type (0,2,1)');
 ok(!/hdlv2-flag-row p\s*\{[^}]*padding:\s*0/.test(css.split('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(')[0].split('Plan 101 L2')[1] || ''), 'L2.8f the When chip keeps its own padding (the close-lines rule leaves it out)');
 ok(/color:\s*#2c3e50/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-when')) && /color:\s*#dc2626/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-when b')), 'L2.8g the When chip as drawn: "When:" in the error red, "Same day" in the body navy');
+const lum = (hex) => { const c = hex.replace('#', '').match(/../g).map((h) => { const v = parseInt(h, 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const pick = (body, prop) => { const m = body.match(new RegExp('(?:^|;|\\s)' + prop + ':\\s*(#[0-9a-fA-F]{6})')); return m ? m[1] : null; };
+const sentBg = pick(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag'), 'background') || pick(rule('.hdlv2-liveq-flag'), 'background');
+const sentFg = pick(rule('.hdlv2-liveq-flag'), 'color');
+const chipBody = rule('\n.hdlv2-oc-flagchip'); // its own rule (line start), not the shared layout rule with .hdlv2-oc-go
+ok(sentFg && sentBg && ratio(sentFg, sentBg) >= 4.5, 'L3a the short sentence: ' + sentFg + ' on ' + sentBg + ' is ' + (sentFg && sentBg ? ratio(sentFg, sentBg).toFixed(2) : '?') + ':1, at least 4.5:1');
+ok(pick(chipBody, 'color') && pick(chipBody, 'background') && ratio(pick(chipBody, 'color'), pick(chipBody, 'background')) >= 4.5, 'L3a the top red-flag link: ' + pick(chipBody, 'color') + ' on ' + pick(chipBody, 'background') + ', at least 4.5:1');
+ok(/#fecaca/.test(chipBody) && /#fecaca/.test(rule('.hdlv2-liveq-flag')), 'L3a borders as now (#fecaca)');
 ok(!/border-left/.test(fn('flagRows')) && !/hdlv2-oc-flags[^{]*\{[^}]*border-left/.test(css), 'L2.8c no bar beside anything');
 ok(count(js, 'flagRows(') === 2 && /if \(CFG\.live_listen\) \{[\s\S]{0,400}flagRows\(f\.flags\)/.test(js), 'L2.8d flagRows is called once, on the one-box path only');
 
