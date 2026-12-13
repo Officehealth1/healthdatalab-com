@@ -614,6 +614,11 @@ const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
     check('A3m "V2 ONLY" is off the names in the new layout: its rule outweighs V2\'s own (a tie loses: V2\'s sheet comes later)',
       off.length > 0 && on.length > 0 && off.every((r) => on.every((o) => more(spec(r.sel), spec(o.sel)) > 0)));
   }
+  // row 4 (test c), from the real page's keyboard pass (a3/b3-keys-1440.txt): V1's "View Tracker" link inside "⋯" showed
+  // outline 0 and Client Tools' controls none at all (heavier site rules win over a light ring rule)
+  check('A3n the teal ring on every "⋯" item outweighs the site\'s and V1\'s focus rules, and Client Tools\' controls show it too',
+    /details\.hdlv2-lay-menu>\.hdlv2-lay-menu-list>\*:focus-visible\{outline:2px solid #3d8da0;outline-offset:2px;\}/.test(layCss)
+    && /#invite-client-popup :is\(button,a,input,select,textarea,summary\):focus-visible\{outline:2px solid #3d8da0;outline-offset:2px;\}/.test(layCss));
   // row 4 (test c): the keyboard as today; the real page's pass is a3/b3-keys-<width>.txt
   const menus = take(now, 'bindLayoutMenus');
   check('A3k keyboard: Escape closes "⋯" and puts the focus back on it; its items and the tick box keep the teal ring',

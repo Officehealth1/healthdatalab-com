@@ -5392,6 +5392,9 @@
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list svg{width:16px;height:16px;flex:0 0 16px;}',
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.delete-client-btn,details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.hdlv2-delete-client-btn{color:#dc2626;}',
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list .msg-unread-badge{position:static;margin-left:auto;}',
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
+      // the site's own button style removes the outline in Client Tools; the id gives the ring the weight
+      '#invite-client-popup :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
       '.clients-table.is-layout .hdlv2-pack-line [data-pack="grant"]{display:none;}',
       // the open row and its record: grey well, white boxes, the name dark teal
       '.clients-table.is-layout tr.hdlv2-row-active td{background:#e4e6ea;}',
