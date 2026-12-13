@@ -429,6 +429,28 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     check( 'S2.16 the job is completed and keeps no personal data', 'completed' === ( retry_jobs()[0]->status ?? '' ) && '{}' === ( retry_jobs()[0]->payload ?? '' ) );
     check( 'S2.17 has_flags is untouched by the retry', 1 === (int) $GLOBALS['wpdb']->fp[ FP ]->has_flags );
 
+    // B2 (plan 106 R2a) — the send throws inside the retry (a mail plugin that raises): each try still counts as a failed
+    // one; the copy is kept for the next try, and the last try sends the alert and keeps no personal data.
+    fresh( array( 'hdlv2_ff_safety_screen' => 1 ) );
+    seed_client();
+    $sends = 0;
+    $GLOBALS['mail_fails'] = function ( $to ) use ( &$sends ) {
+        if ( ! in_array( $to, array( 'client901@example.test', 'owner@example.test' ), true ) ) return false;
+        if ( ++$sends <= 2 ) return true; // the first send fails plainly, so one retry is queued
+        throw new RuntimeException( 'mail transport down' );
+    };
+    HDLV2_Safety_Screen::process( FP, $GLOBALS['TODAY'] );
+    tick();
+    $j = retry_jobs()[0] ?? null;
+    check( 'S2.17a a throw on try two: the job waits for try three, keeping its copy', $j && 'pending' === $j->status && '{}' !== $j->payload && false !== strpos( (string) $j->payload, 'client901@' ) );
+    check( 'S2.17b and no alert yet', 0 === count( mails_to( 'ops-a@example.test' ) ) );
+    tick();
+    $j = retry_jobs()[0] ?? null;
+    check( 'S2.17c a throw on the last try: the job ends', $j && 'failed' === $j->status );
+    check( 'S2.17d the last try sends exactly one alert', 1 === count( mails_to( 'ops-a@example.test' ) ) );
+    check( 'S2.17e the job keeps no personal data once it has ended', $j && '{}' === $j->payload );
+    $GLOBALS['mail_fails'] = null;
+
     // C — the two letters are retried independently.
     fresh( array( 'hdlv2_ff_safety_screen' => 1 ) );
     seed_client();

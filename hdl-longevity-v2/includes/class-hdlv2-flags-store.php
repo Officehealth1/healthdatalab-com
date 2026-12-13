@@ -228,7 +228,12 @@ class HDLV2_Flags_Store {
 			return array( 'skipped' => 'nothing to send' );
 		}
 		$opts = isset( $payload['opts'] ) && is_array( $payload['opts'] ) ? $payload['opts'] : array();
-		$left = self::deliver( $p, $flags, $opts, $left );
+		try {
+			$left = self::deliver( $p, $flags, $opts, $left );
+		} catch ( \Throwable $e ) {
+			// Plan 106 R2a: a throw is a failed try, so the last one still alerts and empties the copy (no message logged: it may hold the address).
+			error_log( '[HDLV2 SAFETY] flag letter retry threw ' . get_class( $e ) . ' (job ' . (int) $job->id . ')' );
+		}
 		if ( ! $left ) {
 			if ( ! empty( $p->id ) ) {
 				self::update_flags( (int) $p->id, function ( $list ) use ( $flags ) {
