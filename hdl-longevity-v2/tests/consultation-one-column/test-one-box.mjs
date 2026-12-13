@@ -16,7 +16,7 @@
  *   O5 the brief: the client's three typed answers once, under "The client wrote"; the brief's own places kept.
  *   O6 the note's view: the same field (id, limit) read-only until "Edit the note"; "Approve for the report"; the state
  *      line in today's words; "Take out of the report" kept once approved.
- *   O7 the red-flag link at the top counts what the red card holds and hides with nothing in it.
+ *   O7 the red-flag link at the top counts the red card's flags (plan 101 L2: a row and its short sentence are one) and hides with nothing in it.
  *   O8 the stylesheet's Addendum 8 block: DESIGN.md's colours only, no bar down one side, nothing pinned, no spinner.
  *   O9 Planner's addition 2, Story 9: with redflags_hidden the page draws no red-flag data (no link, no card, no red
  *      line from a set); the analysis text is shown whole (nothing cut); one helper decides; absent, Story 4 as before.
@@ -39,7 +39,7 @@ if (missing.length) { console.log(`\nPASS=${PASS} FAIL=${FAIL}`); process.exit(1
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const reg = {};
-const el = (id, html = '') => (reg[id] = { id, innerHTML: html, hidden: true, textContent: '' });
+const el = (id, html = '') => (reg[id] = { id, innerHTML: html, hidden: true, textContent: '', cls: new Set(), classList: { toggle(c, on) { on ? reg[id].cls.add(c) : reg[id].cls.delete(c); } } });
 const ctx = {
   esc, JSON, CFG: { live_listen: 1, live_questions: 1, health_analysis: 1 }, rn: (k, t) => t,
   HDLV2Loading: { skeleton: () => '<div class="hdl-skel"></div>' },
@@ -145,7 +145,7 @@ ok(/Only you see this/.test(a) && /aria-label="Consultation analysis"/.test(a) &
 console.log('── O7 the red-flag link ──');
 el('hdlv2-flags'); el('hdlv2-flags-rows', '<div class="hdlv2-flag-row">a</div><div class="hdlv2-flag-row">b</div>'); el('hdlv2-flags-line', '<p>line</p>'); el('hdlv2-oc-flagchip');
 run('showFlags()');
-ok(reg['hdlv2-flags'].hidden === false && reg['hdlv2-oc-flagchip'].hidden === false && reg['hdlv2-oc-flagchip'].textContent === '3 red flags', 'O7.1 two rows and a line: "3 red flags", the card on show');
+ok(reg['hdlv2-flags'].hidden === false && reg['hdlv2-oc-flagchip'].hidden === false && reg['hdlv2-oc-flagchip'].textContent === '2 red flags', 'O7.1 two rows and a line: "2 red flags" (plan 101 L2: the line is the first flag\'s short sentence), the card on show');
 reg['hdlv2-flags-rows'].innerHTML = ''; reg['hdlv2-flags-line'].innerHTML = '<p>line</p>'; run('showFlags()');
 ok(reg['hdlv2-oc-flagchip'].textContent === '1 red flag', 'O7.2 one: "1 red flag"');
 reg['hdlv2-flags-line'].innerHTML = ''; run('showFlags()');

@@ -37,6 +37,8 @@ const rows = (html) => run('(function () { var f = redFlags(' + JSON.stringify(h
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (s, n) => String(s).split(n).length - 1;
 const para = (lines) => '<p>' + lines.join('<br>') + '</p>';
+// Plan 101 L2: on the card a label is bold without the list dash; every other character of the line is kept.
+const L2 = (l) => l.replace(/^- (<strong>)?(What|Why|When|Who|How):(<\/strong>)?\s*/, '<b>$2:</b> ');
 
 // The block as the model wrote it in plan 13's real run (2026-11-24), made-up person.
 const B = ['RED FLAG', '- What: Blood on the toilet paper twice in the last month, no pain, not yet seen by GP.',
@@ -52,14 +54,14 @@ ok(!!f && f.flags[0].head === B[0] && JSON.stringify(f.flags[0].lines) === JSON.
 let r = rows(para(B) + REST);
 const cells = r.split('<div class="hdlv2-flag-cell">').slice(1).map(text);
 ok(count(r, 'class="hdlv2-flag-row"') === 1 && cells.length === 2, 'R1.3 one row, two cells');
-ok(cells.length === 2 && cells[0] === text(B[1] + ' ' + B[2]), 'R1.4 left: the What and Why lines');
-ok(cells.length === 2 && cells[1].startsWith('Recommended actions ' + text(B[3]) + ' ' + text(B[4]) + ' ' + text(B[5])), 'R1.5 right: "Recommended actions", the When line first, then Who and How');
-ok(/class="hdlv2-flag-when"[^>]*>- When: Within a few days\.</.test(r), 'R1.6 the When line is set apart');
+ok(cells.length === 2 && cells[0] === text(L2(B[1]) + ' ' + L2(B[2])), 'R1.4 left: the What and Why lines');
+ok(cells.length === 2 && cells[1].startsWith('Recommended actions ' + text(L2(B[3])) + ' ' + text(L2(B[4])) + ' ' + text(L2(B[5]))), 'R1.5 right: "Recommended actions", the When line first, then Who and How');
+ok(/class="hdlv2-flag-when"[^>]*><b>When:<\/b> Within a few days\.</.test(r), 'R1.6 the When line is set apart, its label bold (plan 101 L2)');
 ok(!/This is what you said|You said/.test(r), 'R1.7 the left cell is not titled as the client\'s words (the prompt writes the sign there)');
 
 console.log('── R2 every character once ──');
-ok(B.every((l) => count(r + f.rest, l) === 1), 'R2.1 each line of the block is drawn once, unchanged (rows plus the rest)');
-ok(text(r + f.rest).replace('Recommended actions ', '') === text(para(B) + REST), 'R2.2 the screen\'s words are the analysis\'s words plus the one title of ours');
+ok([B[0]].concat(B.slice(1).map(L2)).every((l) => count(r + f.rest, l) === 1), 'R2.1 each line of the block is drawn once (rows plus the rest), only its dash dropped and its label bold (plan 101 L2)');
+ok(text(r + f.rest).replace('Recommended actions ', '') === text(para([B[0]].concat(B.slice(1).map(L2))) + REST), 'R2.2 the screen\'s words are the analysis\'s words plus the one title of ours, less the list dashes');
 ok(/&amp; must never/.test(r) && !/&amp;amp;/.test(r), 'R2.3 the server\'s escaping is kept as it is: not undone, not done twice');
 
 console.log('── R3 any other shape: nothing is cut ──');
@@ -81,13 +83,13 @@ ok(flags('<p>Red flags: none identified.</p>' + REST) === null, 'R4 "Red flags: 
 console.log('── R5 the same shape, written a little differently ──');
 const bold = ['<strong>RED FLAG</strong>'].concat(B.slice(1).map((l) => l.replace(/^- (\w+):/, '- <strong>$1:</strong>')));
 f = flags(para(bold) + REST);
-ok(!!f && f.flags.length === 1 && bold.every((l) => count(rows(para(bold) + REST) + f.rest, l) === 1), 'R5.1 the model\'s bold on the heading and the labels: recognised, every line once with its bold');
+ok(!!f && f.flags.length === 1 && [bold[0]].concat(bold.slice(1).map(L2)).every((l) => count(rows(para(bold) + REST) + f.rest, l) === 1), 'R5.1 the model\'s bold on the heading and the labels: recognised, every line once, the label bold once');
 f = flags('<p>' + B[0] + '</p>' + para(B.slice(1)) + REST);
 ok(!!f && f.flags.length === 1 && f.rest === REST, 'R5.2 the heading in its own paragraph: recognised');
 const B2 = ['RED FLAG', '- What: Four kilos lost in two months without trying.', '- Why: Unplanned weight loss needs a cause.', '- When: Within two weeks', '- Who: GP.', '- How: Ask her to book a visit and bring the dates.'];
 f = flags(para(B) + para(B2) + REST);
 const two = rows(para(B) + para(B2) + REST);
-ok(!!f && f.flags.length === 2 && count(two, 'class="hdlv2-flag-row"') === 2 && B.slice(1).concat(B2.slice(1)).every((l) => count(two, l) === 1) && count(two, 'RED FLAG') === 2, 'R5.3 two blocks: two rows, each with its own heading and lines');
+ok(!!f && f.flags.length === 2 && count(two, 'class="hdlv2-flag-row"') === 2 && B.slice(1).concat(B2.slice(1)).every((l) => count(two, L2(l)) === 1) && count(two, 'RED FLAG') === 2, 'R5.3 two blocks: two rows, each with its own heading and lines');
 f = flags(para(B.concat(B2.slice(1))) + REST);
 ok(!!f && f.flags.length === 2 && count(rows(para(B.concat(B2.slice(1))) + REST), 'RED FLAG') === 1, 'R5.4 two blocks under one heading: two rows, the heading once, as written');
 ok(flags(para(['RED FLAG:'].concat(B.slice(1))) + REST) !== null && flags(para(['RED FLAGS'].concat(B.slice(1))) + REST) !== null, 'R5.5 "RED FLAG:" and "RED FLAGS" are still the heading');

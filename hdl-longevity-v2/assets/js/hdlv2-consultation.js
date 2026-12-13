@@ -306,8 +306,8 @@
       +   consultBox(data, consult)
       // The red card: the analysis's red-flag rows and a set's red line, every word, whatever the box shows.
       +   (drawsFlags() ? '<div class="hdlv2-oc-flags" id="hdlv2-flags" role="region" aria-label="Red flags" tabindex="-1" hidden>'
-      +     '<div id="hdlv2-flags-rows"></div>'
       +     '<div id="hdlv2-flags-line" aria-live="polite"></div>'
+      +     '<div id="hdlv2-flags-rows"></div>'
       +   '</div>' : '')
       +   '<div class="hdlv2-oc-finish">'
       +     '<div class="hdlv2-consult-section" id="hdlv2-action-wrap">' + renderActionStage(consult) + '</div>'
@@ -1596,11 +1596,17 @@
     var box = document.getElementById('hdlv2-flags');
     var rows = document.getElementById('hdlv2-flags-rows');
     var line = document.getElementById('hdlv2-flags-line');
-    if (box) box.hidden = !((rows && rows.innerHTML) || (line && line.innerHTML));
+    var said = !!(line && line.innerHTML);
+    if (box) {
+      box.hidden = !((rows && rows.innerHTML) || said);
+      // Plan 101 L2: "RED FLAG" said once: on the short sentence's box when there is one, else on the rows.
+      box.classList.toggle('has-line', said);
+    }
     // v0.49.30 (plan 92 Addendum 8) — the red link in the top line: how many the card holds; hidden with none.
+    // Plan 101 L2: the short sentence and its detail row are one red flag, as the mockup counts them.
     var chip = document.getElementById('hdlv2-oc-flagchip');
     if (!chip) return;
-    var n = (rows ? rows.innerHTML.split('class="hdlv2-flag-row"').length - 1 : 0) + (line && line.innerHTML ? 1 : 0);
+    var n = (rows ? rows.innerHTML.split('class="hdlv2-flag-row"').length - 1 : 0) || (said ? 1 : 0);
     chip.textContent = n + ' red flag' + (n === 1 ? '' : 's');
     chip.hidden = !n;
   }
@@ -1914,9 +1920,15 @@
   }
 
   // One row a red flag: what and why on the left; "Recommended actions" on the right, the When line first and set apart.
+  // Plan 101 L2: a label in bold without the list dash, as the mockup draws it; the line is the server's escaped HTML,
+  // so only the leading dash and the label's own tag change, every word stays; a line of another shape prints whole.
   function flagRows(flags) {
+    var bold = function (line) {
+      var m = line.match(/^\s*-?\s*(<(strong|b)>)?(What|Why|When|Who|How):(<\/(strong|b)>)?\s*/);
+      return m && !m[1] === !m[4] ? '<b>' + m[3] + ':</b> ' + line.slice(m[0].length) : line;
+    };
     return flags.map(function (f) {
-      var L = f.lines;
+      var L = f.lines.map(bold);
       return '<div class="hdlv2-flag-row">'
         + (f.head ? '<p class="hdlv2-flag-head">' + f.head + '</p>' : '')
         + '<div class="hdlv2-flag-cell"><p>' + L[0] + '</p><p>' + L[1] + '</p></div>'
