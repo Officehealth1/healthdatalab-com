@@ -67,7 +67,7 @@ console.log('── a the note is said before "Finalize consultation" goes on (s
     reg['hdlv2-consult-notes'] = elem('hdlv2-consult-notes', { value: 'What the client said.' });
     reg['hdlv2-health-note'] = elem('hdlv2-health-note', { value: note });
     const saved = [], out = { focused: null };
-    const ctx = { JSON, CFG: { live_listen: 1, health_analysis: 1 }, state: { actionStage: 'edit', consultAudio: null, data: {} }, document: { getElementById: (id) => reg[id] || null },
+    const ctx = { JSON, CFG: { live_listen: 1, health_analysis: 1 }, state: { actionStage: 'edit', consultAudio: null, data: {} }, document: { getElementById: (id) => reg[id] || null, querySelectorAll: () => [] },
       health: health || { analysis_html: '<p>x</p>', note, approved }, listen: null, rn: (k, t) => t,
       saveNotes: (raw) => { saved.push(raw); return Promise.resolve(false); }, setOrganiseStatus: () => {}, renderReviewPanel: () => '' };
     vm.createContext(ctx);
@@ -227,6 +227,21 @@ console.log('── f state 7 as drawn ──');
   const off = vm.runInContext('boxOff({ transcript: true, text: true, note: true, noteText: true, approved: true, analysis: "done" })', ctx);
   ok(off && 'hdlv2-health-approve' in off && off['hdlv2-health-approve'] === '', 'f10 approved: "Approve for the report" is off with no line under the box (the chip says it)');
   ok(/'hdlv2-health-status'/.test(fn('paintBox')), 'f11 ...and the off button is described by the chip');
+  // 390 px, state 1 (seen on the test site): the questions stack under the transcript's buttons, so the reason line must follow the buttons
+  {
+    const moved = [];
+    const card = { id: 'hdlv2-listen-card', nextElementSibling: null, insertAdjacentElement: (w, el) => moved.push(['card', w, el.id]) };
+    const last = { id: 'hdlv2-oc-view-note', nextElementSibling: null, insertAdjacentElement: (w, el) => moved.push(['view', w, el.id]) };
+    const why = { id: 'hdlv2-oc-why', textContent: '', hidden: true };
+    const reg2 = { 'hdlv2-listen-card': card, 'hdlv2-oc-why': why };
+    const c2 = { CFG: { live_listen: 1, health_analysis: 1 }, state: {}, health: null, listen: null,
+      document: { getElementById: (id) => reg2[id] || null, querySelectorAll: () => [last] } };
+    vm.createContext(c2);
+    vm.runInContext([cut('  var BOX_VIEWS = ', '};\n'), line('  var boxView = '), line('  var healthWriting = '), line('  var healthFailed = '), line('  var noticeAsked = '),
+      fn('boxState'), fn('noteUnapproved'), fn('boxLead'), fn('boxOff'), fn('paintBox')].join('\n') + '\nboxView = "transcript"; paintBox(); boxView = "analysis"; paintBox();', c2);
+    ok(JSON.stringify(moved) === JSON.stringify([['card', 'afterend', 'hdlv2-oc-why'], ['view', 'afterend', 'hdlv2-oc-why']]),
+      'f12 the reason line follows the transcript\'s buttons (not the questions under them on a phone); in the other views it follows the box (' + JSON.stringify(moved) + ')');
+  }
 }
 
 // ─────────────────────────────── d ───────────────────────────────

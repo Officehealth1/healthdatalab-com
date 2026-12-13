@@ -488,7 +488,15 @@
       if (off[id] && shown.indexOf(id) > -1 && reasons.indexOf(off[id]) === -1) reasons.push(off[id]);
     });
     var line = document.getElementById('hdlv2-oc-why');
-    if (line) { line.textContent = reasons.join(' '); line.hidden = !reasons.length; }
+    if (line) {
+      line.textContent = reasons.join(' ');
+      line.hidden = !reasons.length;
+      // Addendum 10: the reason follows the buttons it explains; on a phone the questions stack under the transcript's
+      // buttons, so there it sits after them, not after the questions. In the other views it follows the box.
+      var views = document.querySelectorAll('.hdlv2-oc-view');
+      var after = (boxView === 'transcript' && document.getElementById('hdlv2-listen-card')) || views[views.length - 1];
+      if (after && after.nextElementSibling !== line) after.insertAdjacentElement('afterend', line);
+    }
     if (s.approved) noticeAsked = false;
     var notice = document.getElementById('hdlv2-oc-notice');
     if (notice) notice.hidden = !(noticeAsked && noteUnapproved(s));
