@@ -55,12 +55,24 @@ class HDLV2_Rate_Limit_Middleware {
     }
 
     /**
+     * The request's route in lowercase: the one value every limiter check reads.
+     *
+     * 2026-12-13 (plan 104) — WordPress matches REST routes without regard to
+     * case, so a request whose address was in capitals reached its handler
+     * while every lowercase comparison here missed it and nothing was counted.
+     * Reads only; the request itself is never changed.
+     */
+    private static function route_of( $request ) {
+        return strtolower( (string) $request->get_route() );
+    }
+
+    /**
      * Filter callback for rest_pre_dispatch.
      */
     public static function check_request( $result, $server, $request ) {
         if ( $result !== null ) return $result;
 
-        $route = $request->get_route();
+        $route = self::route_of( $request );
         if ( strpos( $route, '/hdl-v2/v1/' ) !== 0 ) return null;
 
         // Reset per-request state. PHP statics persist across LSAPI/FastCGI
@@ -300,7 +312,7 @@ class HDLV2_Rate_Limit_Middleware {
      * rest_post_dispatch — attach X-RateLimit-* headers to every V2 response.
      */
     public static function add_headers( $response, $server, $request ) {
-        $route = $request->get_route();
+        $route = self::route_of( $request );
         if ( strpos( $route, '/hdl-v2/v1/' ) !== 0 ) return $response;
         if ( ! ( $response instanceof WP_REST_Response ) ) return $response;
         if ( self::$last_consumed === null ) return $response;
