@@ -340,7 +340,7 @@ class HDLV2_Report_PDF {
             $ok = ( (int) $row->client_id === $uid )
                || ( class_exists( 'HDLV2_Compatibility' ) && HDLV2_Compatibility::practitioner_owns_client( $uid, (int) $row->client_id ) );
             if ( ! $ok ) { status_header( 403 ); exit; }
-            self::stream( $row->pdf_stored_path, 'HDL-flight-plan-week-' . (int) $row->week_number . '.pdf' );
+            self::stream( $row->pdf_stored_path, self::download_name( 'flight-plan', (int) $row->client_id, (int) $row->week_number ) );
         }
 
         if ( $rid ) { // reports: client (owner) OR owning practitioner
@@ -353,7 +353,7 @@ class HDLV2_Report_PDF {
             $ok = ( (int) $row->client_user_id === $uid )
                || ( class_exists( 'HDLV2_Compatibility' ) && HDLV2_Compatibility::practitioner_owns_client( $uid, (int) $row->client_user_id ) );
             if ( ! $ok ) { status_header( 403 ); exit; }
-            self::stream( $row->pdf_stored_path, 'HDL-' . $row->report_type . '-report.pdf' );
+            self::stream( $row->pdf_stored_path, self::download_name( $row->report_type, (int) $row->client_user_id ) );
         }
 
         // Stage-1 quick-insight PDF (self-hosted): owning client OR owning practitioner.
@@ -366,7 +366,7 @@ class HDLV2_Report_PDF {
             $ok = ( (int) $row->client_user_id === $uid )
                || ( class_exists( 'HDLV2_Compatibility' ) && HDLV2_Compatibility::practitioner_owns_client( $uid, (int) $row->client_user_id ) );
             if ( ! $ok ) { status_header( 403 ); exit; }
-            self::stream( $row->stage1_pdf_stored_path, 'HDL-stage1-quick-insight.pdf' );
+            self::stream( $row->stage1_pdf_stored_path, self::download_name( 'stage1', (int) $row->client_user_id ) );
         }
 
         // Stage-2 WHY: PRACTITIONER ONLY (not client-safe — carries practitioner_brief).
@@ -379,7 +379,25 @@ class HDLV2_Report_PDF {
         if ( ! $row || empty( $row->pdf_stored_path ) ) { status_header( 404 ); exit; }
         $is_prac = class_exists( 'HDLV2_Compatibility' ) && HDLV2_Compatibility::practitioner_owns_client( $uid, (int) $row->client_user_id );
         if ( ! $is_prac ) { status_header( 403 ); exit; } // clients explicitly rejected
-        self::stream( $row->pdf_stored_path, 'HDL-WHY-profile.pdf' );
+        self::stream( $row->pdf_stored_path, self::download_name( 'why', (int) $row->client_user_id ) );
+    }
+
+    /**
+     * v0.49.24 (plan 82, Story 7) — a downloaded report's file name: the report's name, then the client's,
+     * as the Flight Notes file is named ("FLIGHT-Consultation-Notes-<client>.pdf"). $doc is a report_type
+     * ('final', 'draft'), 'flight-plan' (with $week), 'stage1' or 'why'. No usable name: "client".
+     */
+    public static function download_name( $doc, $client_user_id, $week = 0 ) {
+        $user  = get_userdata( (int) $client_user_id );
+        $name  = $user ? trim( wp_strip_all_tags( wp_specialchars_decode( (string) $user->display_name, ENT_QUOTES ) ) ) : '';
+        $title = array(
+            'final'       => HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ),
+            'draft'       => HDLV2_Report_Names::say( 'paid', 'Full Report' ),
+            'flight-plan' => 'Flight Plan Week ' . (int) $week,
+            'stage1'      => 'Stage 1 Quick Insight',
+            'why'         => 'WHY Profile',
+        );
+        return sanitize_file_name( ( $title[ $doc ] ?? 'Report' ) . ' ' . ( '' !== $name ? $name : 'client' ) ) . '.pdf';
     }
 
     public static function stream( $relpath, $download_name ) {

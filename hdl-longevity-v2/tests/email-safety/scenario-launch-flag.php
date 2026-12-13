@@ -226,7 +226,7 @@ $checkin->run_stuck_release_reminder();
 check( 'LIVE flag OFF — stuck-release: practitioner email UNAFFECTED', array( 'client_needs_attention' ) === templates_sent() );
 reset_spies();
 $sent = $attn->process_practitioner( 122 );
-check( 'LIVE flag OFF — attention digest: practitioner email UNAFFECTED', true === $sent && 1 === count( $GLOBALS['mail'] ) );
+check( 'LIVE flag OFF — attention digest: sends nothing (plan 81: no digest letter exists)', false === $sent && 0 === count( $GLOBALS['mail'] ) );
 
 // ════ flip ON → campaigns activate ════
 update_option( 'hdlv2_ff_client_campaigns', 1 );
