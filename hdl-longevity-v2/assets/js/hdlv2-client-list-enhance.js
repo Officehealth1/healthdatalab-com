@@ -3043,7 +3043,11 @@
   function compactSnapshot(mount, panel) {
     var tiles = [].slice.call(mount.querySelectorAll('.hdlv2-snap-tile'));
     var kept = tiles.filter(function (t) { return t.hasAttribute('data-value'); });
-    tiles.forEach(function (t) { if (!t.hasAttribute('data-value')) t.remove(); });
+    // Plan 100 Addendum 2, row 1 — the new layout keeps the empty Adherence tile ("–" and its own sentence) beside
+    // two or more values, so the row is the drawing's four tiles; one value still goes to the chip below.
+    var adh = layoutOn() && kept.length >= 2 ? mount.querySelector('[data-snap="adh"]') : null;
+    if (adh) adh.querySelector('.hdlv2-snap-tile-value').textContent = '–';
+    tiles.forEach(function (t) { if (!t.hasAttribute('data-value') && t !== adh) t.remove(); });
     if (kept.length >= 2) return;
     mount.remove();
     var name = panel.querySelector('.hdlv2-detail-head-id strong');
@@ -3234,7 +3238,6 @@
     var six = document.createElement('div');
     six.setAttribute('data-lay-six', '');
     var plan = document.createElement('div');
-    target.appendChild(six);
     target.appendChild(plan);
     loadFlightPlan(c, plan);
     var mountEl = plan.querySelector('.hdlv2-assessment-root');
@@ -3244,7 +3247,11 @@
       fold.innerHTML = '<summary>Show the plan as the client sees it</summary>';
       plan.insertBefore(fold, mountEl);
       fold.appendChild(mountEl);
+      // Addendum 2, row 7 — the drawing's order: the plan's card, then the six-week line, then the fold.
+      plan.insertBefore(six, fold);
       plan.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.hdlv2-fpe-toggle')) fold.open = true; });
+    } else {
+      target.appendChild(six);
     }
     var panel = target.closest('.hdlv2-detail-panel');
     if (panel) placeSixWeeks(panel);
@@ -3496,12 +3503,19 @@
             // same convention: new tab + "↗" + title (was same-tab "→").
             ? '<a class="hdlv2-detail-deeplink" href="' + attrEsc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">View full WHY in consultation ' + uiIcon('external') + '</a>'
             : '');
+      // Plan 100 Addendum 2, row 11 — the drawing's "Open in consultation" under the choices, to the address the
+      // Consultation step already opens; it replaces the old link to the same page, never the WHY Profile PDF.
+      var openConsult = lay && CFG.consultation_url && c.progress_id
+        ? '<p class="hdlv2-lay-open"><a class="hdlv2-lay-btn" href="' + attrEsc(CFG.consultation_url + '?progress_id=' + c.progress_id) + '" target="_blank" rel="noopener" title="Opens in a new tab">Open in consultation ' + uiIcon('external') + '</a></p>'
+        : '';
+      if (openConsult && !s2.pdf_url) detailLink = '';
 
       target.innerHTML = '<div class="hdlv2-st-card">'
         + '<div class="hdlv2-st-meta">WHY profile &middot; Completed ' + esc(formatDate(s2.completed_at)) + releaseTag + '</div>'
         + hero
         + reform
         + choices
+        + openConsult
         + detailLink
         + '</div>';
     });
@@ -3535,7 +3549,8 @@
         return isNaN(n) ? '' : sevCls(n);
       }
       var bmi = esc(s3.bmi     != null ? s3.bmi          : '—');
-      if (s3.bmi != null && laySev('bmiScore')) bmi = '<span class="hdlv2-score-answer sev-' + laySev('bmiScore') + '">' + bmi + '</span>';
+      // Addendum 2, row 6 — a number tile like biological age (the drawing); the score's colour stays on the number.
+      if (s3.bmi != null && laySev('bmiScore')) bmi = '<span class="hdlv2-lay-num sev-' + laySev('bmiScore') + '">' + bmi + '</span>';
       var topStats = '<div class="hdlv2-s3-stats">'
         +   (lay ? '' : '<div class="hdlv2-st-stat"><strong>' + esc(s3.rate != null ? Number(s3.rate).toFixed(2) + '×' : '—') + '</strong><span>Rate of ageing</span></div>')
         +   '<div class="hdlv2-st-stat"><strong>' + esc(s3.bio_age != null ? Number(s3.bio_age).toFixed(1) : '—') + '</strong><span>Biological age</span></div>'
@@ -3643,7 +3658,7 @@
       // B5 — six groups → 4 height-balanced columns. Body first (reading
       // order preserved); the two short groups (Ratios & vitals, Vitals)
       // stack at the bottom of cols 1 and 3 with bold headings.
-      var cols = packCols([
+      var colDefs = [
         [ kvGroup('Body measurements', bodyLeft),
           kvGroup(lay ? 'Vitals' : 'Ratios & vitals', vitals) ],
         [ scoreGroup('Activity & body', [
@@ -3675,7 +3690,10 @@
             ['supplementIntake',   'Supplements'],
             ['dailyHydration',     'Hydration'],
           ]) ],
-      ]);
+      ];
+      // Plan 100 Addendum 2, row 6 — the new layout lays the groups in one grid in the drawing's order (Body, Vitals,
+      // Activity, Sleep, Diet); Health background joins it as a box below (hbBox).
+      var cols = lay ? colDefs.reduce(function (a, g) { return a.concat(g); }, []).filter(Boolean).join('') : packCols(colDefs);
 
       var gridBlock = cols
         ? '<div class="hdlv2-fp-block-label">Body composition, vitals &amp; 21-metric scores &middot; grouped</div>'
@@ -3709,6 +3727,18 @@
           +   hbCard('Existing conditions / diagnoses', cond, iconCond)
           + '</div>'
         : '';
+      // Addendum 2, row 6 — in the new layout Health background is one box in the groups' grid, its three lines as
+      // the other groups' rows ("Not provided" where empty, as the cards say).
+      if (lay && (fh || meds || cond)) {
+        var hbBox = '<div class="hdlv2-score-group hdlv2-lay-hb"><h4>Health Background</h4>'
+          + '<p class="hdlv2-hb-note">Optional &middot; client free-text &middot; not scored &middot; woven into the ' + rn('paid', 'Full Report') + '</p>'
+          + [['Family history', fh], ['Current medications', meds], ['Existing conditions / diagnoses', cond]].map(function (r) {
+              return '<div class="hdlv2-score-row"><span>' + esc(r[0]) + '</span><span class="hdlv2-score-val">' + (r[1] ? esc(r[1]) : 'Not provided') + '</span></div>';
+            }).join('')
+          + '</div>';
+        gridBlock = cols ? gridBlock.slice(0, -'</div>'.length) + hbBox + '</div>' : '<div class="hdlv2-s3-grid">' + hbBox + '</div>';
+        hbBlock = '';
+      }
 
       // D-2 — draft-report PDF download (the post-Stage-3 draft, same file
       // emailed to the client). Renders only when the callback has stored one
@@ -3835,7 +3865,8 @@
           + '<div class="hdlv2-dl-doc-ico">' + docIconSVG() + '</div>'
           + '<div class="hdlv2-dl-doc-body">'
           +   '<span class="hdlv2-dl-doc-title">Weekly Flight Plan &middot; Week ' + esc(String(plan.week_number || '')) + '</span>'
-          +   '<span class="hdlv2-dl-doc-meta">' + esc(formatDate(plan.week_start)) + ' &ndash; ' + esc(formatDate(plan.date_range_end)) + ' &middot; edits update the client\u2019s view and regenerate the PDF (no email)</span>'
+          // Addendum 2, row 7 — in the new layout the week's two days read as dates; "6 days ago – Today" ages each day.
+          +   '<span class="hdlv2-dl-doc-meta">' + (layoutOn() ? dayDate(plan.week_start) + ' &ndash; ' + dayDate(plan.date_range_end) : esc(formatDate(plan.week_start)) + ' &ndash; ' + esc(formatDate(plan.date_range_end))) + ' &middot; edits update the client\u2019s view and regenerate the PDF (no email)</span>'
           + '</div>'
           + (plan.pdf_url
               ? '<a class="hdlv2-dl-btn" href="' + attrEsc(plan.pdf_url) + '" target="_blank" rel="noopener" download>' + itshoverDownloadSVG() + '<span>Download PDF</span></a>'
@@ -4287,6 +4318,14 @@
         }
 
         if (adherence.length < 2 && outcomes.length < 2) {
+          // Plan 100 Addendum 2, rows 8 and 9 — the new layout draws the drawing's three tiles, and the report's age
+          // from the record's own stamp (reportStamp).
+          if (layoutOn()) {
+            fetchClientRecord(c).then(function (rec) {
+              renderProgressEarlyLayout(target, adherence, outcomes, data.baseline_rate, reportStamp(outcomes[0], rec));
+            });
+            return;
+          }
           renderProgressEarly(target, adherence, outcomes, data.baseline_rate);
           return;
         }
@@ -4404,6 +4443,42 @@
       +   'Trend chart appears once adherence reaches Week&nbsp;2. Until then a chart with one data point would misread as broken &mdash; here are the facts, balanced across the panel.'
       + '</p>'
       + '<div class="hdlv2-progress-grid">' + leftCard + rightCard + '</div>';
+  }
+
+  // Plan 100 Addendum 2, row 9 — the effort answer carries a report's day only (the server cuts the time), so the
+  // count from that midnight ran a day ahead of the Comprehensive Report step. Progress takes the record's own
+  // stamp for the same report, and both steps read formatDate of one stamp.
+  function reportStamp(out, rec) {
+    var f = out && out.report_type === 'final' && rec && rec.final;
+    var at = f ? String(f.generated_at || '') : '';
+    return at && at.slice(0, 10) === out.date ? at : (out && out.date);
+  }
+
+  // Plan 100 Addendum 2, row 8 — renderProgressEarly in the drawing's shape: three equal tiles (Adherence, Baseline
+  // rate of ageing, Next outcome update) in the head tiles' classes, every word of today's two cards kept.
+  function renderProgressEarlyLayout(target, adherence, outcomes, baseline, stamp) {
+    var firstAdh = adherence[0], firstOut = outcomes[0];
+    var rateNum  = firstOut ? firstOut.rate : (typeof baseline === 'number' ? baseline : null);
+    var rateMeta = firstOut ? ('From ' + firstOut.report_type + ' report · ' + formatDate(stamp || firstOut.date))
+      : (rateNum !== null ? 'Baseline rate' : 'Not yet calculated');
+    function sev(n) { n = n|0; return n < 50 ? 'lo' : (n < 70 ? 'mid' : ''); }
+    var adh = firstAdh
+      ? snapshotTile('adh', 'Adherence \u00b7 Week ' + (firstAdh.week_number|0), '<div class="hdlv2-progress-metric-grid">'
+          + metricTile(firstAdh.overall, 'Overall', sev(firstAdh.overall)) + metricTile(firstAdh.movement, 'Movement', sev(firstAdh.movement))
+          + metricTile(firstAdh.nutrition, 'Nutrition', sev(firstAdh.nutrition)) + metricTile(firstAdh.key_action, 'Key actions', sev(firstAdh.key_action))
+          + '</div>', esc(formatDate(firstAdh.week_start))
+          + '<div class="hdlv2-progress-hint"><div>Week 2 adherence unlocks the dual-axis trend chart (Adherence &times; Rate of Ageing).</div></div>')
+      : snapshotTile('adh', 'Adherence', '', 'Client hasn\u2019t ticked any boxes yet.');
+    target.innerHTML = ''
+      + '<div class="hdlv2-progress-eyebrow">Effort vs Outcomes</div>'
+      + '<p class="hdlv2-progress-headline">'
+      +   'Trend chart appears once adherence reaches Week&nbsp;2. Until then a chart with one data point would misread as broken &mdash; here are the facts, balanced across the panel.'
+      + '</p>'
+      + '<div class="hdlv2-detail-snapshot hdlv2-lay-progress">'
+      +   adh
+      +   snapshotTile('base', 'Baseline rate of ageing', rateNum !== null ? rateNum.toFixed(2) : '&mdash;', '&times; chronological &middot; ' + esc(rateMeta))
+      +   snapshotTile('outcome', 'Next outcome update', 'Quarterly reassessment', 'Week 12')
+      + '</div>';
   }
 
   function metricTile(value, label, sev) {
@@ -5267,7 +5342,7 @@
       '.hdlv2-lay-lead .hdlv2-aq-item-name,.hdlv2-lay-lead .hdlv2-aq-item-meta{min-width:0;overflow-wrap:anywhere;}',
       '.hdlv2-lay-ico:focus-visible,.hdlv2-lay-link:focus-visible,.hdlv2-lay-menu-list>*:focus-visible,.clients-table.is-layout .hdlv2-act-btn:focus-visible,.hdlv2-detail-panel.is-layout .hdlv2-detail-tab:focus-visible,.hdlv2-lay-switch button:focus-visible,.hdlv2-lay-fold>summary:focus-visible,.hdlv2-lay-ab>summary:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
       // the list: one line for dates, the row's word button, the arrow, "⋯"
-      '.clients-table.is-layout td.date-cell{white-space:nowrap;}',
+      '.clients-table.is-layout td.date-cell{white-space:nowrap;color:#2c3e50;}',
       '.hdlv2-v2-only-row td.client-name::after{content:none;}',
       '.clients-table.is-layout td.action-cell{white-space:nowrap;}',
       '.clients-table.is-layout td.action-cell>*{vertical-align:middle;margin:0 3px 0 0;}',
@@ -5300,7 +5375,7 @@
       '.hdlv2-detail-panel.is-layout>*{grid-column:1/-1;min-width:0;}',
       '.hdlv2-detail-panel.is-layout>.hdlv2-detail-head{grid-column:1;grid-row:1;}',
       '.hdlv2-detail-panel.is-layout>.hdlv2-view-as{grid-column:2;grid-row:1;align-self:center;min-height:40px;display:inline-flex;align-items:center;}',
-      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile,.hdlv2-detail-panel.is-layout .hdlv2-lay-strip,.hdlv2-detail-panel.is-layout .hdlv2-detail-content{background:#fff;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile,.hdlv2-detail-panel.is-layout .hdlv2-detail-content{background:#fff;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .hdlv2-fc-panel{display:none;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-detail-content{border:1px solid #e4e6ea;border-radius:10px;padding:14px 16px;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 12px;padding:0;border:0;overflow:visible;background:none;}',
@@ -5324,6 +5399,88 @@
       // the status guide above the list, for the block layout only
       '.hdlv2-lay-guide{display:none;}',
       '.hdlv2-lay-guide .status-tooltip{position:static;display:block;opacity:1;visibility:visible;transform:none;width:auto;max-width:none;margin:6px 0 12px;box-shadow:none;border:1px solid #e4e6ea;border-radius:10px;background:#fff;}',
+      // Addendum 2 (the record against the drawing): the head line, four tiles at one size, the strip as one box
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-head{justify-content:flex-start;padding:0;margin:0;border:0;min-height:40px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-head-id{align-items:center;flex-wrap:wrap;gap:4px 14px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-head-id strong{font:600 20px/1.3 Poppins,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:10px 0 0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile{padding:10px 14px;min-width:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-label{font-size:11px;letter-spacing:.5px;margin:0 0 2px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-value{font:600 22px/1.25 Poppins,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#004F59;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-value:empty{display:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-unit{font-size:inherit;color:inherit;font-weight:inherit;margin-left:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-next-line{display:inline;font-size:16px;line-height:1.5;color:#004F59;font-weight:600;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-next-line+.hdlv2-snap-tile-next-line::before{content:" ";}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-snap-tile-sub{margin-top:0;font-size:13px;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip{background:none;padding:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:1px;background:#e4e6ea;border:1px solid #e4e6ea;border-radius:10px;overflow:hidden;margin:10px 0 0;padding:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .cdp-tile{display:block;min-height:0;padding:8px 12px;border:0;border-radius:0;background:#fff;font-size:14px;line-height:1.5;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .cdp-tile-label{font:600 14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;margin-right:4px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .cdp-tile-state{display:inline-block;vertical-align:1px;background:#f8f9fb;border-color:#e4e6ea;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .is-yours .cdp-tile-state{background:#ecfdf5;border-color:#a7f3d0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .is-open .cdp-tile-state,.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .is-in-progress .cdp-tile-state{background:#eff6ff;border-color:#bfdbfe;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-strip .cdp-products .cdp-tile-note{display:block;font-size:13px;color:#2c3e50;}',
+      // every pill's words navy on its tint; the row's status and assessment pills one shape
+      '.clients-table.is-layout .hdlv2-inline-badge,.clients-table.is-layout .status-badge,.hdlv2-detail-panel.is-layout .hdlv2-detail-status-pill,.hdlv2-detail-panel.is-layout .cdp-tile-state{color:#2c3e50!important;}',
+      '.clients-table.is-layout .hdlv2-inline-badge,.clients-table.is-layout .status-badge{display:inline-block;font:600 11px/1.4 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:12px;margin-left:0;}',
+      '.clients-table.is-layout .status-badge.good{background:#ecfdf5;border:1px solid #a7f3d0;}',
+      '.clients-table.is-layout .status-badge.info{background:#eff6ff;border:1px solid #bfdbfe;}',
+      '.clients-table.is-layout .status-badge.pending{background:#f8f9fb;border:1px solid #e4e6ea;}',
+      // the steps: a plain tick in the label's colour; labels start at the left when they wrap
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab .hdlv2-tab-dot.done{background:none;color:inherit;width:auto;height:auto;border-radius:0;font-size:12px;box-shadow:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab .hdlv2-tab-dot.done svg{width:12px;height:12px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab{justify-content:center;text-align:center;}',
+      // Stage 1: three tiles across, the answers as a grid of cards (plain words, as drawn); the gauge and the PDF after them
+      '.hdlv2-detail-panel.is-layout .hdlv2-s1-grid{display:block;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-row,.hdlv2-detail-panel.is-layout .hdlv2-s3-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:0 0 4px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-stat{min-width:0;padding:10px 14px;text-align:left;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-stat strong{font:600 22px/1.25 Poppins,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#004F59;margin:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-row .hdlv2-st-stat:nth-child(3) strong{font-size:16px;line-height:1.5;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-stat span,.hdlv2-detail-panel.is-layout .hdlv2-st-stat small{display:inline;margin:0;font:400 13px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;text-transform:none;letter-spacing:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-stat strong span{font:inherit;color:inherit;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-stat small::before{content:" \\00b7\\0020";}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-meta,.hdlv2-detail-panel.is-layout .hdlv2-fp-block-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#2c3e50;margin:14px 0 6px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-card>.hdlv2-st-meta:first-child{margin-top:6px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-list li{display:block;padding:8px 10px;background:#fff;border-radius:8px;font-size:14px;line-height:1.5;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-list li>span:first-child{display:block;font-size:13px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-list li>span:last-child,.hdlv2-detail-panel.is-layout .hdlv2-st-list li>span.sev-high,.hdlv2-detail-panel.is-layout .hdlv2-st-list li>span.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-st-list li>span.sev-low{display:block;margin:0;padding:0;border:0;background:none;font-weight:400;text-align:left;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-location{margin:6px 0 0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-gauge-card{max-width:340px;margin:12px 0 0;}',
+      // What they chose: the quote on the soft fill, "Focus" a bordered pill, the scores at the drawn size; Open in consultation
+      '.hdlv2-detail-panel.is-layout .hdlv2-why-hero{padding:10px 14px;background:#f8f9fb;border-radius:10px;font-size:16px;font-weight:400;margin:0 0 4px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-ab .hdlv2-tab-new{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.5px;padding:3px 8px;border-radius:12px;border:1px solid #bfdbfe;background:#eff6ff;color:#2c3e50;margin-left:6px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-ab .hdlv2-score-val{font:600 15px/1.5 Poppins,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#004F59;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-fold>.hdlv2-vision-card{max-width:92ch;padding:0;margin:0 0 6px;border:0;background:none;font-size:14px;line-height:1.55;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-ab>p{margin:0 0 6px!important;font-size:13px;line-height:1.5;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-fold>.hdlv2-consult-caption{font-size:13px;line-height:1.5;color:#2c3e50;}',
+      '.hdlv2-lay-open{margin:10px 0 0;}',
+      '.hdlv2-lay-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;}',
+      '.hdlv2-lay-btn:hover{background:#f8f9fb;}.hdlv2-lay-btn:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
+      // Health data: the groups in one grid; values as coloured words (good navy; mid and low red, as drawn); BMI a number tile
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-score-answer{background:none!important;border:0!important;padding:0!important;font-weight:600;color:#2c3e50;font-size:14px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-score-answer.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-score-answer.sev-low,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-low{color:#dc2626;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-group{padding:10px 14px;border:1px solid #e4e6ea;border-radius:10px;background:#fff;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-group h4{margin:0 0 6px;padding:0;border:0;font-size:11px;font-weight:600;letter-spacing:.5px;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;margin:0;border:0;border-top:1px solid #e4e6ea;font-size:14px;line-height:1.5;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid h4+.hdlv2-score-row,.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-hb-note+.hdlv2-score-row{border-top:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-val{font-size:14px;font-weight:600;text-align:right;flex:0 1 auto;overflow-wrap:break-word;word-break:normal;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-row>span:first-child{flex:1 1 0;min-width:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-hb .hdlv2-hb-note{display:block;margin:0 0 6px;font-size:13px;font-weight:400;color:#2c3e50;text-transform:none;letter-spacing:0;}',
+      // Progress: three equal tiles in the head tiles' shape
+      '.hdlv2-detail-panel.is-layout .hdlv2-progress-eyebrow{color:#2c3e50;letter-spacing:.5px;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-progress{margin:10px 0 0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-progress [data-snap="outcome"] .hdlv2-snap-tile-value{font-size:16px;line-height:1.5;}',
+      // a document line as the drawing's: title and its line, outline buttons on the right; a divider above when it follows other parts
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-doc{padding:0;border:0;background:none;box-shadow:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-doc-ico{display:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-doc-title{font:600 15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-doc-meta{font-size:13px;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-btn{background:#fff;color:#004F59;border:1px solid #e4e6ea;box-shadow:none;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-dl-btn:hover{background:#f8f9fb;color:#004F59;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-st-card>.hdlv2-dl-doc--stack{margin-top:12px;padding-top:12px;border-top:1px solid #e4e6ea;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-progress .hdlv2-progress-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));}',
       '@media (max-width:1240px){'
         + '.hdlv2-lay-guide{display:block;}'
         + '.clients-table.is-layout thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}'
@@ -5344,8 +5501,9 @@
         + '.clients-table.is-layout tr.client-row>td:nth-child(7){display:flex!important;gap:6px;}'
         + '.hdlv2-detail-panel.is-layout{padding:4px 12px 18px;}'
         + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}'
-        + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab{white-space:normal;line-height:1.25;}'
-        + '.hdlv2-detail-panel.is-layout>.hdlv2-view-as{grid-column:1/-1;grid-row:2;white-space:normal;}'
+        + '.hdlv2-detail-panel.is-layout .hdlv2-detail-tab{display:block;white-space:normal;line-height:1.25;}.hdlv2-detail-panel.is-layout .hdlv2-detail-tab .hdlv2-tab-dot{display:inline-flex;vertical-align:-1px;margin-right:6px;}'
+        + '.hdlv2-detail-panel.is-layout>.hdlv2-detail-head{display:contents;}.hdlv2-detail-panel.is-layout .hdlv2-detail-head-id{grid-column:1/-1;grid-row:1;}.hdlv2-detail-panel.is-layout .hdlv2-detail-head-meta{grid-column:1;grid-row:2;min-width:0;}.hdlv2-detail-panel.is-layout .hdlv2-detail-status-pill{white-space:normal;}'
+        + '.hdlv2-detail-panel.is-layout>.hdlv2-view-as{grid-column:2;grid-row:2;white-space:normal;}'
         + '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-action{margin-left:0;flex:1 1 100%;}'
       + '}',
       '@media (max-width:379px){.clients-table.is-layout tr.client-row{grid-template-areas:"nm nm nm nm nm nm" "st st st st st st" "as as as as as as" "fe fe le le to to" "ac ac ac ac ac ac";}.hdlv2-detail-panel.is-layout .hdlv2-detail-tabs{grid-template-columns:minmax(0,1fr);}}',
@@ -5989,6 +6147,14 @@
     if (days < 7) return days + ' days ago';
     if (days < 30) return Math.floor(days / 7) + ' weeks ago';
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // Plan 100 Addendum 2, row 7 — a day the server wrote as "Y-m-d" read as a date ("7 Dec 2026"), from its own
+  // digits, so no clock zone moves it a day; the words are escaped, as formatDate's are by its callers.
+  function dayDate(ts) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(ts || ''));
+    if (!m) return esc(formatDate(ts));
+    return esc(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }));
   }
 
   function parseJSON(s) {

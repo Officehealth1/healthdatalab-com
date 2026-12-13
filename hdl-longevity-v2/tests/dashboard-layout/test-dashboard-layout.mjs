@@ -218,7 +218,9 @@ console.log('Stories 4 and 5: every screen, keyboard');
   // The widths run at 1,280 (table) found the status cell 304 px wide on one line: the list scrolled inside its box.
   check('4g a status word wraps instead of widening the list or being cut off, table and blocks', /^      '\.clients-table\.is-layout td\.status-badge-cell \*\{white-space:normal;overflow-wrap:break-word;\}',$/m.test(css));
   check('4h a long name or address in a lead row wraps (320-414 px)', /\.hdlv2-lay-lead \.hdlv2-aq-item-name,\.hdlv2-lay-lead \.hdlv2-aq-item-meta\{min-width:0;overflow-wrap:anywhere;\}/.test(css));
-  check('4i "See it as …" wraps on its own row under 641 px', /\.hdlv2-detail-panel\.is-layout>\.hdlv2-view-as\{grid-column:1\/-1;grid-row:2;white-space:normal;\}/.test(css));
+  // Addendum 2, row 10 (F3) moved it: beside the status pill under 641 px, as drawn (it was on a row of its own).
+  check('4i "See it as …" sits beside the status pill under 641 px', /\.hdlv2-detail-panel\.is-layout \.hdlv2-detail-head-meta\{grid-column:1;grid-row:2;/.test(css)
+    && /\.hdlv2-detail-panel\.is-layout>\.hdlv2-view-as\{grid-column:2;grid-row:2;white-space:normal;\}/.test(css));
   check('4j at 320 px the step buttons and the lead details\' boxes shrink to the screen', /\.hdlv2-detail-tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\}/.test(css)
     && /\.hdlv2-pending-detail-note\+\.hdlv2-pending-detail-grid\{grid-template-columns:repeat\(auto-fit,minmax\(min\(200px,100%\),1fr\)\);\}/.test(css)
     && /@media \(max-width:379px\)\{[^']*\.hdlv2-detail-tabs\{grid-template-columns:minmax\(0,1fr\);\}/.test(css));
@@ -368,6 +370,130 @@ console.log('Story 12: the page foot');
   check('12b on: one line that opens on a press', /<details class="hdlv2-pdt-unfold"><summary>How the assessment unfolds/.test(on) && on.includes('and the 5-minute getting-started guide'));
   check('12c on: today\'s three steps, no "You release this stage when ready"', !on.includes('You release this stage') && on.includes('Longevity Report &middot; one form')
     && on.includes('Consultation &middot; Comprehensive Report'));
+}
+
+// ── Addendum 2 (2026-12-13): the real record looks like the drawing ──
+// The look itself is proven by pictures beside the drawing (rule 4); these lines pin the parts code can show.
+console.log('Addendum 2: the record against the drawing');
+const layCss = take(now, 'injectLayoutStyles');
+{
+  // (a) row 1: four head tiles; Adherence stays with "–" and its sentence beside two or more values.
+  const mkTile = (k, label) => {
+    const t = { k, removed: false, attrs: {}, v: { textContent: '', innerHTML: '' }, s: { textContent: '', innerHTML: '' }, l: { textContent: label },
+      hasAttribute(a) { return a in this.attrs; }, getAttribute(a) { return this.attrs[a]; }, setAttribute(a, v) { this.attrs[a] = String(v); },
+      remove() { this.removed = true; },
+      querySelector(q) { return q === '.hdlv2-snap-tile-value' ? this.v : q === '.hdlv2-snap-tile-sub' ? this.s : q === '.hdlv2-snap-tile-label' ? this.l : null; } };
+    return t;
+  };
+  const snap = async (cfg, client, record, eo) => {
+    const tiles = [mkTile('rate', 'Rate of Ageing'), mkTile('adh', 'Adherence'), mkTile('weeks', 'Weeks active'), mkTile('next', 'Next milestone')];
+    const mount = { removed: false, remove() { this.removed = true; }, insertAdjacentHTML() {}, previousElementSibling: null,
+      querySelector(q) { const m = /data-snap="([a-z]+)"/.exec(q); return m ? tiles.find((t) => t.k === m[1]) : null; },
+      querySelectorAll(q) { return q === '.hdlv2-snap-tile' ? tiles.filter((t) => !t.removed) : []; } };
+    const panel = { querySelector: (q) => (q === '[data-snapshot-mount]' ? mount : null) };
+    const F = load(now, ['mountSnapshot', 'compactSnapshot', 'redflagBannerHtml', 'layoutOn', 'flagsHidden', 'esc', 'attrEsc', 'rn'],
+      scopeWith(cfg, { fetchClientRecord: () => Promise.resolve(record), fetchEffortOutcomes: () => Promise.resolve(eo), bindFlagMark() {} }));
+    F.mountSnapshot(client, panel);
+    await new Promise((r) => setTimeout(r, 0));
+    return { tiles, mount };
+  };
+  const planned = { user_id: 6, progress_id: 10, status: 'progress_normal', has_final_report: 1 };
+  const on = await snap(ON, planned, { stage3: { rate: 1.08 } }, { adherence: [], outcomes: [] });
+  const adh = on.tiles[1];
+  check('A2a on: four head tiles for a client with a plan and no ticks; Adherence reads "–" and its own sentence',
+    on.tiles.every((t) => !t.removed) && !on.mount.removed && adh.v.textContent === '–' && adh.s.textContent === 'No ticks yet');
+  const off = await snap({}, planned, { stage3: { rate: 1.08 } }, { adherence: [], outcomes: [] });
+  check('A2b off: as today (the empty Adherence tile goes, three stay)', off.tiles[1].removed && off.tiles.filter((t) => !t.removed).length === 3);
+  const one = await snap(ON, { user_id: 7, progress_id: 11, status: 'low_data' }, { stage1: { rate: 1.06 } }, { adherence: [], outcomes: [] });
+  check('A2c on: a client with one value keeps today\'s chip (no empty Adherence tile beside it)', one.mount.removed);
+  check('A2d the four tiles share the record\'s full width', /\.is-layout \.hdlv2-detail-snapshot\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(190px,100%\),1fr\)\)/.test(layCss));
+  check('A2e head numbers at one size on one line (unit as large as the number; "Quarterly reassessment" one line)',
+    /\.is-layout \.hdlv2-snap-tile-unit\{font-size:inherit;/.test(layCss) && /\.is-layout \.hdlv2-snap-tile-next-line\{display:inline;/.test(layCss));
+  // row 2: the product strip as one slim box of five cells, the pill beside the label
+  check('A2f the strip is one bordered box of cells with dividers, no white band round it',
+    /\.is-layout \.hdlv2-lay-strip \.cdp-products\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(170px,100%\),1fr\)\);gap:1px;background:#e4e6ea;border:1px solid #e4e6ea;border-radius:10px;overflow:hidden;/.test(layCss)
+    && /\.is-layout \.hdlv2-lay-strip \.cdp-products \.cdp-tile\{display:block;min-height:0;padding:8px 12px;border:0;border-radius:0;/.test(layCss)
+    && !/\.hdlv2-lay-strip,\.hdlv2-detail-panel\.is-layout \.hdlv2-detail-content\{background:#fff/.test(layCss));
+  // (b) row 3: every pill's words navy; the row's two pills alike; the row's dates navy
+  const pills = ['.hdlv2-inline-badge', '.hdlv2-detail-status-pill', '.status-badge', '.cdp-tile-state'];
+  check('A2g pill words navy in the new layout: status pills, the assessment pill and the strip\'s pills (' + pills.filter((p) => layCss.includes(p)).length + ' of 4)',
+    pills.every((p) => layCss.includes(p)) && /color:#2c3e50!important/.test(layCss));
+  check('A2h the row\'s status pill and assessment pill share one shape', /\.clients-table\.is-layout \.hdlv2-inline-badge,\.clients-table\.is-layout \.status-badge\{[^}]*font:600 11px/.test(layCss));
+  check('A2i the row\'s dates navy', /\.clients-table\.is-layout td\.date-cell\{white-space:nowrap;color:#2c3e50;/.test(layCss));
+  check('A2j the steps\' tick plain, not circled', /\.is-layout \.hdlv2-detail-tab \.hdlv2-tab-dot\.done\{background:none;/.test(layCss));
+}
+{
+  // (e) row 11: "Open in consultation" from the address the record already holds (the Consultation step's own)
+  const REC2 = { stage2: { completed_at: '2026-12-12', released: true, distilled_why: 'Stay home', choices: { stage3_done: true, picks: [], abilities: [] } } };
+  const why = async (cfg) => {
+    const F = load(now, ['loadStage2', 'rn', 'esc', 'attrEsc', 'layoutOn'], scopeWith(cfg, { fetchClientRecord: () => Promise.resolve(REC2) }));
+    const box = el('div');
+    F.loadStage2({ user_id: 9, progress_id: 9 }, box, !!cfg.dashboard_layout);
+    await new Promise((r) => setTimeout(r, 0));
+    return box.innerHTML;
+  };
+  const withUrl = await why(Object.assign({ consultation_url: '/consultation/' }, ON));
+  check('A2k on: "Open in consultation" links to the consultation page of this client, in a new tab',
+    /<a class="hdlv2-lay-btn" href="\/consultation\/\?progress_id=9" target="_blank" rel="noopener"[^>]*>Open in consultation/.test(withUrl));
+  check('A2l on, no consultation address: no link', !/Open in consultation/.test(await why(ON)));
+  check('A2m off: no "Open in consultation"', !/Open in consultation/.test(await why({ consultation_url: '/consultation/' })));
+}
+{
+  // (c) row 7: the plan card first, the six-week line second; the card's two dates as dates
+  const lp = take(now, 'loadPlanLayout');
+  check('A2n the plan card comes before the six-week line', /target\.appendChild\(plan\)/.test(lp) && /plan\.insertBefore\(six, fold\)/.test(lp)
+    && !/target\.appendChild\(six\);\s*target\.appendChild\(plan\)/.test(lp));
+  const D = load(now, ['dayDate', 'formatDate', 'siteTime', 'layoutOn', 'esc'], scopeWith(ON));
+  const want = new Date(Date.UTC(2026, 11, 7)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  check('A2o a plan day reads as a date from its own digits ("' + (D.dayDate ? D.dayDate('2026-12-07') : '') + '")', D.dayDate && D.dayDate('2026-12-07') === want);
+  check('A2p the plan card uses it in the new layout only', /layoutOn\(\) \? dayDate\(plan\.week_start\)/.test(take(now, 'renderFlightPlanToolbar')));
+}
+{
+  // (d) row 9: one report, one age. The effort answer carries the report's day only; Progress takes the record's own
+  // stamp for that report, so it and the Comprehensive Report step read formatDate of the same stamp.
+  const NOW = Date.UTC(2026, 11, 13, 1, 5);
+  class FakeDate extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
+  const REC3 = { final: { has_report: true, generated_at: '2026-12-10 17:08:57' } };
+  const EO = { adherence: [], outcomes: [{ date: '2026-12-10', rate: 1.08, report_type: 'final' }], baseline_rate: 1.08 };
+  const scope = (cfg) => scopeWith(Object.assign({ site_utc_offset_min: 480 }, cfg), { Date: FakeDate, fetchClientRecord: () => Promise.resolve(REC3),
+    fetchEffortOutcomes: () => Promise.resolve(EO), renderProgressJourneyState: () => '', window: { hdlv2_client_enhance: {}, Chart: function () {} } });
+  const F = load(now, ['loadProgress', 'renderProgressEarly', 'renderProgressEarlyLayout', 'reportStamp', 'snapshotTile', 'loadFinal', 'formatDate', 'siteTime', 'layoutOn',
+    'metricTile', 'esc', 'attrEsc', 'rn'], scope(ON));
+  const prog = el('div'), fin = el('div');
+  F.loadProgress({ user_id: 9, progress_id: 9, status: 'progress_normal' }, prog);
+  F.loadFinal({ user_id: 9, progress_id: 9, name: 'E2E' }, fin);
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  const age = (h) => (/(Today|Yesterday|\d+ days ago|\d+ weeks ago)/.exec(h) || [''])[0];
+  check('A2q on: Progress and Comprehensive Report say one age for one report ("' + age(prog.innerHTML) + '" / "' + age(fin.innerHTML) + '")',
+    age(prog.innerHTML) === '2 days ago' && age(fin.innerHTML) === '2 days ago');
+  check('A2r the stamp is the record\'s only when it is the same report\'s day', F.reportStamp && F.reportStamp(EO.outcomes[0], REC3) === '2026-12-10 17:08:57'
+    && F.reportStamp({ date: '2026-12-09', report_type: 'final' }, REC3) === '2026-12-09' && F.reportStamp({ date: '2026-12-10', report_type: 'stage1' }, REC3) === '2026-12-10');
+  // row 8: Progress as three equal tiles, today's words in them
+  const p = prog.innerHTML;
+  check('A2s on: Progress draws three tiles (Adherence, Baseline rate of ageing, Next outcome update) with today\'s words',
+    (p.match(/class="hdlv2-snap-tile"/g) || []).length === 3 && ['Effort vs Outcomes', 'Client hasn’t ticked any boxes yet.', 'Baseline rate of ageing', '1.08',
+      '× chronological', 'From final report', 'Next outcome update', 'Quarterly reassessment', 'Week 12'].every((w) => p.replace(/&times;/g, '×').replace(/&middot;/g, '·').includes(w)));
+  const offF = load(now, ['loadProgress', 'renderProgressEarly', 'renderProgressEarlyLayout', 'reportStamp', 'formatDate', 'siteTime', 'layoutOn', 'metricTile', 'esc', 'attrEsc', 'rn'], scope({}));
+  const oldF = load(old, ['loadProgress', 'renderProgressEarly', 'formatDate', 'siteTime', 'metricTile', 'esc', 'attrEsc', 'rn'], scope({}));
+  const po = el('div'), pb = el('div');
+  offF.loadProgress({ user_id: 9, progress_id: 9, status: 'progress_normal' }, po);
+  oldF.loadProgress({ user_id: 9, progress_id: 9, status: 'progress_normal' }, pb);
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  check('A2t off: Progress equals fb1dd24', po.innerHTML === pb.innerHTML && po.innerHTML.length > 200);
+}
+{
+  // rows 4, 5, 6: the steps' insides follow the drawing (pictures prove the look; these pin the structure)
+  check('A2u Stage 1: three tiles across the width and the answers as a grid of cards',
+    /\.is-layout \.hdlv2-st-row,\.hdlv2-detail-panel\.is-layout \.hdlv2-s3-stats\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(190px,100%\),1fr\)\)/.test(layCss)
+    && /\.is-layout \.hdlv2-st-list\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(min\(260px,100%\),1fr\)\)/.test(layCss));
+  check('A2v What they chose: quote on the soft fill, "Focus" a bordered pill, scores at the drawn size',
+    /\.is-layout \.hdlv2-why-hero\{[^}]*background:#f8f9fb/.test(layCss) && /\.is-layout \.hdlv2-lay-ab \.hdlv2-tab-new\{[^}]*border:1px solid #bfdbfe/.test(layCss)
+    && /\.is-layout \.hdlv2-lay-ab \.hdlv2-score-val\{[^}]*font:600 15px(\/[\d.]+)? Poppins/.test(layCss));
+  check('A2w Health data: values as coloured words (good navy, mid and low red, as drawn)',
+    /\.is-layout \.hdlv2-score-answer\{background:none!important;border:0!important;padding:0!important;font-weight:600;/.test(layCss)
+    && /\.is-layout \.hdlv2-score-answer\.sev-mid,\.hdlv2-detail-panel\.is-layout \.hdlv2-score-answer\.sev-low[^{]*\{color:#dc2626/.test(layCss));
+  check('A2x Health data: groups in the drawn order, one grid, Health background a box in it',
+    /lay \? colDefs\.reduce/.test(take(now, 'loadStage3')) && /lay && \(fh \|\| meds \|\| cond\)/.test(take(now, 'loadStage3')));
 }
 
 console.log(`\nPASS=${pass} FAIL=${fail}`);
