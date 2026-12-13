@@ -1871,8 +1871,11 @@
     var grant = row.querySelector('.hdlv2-pack-line [data-pack="grant"]');
     var proxy = list.querySelector('.hdlv2-lay-pack');
     if (grant && !proxy) {
-      list.insertAdjacentHTML('beforeend', '<button type="button" class="hdlv2-lay-pack"><span class="hdlv2-menu-word">Grant family pack</span></button>');
-      list.lastChild.addEventListener('click', function () {
+      // plan 100's order: Message, View progress, View Profile, Grant family pack, Remove from your list
+      var del = list.querySelector('.delete-client-btn, .hdlv2-delete-client-btn');
+      var packHtml = '<button type="button" class="hdlv2-lay-pack"><span class="hdlv2-menu-word">Grant family pack</span></button>';
+      if (del) del.insertAdjacentHTML('beforebegin', packHtml); else list.insertAdjacentHTML('beforeend', packHtml);
+      list.querySelector('.hdlv2-lay-pack').addEventListener('click', function () {
         var g = row.querySelector('.hdlv2-pack-line [data-pack="grant"]');
         if (g) g.click();
       });
@@ -5388,6 +5391,8 @@
       // the items are the row's own buttons: V1 prints its button styles later in the page (in <body>) and V2's own
       // follow these, so the items' rules carry "details.…>…>" to outweigh them (Addendum 3, row 1)
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;height:auto;min-height:40px;padding:8px 12px;margin:0;border:0;border-radius:6px;background:none;box-shadow:none;transform:none;text-align:left;font:400 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;text-decoration:none;cursor:pointer;}',
+      // "Grant family pack" has no picture: its word keeps the picture's room (16 px and the 8 px gap), so the words line up
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.hdlv2-lay-pack{padding-left:36px;}',
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*:hover{background:#f8f9fb;color:#2c3e50;box-shadow:none;transform:none;}',
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list svg{width:16px;height:16px;flex:0 0 16px;}',
       'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.delete-client-btn,details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.hdlv2-delete-client-btn{color:#dc2626;}',

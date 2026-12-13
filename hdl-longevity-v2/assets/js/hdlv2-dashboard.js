@@ -760,13 +760,14 @@
       + formField('clinic_name', 'Practice / Clinic Name <span style="color:#888;font-weight:400;">(optional — shown on consultation notes)</span>', 'text', c.clinic_name || '')
       // Logo upload area — uses <label> wrapping file input for reliable native click
       + '<div style="margin-bottom:10px;">'
-      + '<span style="display:block;font-size:12px;color:#2c3e50;margin-bottom:3px;font-weight:500;">Your Logo <span style="color:#888;font-weight:400;">(JPG, PNG, GIF, WebP — up to 5MB)</span></span>'
+      + '<span id="hdlv2-logo-heading" style="display:block;font-size:12px;color:#2c3e50;margin-bottom:3px;font-weight:500;">Your Logo <span style="color:#888;font-weight:400;">(JPG, PNG, GIF, WebP — up to 5MB)</span></span>'
       + '<div id="hdlv2-logo-dropzone" style="display:block;border:2px dashed #e4e6ea;border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:#fafbfc;transition:border-color 0.2s;position:relative;">'
       + '<div id="hdlv2-logo-preview" style="margin:0 auto 8px;width:60px;height:60px;border-radius:8px;background:#f8f9fb;display:flex;align-items:center;justify-content:center;overflow:hidden;">'
       + (c.logo_url ? '<img src="' + escAttr(c.logo_url) + '" style="max-width:100%;max-height:100%;object-fit:contain;">' : '<span style="font-size:24px;color:#888;">+</span>')
       + '</div>'
       + '<div id="hdlv2-logo-label" style="font-size:12px;color:#888;">' + (c.logo_url ? 'Click to change' : 'Click to upload your logo') + '</div>'
-      + '<input type="file" id="hdlv2-logo-file" accept="image/jpeg,image/png,image/gif,image/webp" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;top:0;left:0;">'
+      // the field's spoken name is the two lines a sighted person reads beside it (Addendum 3, CT1)
+      + '<input type="file" id="hdlv2-logo-file" aria-labelledby="hdlv2-logo-heading hdlv2-logo-label" accept="image/jpeg,image/png,image/gif,image/webp" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;top:0;left:0;">'
       + '</div>'
       // v0.29.4 — guidance for best print rendering on the Final Report cover
       + '<p style="font-size:11px;color:#888;margin:6px 0 0;line-height:1.4;">Tip: horizontal logo, transparent PNG, at least 1200&thinsp;px wide for sharp print.</p>'
@@ -1299,7 +1300,7 @@
     fetch(CFG.ajax_url, { method: 'POST', body: data })
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        btn.disabled = false; btn.textContent = 'Save Configuration';
+        btn.disabled = false; btn.textContent = 'Save Settings';
         if (res.success) {
           status.textContent = 'Saved!'; status.style.color = S.green; status.style.display = 'inline';
           setTimeout(function () { status.style.display = 'none'; }, 3000);
@@ -1309,7 +1310,7 @@
           status.textContent = 'Error: ' + (res.data || 'Save failed'); status.style.color = S.red; status.style.display = 'inline';
         }
       })
-      .catch(function () { btn.disabled = false; btn.textContent = 'Save Configuration'; status.textContent = 'Network error'; status.style.color = S.red; status.style.display = 'inline'; });
+      .catch(function () { btn.disabled = false; btn.textContent = 'Save Settings'; status.textContent = 'Network error'; status.style.color = S.red; status.style.display = 'inline'; });
   }
 
   function copyEmbed() { copyToClipboard('hdlv2-embed-code', 'hdlv2-copy-embed'); }

@@ -626,5 +626,20 @@ const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
     && /\.hdlv2-lay-menu-list>\*:focus-visible[^{]*\{outline:2px solid #3d8da0/.test(layCss) && /\.hdlv2-aq-check:focus-visible \{ outline:2px solid #3d8da0/.test(take(now, 'injectStyles')));
 }
 
+{
+  // Addendum 3, the planner's fix rows of 2026-12-13 (planner-gate.md, last section)
+  const lay = take(now, 'layoutRow');
+  check('M1 "⋯" items in plan 100\'s order: "Grant family pack" goes in before "Remove from your list", its word lined up with the others (no picture, so the picture\'s room is kept)',
+    /var del = list\.querySelector\('\.delete-client-btn, \.hdlv2-delete-client-btn'\)/.test(lay) && /insertAdjacentHTML\('beforebegin'/.test(lay)
+    && /details\.hdlv2-lay-menu>\.hdlv2-lay-menu-list>\.hdlv2-lay-pack\{padding-left:36px;\}/.test(layCss)
+    && layCss.indexOf('.hdlv2-lay-pack{padding-left') > layCss.indexOf("details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*{"));
+  const cfg = take(dashNow, 'configTabContent');
+  const ids = (/<input type="file" id="hdlv2-logo-file" aria-labelledby="([^"]+)"/.exec(cfg) || [])[1] || '';
+  check('CT1 Client Tools\' logo field has a spoken name: it points at the visible "Your Logo" line and its "Click to upload" line (' + (ids || 'none') + ')',
+    ids.split(' ').length === 2 && ids.split(' ').every((id) => new RegExp('id="' + id + '"').test(cfg)) && /id="hdlv2-logo-heading"[^>]*>Your Logo /.test(cfg));
+  check('CT2 after a save, good or failed, the button reads "Save Settings" again (today\'s own word; "Save Configuration" nowhere)',
+    !/Save Configuration/.test(dashNow) && (take(dashNow, 'saveConfig').match(/btn\.textContent = 'Save Settings'/g) || []).length >= 2);
+}
+
 console.log(`\nPASS=${pass} FAIL=${fail}`);
 process.exit(fail ? 1 : 0);
