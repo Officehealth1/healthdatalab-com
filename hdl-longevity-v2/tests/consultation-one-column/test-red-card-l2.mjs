@@ -9,7 +9,9 @@
  *   L2.4 two red flags: two rows.
  *   L2.5 "RED FLAG" said once: with a short sentence the card marks itself (has-line) and the stylesheet hides the rows'
  *        own heading; without one the heading shows.
- *   L2.6 the top link: "1 red flag" for one row with its sentence, the count of rows otherwise; hidden with none.
+ *   L2.6 the top link (plan 101 L3b): sentence and rows, "Red flags" with no number; rows only, their number; the sentence
+ *        only, "1 red flag"; shown in each of those, hidden with none. L3a: the sentence and the link readable (4.5:1 or more),
+ *        at rest and under the pointer.
  *   L2.7 the hide switch on: no card, no link (drawsFlags guards both).
  *   L2.8 the sentence keeps its red box inside the card (the stylesheet no longer turns it dark), the lines sit close,
  *        no bar beside anything; flagRows is called only on the one-box path.
@@ -79,11 +81,11 @@ ok(el('hdlv2-oc-flagchip').textContent === 'Red flags' && !el('hdlv2-oc-flagchip
 show(two, '<p class="hdlv2-liveq-flag">x</p>');
 ok(el('hdlv2-oc-flagchip').textContent === 'Red flags', 'L2.6b (L3b) two rows and a sentence: "Red flags"');
 show(r, '');
-ok(el('hdlv2-oc-flagchip').textContent === '1 red flag', 'L2.6b2 (L3b) one row only: "1 red flag"');
+ok(el('hdlv2-oc-flagchip').textContent === '1 red flag' && !el('hdlv2-oc-flagchip').hidden, 'L2.6b2 (L3b) one row only: "1 red flag", shown');
 show(two, '');
-ok(el('hdlv2-oc-flagchip').textContent === '2 red flags', 'L2.6b3 (L3b) two rows only: "2 red flags"');
+ok(el('hdlv2-oc-flagchip').textContent === '2 red flags' && !el('hdlv2-oc-flagchip').hidden, 'L2.6b3 (L3b) two rows only: "2 red flags", shown');
 show('', '<p class="hdlv2-liveq-flag">x</p>');
-ok(el('hdlv2-oc-flagchip').textContent === '1 red flag', 'L2.6c a sentence alone: "1 red flag"');
+ok(el('hdlv2-oc-flagchip').textContent === '1 red flag' && !el('hdlv2-oc-flagchip').hidden, 'L2.6c a sentence alone: "1 red flag", shown');
 const box = show('', '');
 ok(el('hdlv2-oc-flagchip').hidden && box.hidden, 'L2.6d nothing: no link, no card');
 ok(one.includes('href="#hdlv2-flags"') && one.includes('id="hdlv2-flags"') && one.includes('tabindex="-1"'), 'L2.6e the link points at the card, which can take the focus');
@@ -110,6 +112,8 @@ const chipBody = rule('\n.hdlv2-oc-flagchip'); // its own rule (line start), not
 ok(sentFg && sentBg && ratio(sentFg, sentBg) >= 4.5, 'L3a the short sentence: ' + sentFg + ' on ' + sentBg + ' is ' + (sentFg && sentBg ? ratio(sentFg, sentBg).toFixed(2) : '?') + ':1, at least 4.5:1');
 ok(pick(chipBody, 'color') && pick(chipBody, 'background') && ratio(pick(chipBody, 'color'), pick(chipBody, 'background')) >= 4.5, 'L3a the top red-flag link: ' + pick(chipBody, 'color') + ' on ' + pick(chipBody, 'background') + ', at least 4.5:1');
 ok(/#fecaca/.test(chipBody) && /#fecaca/.test(rule('.hdlv2-liveq-flag')), 'L3a borders as now (#fecaca)');
+const hoverBg = pick(rule('\n.hdlv2-oc-flagchip:hover'), 'background') || pick(chipBody, 'background');
+ok(ratio(pick(chipBody, 'color'), hoverBg) >= 4.5, 'L3a the link under the pointer stays readable: ' + pick(chipBody, 'color') + ' on ' + hoverBg);
 ok(!/border-left/.test(fn('flagRows')) && !/hdlv2-oc-flags[^{]*\{[^}]*border-left/.test(css), 'L2.8c no bar beside anything');
 ok(count(js, 'flagRows(') === 2 && /if \(CFG\.live_listen\) \{[\s\S]{0,400}flagRows\(f\.flags\)/.test(js), 'L2.8d flagRows is called once, on the one-box path only');
 

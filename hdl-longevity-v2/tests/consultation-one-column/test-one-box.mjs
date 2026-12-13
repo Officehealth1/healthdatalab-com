@@ -147,7 +147,7 @@ el('hdlv2-flags'); el('hdlv2-flags-rows', '<div class="hdlv2-flag-row">a</div><d
 run('showFlags()');
 ok(reg['hdlv2-flags'].hidden === false && reg['hdlv2-oc-flagchip'].hidden === false && reg['hdlv2-oc-flagchip'].textContent === 'Red flags', 'O7.1 two rows and a line: "Red flags", no number (plan 101 L3b: two model calls, one or two concerns), the card on show');
 reg['hdlv2-flags-rows'].innerHTML = ''; reg['hdlv2-flags-line'].innerHTML = '<p>line</p>'; run('showFlags()');
-ok(reg['hdlv2-oc-flagchip'].textContent === '1 red flag', 'O7.2 one: "1 red flag"');
+ok(reg['hdlv2-oc-flagchip'].textContent === '1 red flag' && reg['hdlv2-oc-flagchip'].hidden === false, 'O7.2 a line only: "1 red flag", shown');
 reg['hdlv2-flags-line'].innerHTML = ''; run('showFlags()');
 ok(reg['hdlv2-flags'].hidden === true && reg['hdlv2-oc-flagchip'].hidden === true, 'O7.3 nothing: the card and the link hide');
 

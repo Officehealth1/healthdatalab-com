@@ -1225,7 +1225,7 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-go { margin-left: auto; border: 1px solid #e4e6ea; background: #fff; color: #2c3e50; }
 .hdlv2-oc-go:hover { background: #f8f9fb; }
 .hdlv2-oc-flagchip { border: 1px solid #fecaca; background: #fff; color: #dc2626; } /* plan 101 L3a: white, 4.83:1 (on #fef2f2 it was 4.41:1) */
-.hdlv2-oc-flagchip:hover { background: #fef2f2; }
+.hdlv2-oc-flagchip:hover { background: #fff; border-color: #dc2626; color: #dc2626; } /* L3a: hover by its border; the words stay 4.83:1, above the theme's a:hover */
 .hdlv2-oc-flagchip[hidden] { display: none; }
 .hdlv2-oc-toc { padding-top: 14px; padding-bottom: 14px; }
 .hdlv2-oc-toc ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
