@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consultation screen: a page to look at (nothing is sent)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap">
+<link rel="stylesheet" href="../../assets/css/hdlv2-loading.css">
+<link rel="stylesheet" href="../../assets/css/hdlv2-draft-report.css">
+<link rel="stylesheet" href="../../assets/css/hdlv2-consultation.css">
+<!-- the site theme's own global box rule: the report's width counts on it -->
+<style>*,*::before,*::after{box-sizing:border-box;}body{margin:0;padding:24px 0;background:#fff;}</style>
+</head>
+<body class="hdlv2-wide-page">
+<!--
+  Plan 17. The REAL consultation script and stylesheet, with every request answered on this page: no server,
+  no client, no AI call. "Listen" uses the real listening script, so it asks for the microphone; its pieces
+  are answered here with made-up sentences. The one outside picture is the report's gauge, drawn by the chart
+  service the product uses, from the made-up number. Serve hdl-longevity-v2/ over http and open
+    tests/consultation-one-column/harness.html?progress_id=10
+  Query: listen=0 (the listen switch off) · questions=0 · health=0 · final=1 (a client whose report is made)
+         redflags_hidden=1 (plan 92 Addendum 8, Story 9: the page draws no red-flag data)
+         analysis=1 (an analysis is already stored when the page opens)
+  A test drives it through window.__H: calls (every request), said, questions, analyses (the answers, in
+  turn; the last one repeats), fail (a path part → that request answers 500), drop (a path part → that request
+  never answers: the connection dropped, as the browser says it).
+  final=1 is a consultation whose report is made: its transcript and its organised summary are stored.
+-->
+<h1 class="hdlv2-consultation-page-title">Consultation</h1>
+<div id="hdlv2-consultation" class="hdlv2-consultation-root"></div>
+<script>
+(function () {
+  var Q = new URLSearchParams(location.search);
+  var on = function (k) { return Q.get(k) !== '0'; };
+  var API = 'https://harness.invalid/wp-json/hdl-v2/v1';
+  window.hdlv2_consult = Object.assign(
+    { api_base: API + '/consultation', list_url: API + '/consultations/list', clients_url: '#', nonce: 'harness' },
+    on('health') ? { health_analysis: 1 } : {},
+    on('questions') ? { live_questions: 1 } : {},
+    on('questions') && on('listen') ? { live_listen: 1, listen_url: API + '/audio/listen-piece' } : {},
+    on('questions') && on('listen') && Q.get('redflags_hidden') === '1' ? { redflags_hidden: 1 } : {}
+  );
+  window.HDLV2_DRAFT_REPORT = { rest_url: API + '/reports/draft', nonce: 'harness' };
+
+  var FLAG = '<p>RED FLAG<br>- What: A tight chest twice last week when walking uphill, easing with rest.<br>- Why: Chest tightness on effort can be a sign of reduced blood flow to the heart and should not be put down to fitness.<br>- When: Same day<br>- Who: GP, or urgent care if it returns at rest.<br>- How: Say plainly that this needs a doctor today, and ask her to stop the hill walk until she has been seen.</p>';
+  var REST = '<p>1. Bottom line<br>Afternoon tiredness for six months with broken sleep. The leading explanation is <strong>short, interrupted sleep on top of blood sugar that swings after lunch.</strong></p>'
+    + '<p>2. Do first<br>- Ask what lunch holds and when it is eaten: the slump follows it.<br>- Agree one fixed wake time for two weeks: it steadies the 3 am waking.<br>- Book the GP visit for the chest (needs a doctor).</p>';
+  var block = function (html, n) { return { analysis_html: html, written: '28 Nov 2026, 10:0' + n, note: 'Ada, thank you for talking this through. Version ' + n + '.', approved: '', success: true, note_written: true }; };
+  var five = function (tag) { return ['What does lunch usually hold, and when do you eat it?', 'When you wake at three, what goes through your mind?', 'Which stairs do you meet in a normal day?', 'How many coffees after midday?', 'Who helps you with your father at the weekend?'].map(function (q) { return { question: q + tag, why: 'said in the consultation' }; }); };
+  var H = window.__H = {
+    calls: [],
+    said: ['I have been feeling tired most afternoons, usually around three o\'clock, for about six months now.',
+      'I sleep about six hours. I wake at three in the morning and lie awake for an hour.',
+      'Last week I had a tight chest twice when I walked up the hill to work. It went after I stopped.',
+      'My knees are stiff on the stairs and I drink three coffees a day.'],
+    questions: [{ questions: five(''), red_flag: 'A tight chest twice last week on walking uphill. Suggest she contacts her GP today.', nothing: false },
+      { questions: five(' (2)'), red_flag: '', nothing: false }],
+    analyses: [block(FLAG + REST, 1), block('<p>Red flags: none identified.</p>' + REST.replace('six months', 'six months, second reading'), 2)],
+    fail: {},
+    drop: {}
+  };
+  var turn = function (list, n) { return list[Math.min(n, list.length - 1)]; };
+  var count = function (part) { return H.calls.filter(function (c) { return c.url.indexOf(part) >= 0; }).length; };
+
+  var ORGANISED = { health_summary: 'Tired most afternoons for six months; sleeps about six hours and wakes at three.', health_history: 'Type 2 diabetes for four years.',
+    recommendations: [{ text: 'Keep one wake time for two weeks.', category: 'Sleep', priority: 'High', frequency: 'Daily' },
+      { text: 'Walk ten minutes after lunch.', category: 'Exercise', priority: 'Medium', frequency: 'Daily' }], follow_up_actions: ['See the GP about the tight chest.'], additional_notes: '' };
+  var LINK = new Array(65).join('0'); // the report renderer wants 64 hex characters; made up
+  var DATA = {
+    client_name: 'Ada Example', token: LINK, ff_milestone_preview: false,
+    stage1_data: { q1_age: 52, q1_sex: 'female' }, stage3_data: {}, addenda: [], pre_consult_summary_at: '2026-11-28 09:30:00',
+    pre_consult_summary: { health_summary: 'Ada is 52 and ageing a little faster than the calendar. Sleep and afternoon energy are her own first concerns.',
+      health_history: 'Type 2 diabetes for four years. Father diagnosed with Parkinson\'s last year.',
+      recommendations: [{ text: 'Ask about the afternoon slump and what lunch holds.', category: 'Diet', priority: 'High', frequency: 'Daily' }],
+      follow_up_actions: ['Check when she last saw her GP.'], additional_notes: '' },
+    final_report: Q.get('final') === '1' ? { id: 7, generated_at: '2026-11-28 10:00:00' } : null,
+    health_analysis: Q.get('analysis') === '1' ? block(FLAG + REST, 0) : { analysis_html: '', written: '', note: '', approved: '' },
+    consultation: Q.get('final') === '1'
+      ? { id: 3, raw_notes: H.said.join('\n\n'), typed_notes: H.said.join('\n\n'), ai_organised_notes: ORGANISED, health_data_changes: [], staged_milestones: null }
+      : { id: 3, raw_notes: '', typed_notes: '', ai_organised_notes: null, health_data_changes: [], staged_milestones: null }
+  };
+
+  var real = window.fetch.bind(window);
+  var json = function (status, body) { return Promise.resolve({ ok: status < 400, status: status, json: function () { return Promise.resolve(body); } }); };
+  window.fetch = function (url, opts) {
+    url = String(url);
+    if (url.indexOf(API) !== 0) return real(url, opts);
+    var path = url.slice(API.length).split('?')[0], body = {};
+    try { body = opts && typeof opts.body === 'string' ? JSON.parse(opts.body) : {}; } catch (e) {}
+    var seen = count(path);
+    H.calls.push({ url: path, method: (opts && opts.method) || 'GET', body: body });
+    for (var part in H.fail) if (H.fail[part] && path.indexOf(part) >= 0) return json(500, { code: 'harness_refused', message: 'The harness refused this request.' });
+    for (var gone in H.drop) if (H.drop[gone] && path.indexOf(gone) >= 0) return Promise.reject(new TypeError('Failed to fetch'));
+    if (path === '/reports/draft') return real('draft-fixture.json');
+    if (path === '/consultation/10') return json(200, DATA);
+    if (path === '/audio/listen-piece') return json(200, { seq: Number(opts.body && opts.body.get ? opts.body.get('seq') : seen + 1), text: H.said[seen % H.said.length] });
+    if (path.indexOf('/consultation/live-questions') === 0) return json(200, turn(H.questions, count('/consultation/live-questions') - 1));
+    if (path === '/consultation/health-analysis') return new Promise(function (res) { setTimeout(function () { res(json(200, turn(H.analyses, seen))); }, 600); });
+    if (path === '/consultation/health-note') return json(200, { success: true, note: body.note || '', approved: body.approve ? '28 Nov 2026' : '' });
+    if (path === '/consultation/organise') return json(200, { success: true, ai_organised_notes: ORGANISED });
+    if (path === '/consultation/remove-recommendation') return json(200, { success: true, ai_organised_notes: Object.assign({}, ORGANISED, { recommendations: ORGANISED.recommendations.filter(function (r, i) { return i !== body.index; }) }) });
+    return json(200, { success: true });
+  };
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
+<script src="../../assets/js/hdl-trajectory-chart-hero.js"></script>
+<script src="../../assets/js/hdlv2-loading.js"></script>
+<script src="../../assets/js/hdlv2-draft-report.js"></script>
+<script src="../../assets/js/hdlv2-speedometer.js"></script>
+<script src="../../assets/js/hdlv2-audio-component.js"></script>
+<script src="../../assets/js/hdlv2-ui-modal.js"></script>
+<script src="../../assets/js/hdlv2-live-listen.js"></script>
+<script src="../../assets/js/hdlv2-consultation.js"></script>
+</body>
+</html>

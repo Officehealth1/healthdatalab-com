@@ -23,9 +23,12 @@ const ok = (c, l) => { c ? PASS++ : FAIL++; console.log((c ? '  PASS  ' : '  FAI
 const js = fs.readFileSync(new URL('../../assets/js/hdlv2-consultation.js', import.meta.url), 'utf8');
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
-const NAMES = ['healthStatus', 'healthPanel', 'mountHealth', 'focusHealth', 'writeHealth', 'readBackHealth', 'askWriteAgain', 'saveHealthNote'];
+// plan 92 Addendum 8: the panel's button words (healthWord, healthButton), its press (analyzeNow) and the box's paint
+// (paintBox: nothing in the two columns) are their own functions now
+// plan 92 Addendum 9: what was typed in the note goes back after a redraw (keepNote; nothing in the two columns)
+const NAMES = ['healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'mountHealth', 'focusHealth', 'analyzeNow', 'noteChanged', 'paintBox', 'writeHealth', 'readBackHealth', 'askWriteAgain', 'saveHealthNote', 'keepNote'];
 const line = (head) => cut(head, '\n');
-const SRC = [line('  function esc('), line('  var health = '), ...NAMES.map(fn)].join('\n');
+const SRC = [line('  function esc('), line('  var health = '), line('  var boxView = '), line('  var healthWriting = '), line('  var healthFailed = '), ...NAMES.map(fn)].join('\n');
 ok(NAMES.every((n) => fn(n) !== '') && line('  var health = ') !== '', 'the panel functions are top-level in the consultation script');
 
 const unesc = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
