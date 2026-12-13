@@ -32,8 +32,12 @@ class HDLV2_Live_Listen {
                                  // answers can only be too high, never too low; the answer corrects it
     const TIMEOUT     = 15;      // seconds; a piece must come back while the talk goes on, so not the queue
     const DAY_MINUTES = 600;     // minutes of sound a UTC day for the whole site
-    const KEYTERMS    = 50;      // Deepgram: "focus on the most important 20-50 terms" (500 tokens at most)
-    const KEYTERM_LEN = 40;      // characters of each
+    // Deepgram refuses a request whose hint words pass 500 tokens in all (its keyterm page, read 2026-12-13) and its
+    // tokenizer is not public: 25 terms and 600 characters (about 300 tokens at two characters a token) stay well
+    // under; a refusal for them is asked once more without hint words (rest_piece), so a wrong guess loses no speech.
+    const KEYTERMS      = 25;    // terms at most
+    const KEYTERM_CHARS = 600;   // characters of all terms together
+    const KEYTERM_LEN   = 40;    // characters of each
     const SEQ_MAX     = 100000;
     // What finfo may call a recorder's piece: WebM and Ogg from Chrome and Firefox, MP4 from Safari.
     const TYPES = array( 'audio/webm' => 'audio/webm', 'video/webm' => 'audio/webm', 'audio/ogg' => 'audio/ogg', 'audio/mp4' => 'audio/mp4', 'video/mp4' => 'audio/mp4', 'audio/x-m4a' => 'audio/mp4' );
@@ -107,13 +111,19 @@ class HDLV2_Live_Listen {
             }
         }
         $terms = array();
+        $chars = 0;
         foreach ( array_merge( $singles, $phrases, $loose ) as $t ) {
             $t = trim( mb_substr( $t, 0, self::KEYTERM_LEN ) );
-            if ( mb_strlen( $t ) >= 3 && ! isset( $terms[ mb_strtolower( $t ) ] ) ) {
-                $terms[ mb_strtolower( $t ) ] = $t;
+            if ( mb_strlen( $t ) < 3 || isset( $terms[ mb_strtolower( $t ) ] ) ) {
+                continue;
             }
+            if ( count( $terms ) >= self::KEYTERMS || $chars + mb_strlen( $t ) > self::KEYTERM_CHARS ) {
+                break; // the list is in order of worth: what does not fit is the least useful
+            }
+            $terms[ mb_strtolower( $t ) ] = $t;
+            $chars += mb_strlen( $t );
         }
-        return array_slice( array_values( $terms ), 0, self::KEYTERMS );
+        return array_values( $terms );
     }
 
     /**
@@ -163,11 +173,18 @@ class HDLV2_Live_Listen {
         // Deepgram reports, silent pieces included; a failed call keeps the estimate (it may have been billed).
         $est = $bytes / self::EST_BPS;
         set_transient( self::day_key(), $day + $est, 2 * DAY_IN_SECONDS );
-        $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], array(
+        $opts = array(
             'mime'     => $mime,
             'timeout'  => self::TIMEOUT,
             'keyterms' => self::keyterms( $progress ),
-        ) );
+        );
+        $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], $opts );
+        if ( is_wp_error( $out ) && 400 === (int) ( $out->get_error_data()['status'] ?? 0 ) && false !== stripos( $out->get_error_message(), 'keyterm' ) ) {
+            // Deepgram refused the hint words, not the sound: the same piece once more without them (counted once above).
+            self::log( $consult, $bytes, 0, 0, 'keyterms_refused' );
+            unset( $opts['keyterms'] );
+            $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], $opts );
+        }
         if ( is_wp_error( $out ) && 'empty_transcript' === $out->get_error_code() ) {
             // A piece with no speech is not a failure.
             $out = array( 'transcript' => '', 'duration_sec' => $out->get_error_data()['duration_sec'] ?? null );
