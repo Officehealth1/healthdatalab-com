@@ -14,7 +14,10 @@
  *      log line) gives the same answer for one route in lowercase, capitals and mixed case;
  *      routes outside the V2 namespace stay untouched in every case;
  *  (c) Story 2 — a lowercase call writes the same two buckets and the same four headers as
- *      before, and the request itself is never changed (the handler sees what was sent).
+ *      before, and the request itself is never changed (the handler sees what was sent);
+ *  (h) fix row H1 — WordPress runs the GET handler for a HEAD request (class-wp-rest-server.php,
+ *      "Fallback to GET method if no HEAD method is registered"), so a HEAD is counted as that GET:
+ *      same tier, same bucket, same refusal point, in any letter case.
  *
  * Run:  php tests/rate-limit-case/test-rate-limit-case.php   (exit 0/1)
  */
@@ -223,6 +226,38 @@ foreach ( array( '/hdl/v1/consumer-provision', '/wp/v2/users' ) as $route ) {
     }
 }
 ok( '(B6) non-V2 routes in three cases: pass, no headers, no bucket', array( 'pass/0/0' ) === array_values( array_unique( $seen ) ), json_encode( $seen ) );
+
+// ═══ (h) fix row H1 — a HEAD request is counted as the GET it runs ═══
+
+// H1 read tier, token caller: GET and HEAD (and HEAD in capitals) share one bucket of 200.
+reset_world();
+list( $a, $b, $last ) = drive( 'HEAD', array( '/hdl-v2/v1/form/load', '/HDL-V2/V1/FORM/LOAD' ), 150, $link );
+list( $a2, $b2, $last ) = drive( 'GET', array( '/hdl-v2/v1/form/load' ), 51, $link );
+ok( '(H1a) read: 150 HEAD + 50 GET allowed, the next GET refused', 150 === $a && 0 === $b && 50 === $a2 && 1 === $b2, "head=$a/$b get=$a2/$b2" );
+ok( '(H1b) read: one token bucket carries all 201', 201 === bucket_count( array( 'read', 'token', $link ) ), 'count=' . bucket_count( array( 'read', 'token', $link ) ) );
+
+// H2 ai-burn GET route (the paid PDF notes): HEAD gets the same 8 an hour.
+reset_world();
+list( $a, $b, $last ) = drive( 'HEAD', array( '/hdl-v2/v1/flight-notes/pdf' ), 9, $link );
+ok( '(H2) ai-burn GET route: 8 HEAD allowed, the 9th refused on tier ai-burn', 8 === $a && 1 === $b && 'ai-burn' === ( $last->get_data()['tier'] ?? '' ), "allowed=$a blocked=$b" );
+
+// H3 the practitioner roster: a HEAD lands in the prac-read budget, as its GET does.
+reset_world( 122, array( 'um_practitioner' ) );
+call( 'HEAD', '/hdl-v2/v1/dashboard/clients' );
+call( 'head', '/HDL-V2/V1/DASHBOARD/CLIENTS' );
+ok( '(H3) roster HEAD (any case): prac-read bucket 2, consumer read bucket 0', 2 === bucket_count( array( 'prac-read', 'user', 122 ) ) && 0 === bucket_count( array( 'read', 'user', 122 ) ), 'prac=' . bucket_count( array( 'prac-read', 'user', 122 ) ) . ' read=' . bucket_count( array( 'read', 'user', 122 ) ) );
+
+// H4 HEAD and GET give the same tier and headers on every GET route of the policy sample, and on a POST-only route.
+$seen = array();
+foreach ( array( '/hdl-v2/v1/form/load', '/hdl-v2/v1/rate-limit/status', '/hdl-v2/v1/dashboard/version', '/hdl-v2/v1/widget/public-config', '/hdl-v2/v1/audio/extract' ) as $route ) {
+    foreach ( array( 'GET', 'HEAD' ) as $m ) {
+        reset_world();
+        list( , $resp ) = call( $m, $route, $route === '/hdl-v2/v1/form/load' ? $link : null );
+        $seen[ $route ][ $m ] = tier_of( $resp ) . '/' . ( $resp->headers['X-RateLimit-Limit'] ?? '-' );
+    }
+}
+$same = array_filter( $seen, function ( $p ) { return $p['GET'] === $p['HEAD']; } );
+ok( '(H4) HEAD answers as GET on five routes (read, read, bypass, bypass, POST-only)', count( $same ) === count( $seen ), json_encode( $seen ) );
 
 // ═══ (c) Story 2 — a lowercase call is today's ═══
 
