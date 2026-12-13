@@ -33,15 +33,15 @@ class HDLV2_Client_Status {
     );
 
     const COLORS = array(
-        'not_started'          => '#94a3b8',
-        'low_data'             => '#f59e0b',
+        'not_started'          => '#888',
+        'low_data'             => '#d97706',
         'awaiting_why_release' => '#d97706',
-        'stage3_in_progress'   => '#0ea5e9',
+        'stage3_in_progress'   => '#3b82f6',
         'awaiting_consult'     => '#3b82f6',
         'active'               => '#10b981',
         'progress_normal'      => '#10b981',
         'needs_attention'      => '#dc2626',
-        'inactive'             => '#6b7280',
+        'inactive'             => '#888',
     );
 
     private static $instance = null;
@@ -283,6 +283,18 @@ class HDLV2_Client_Status {
                 // resendable, so we deliberately do NOT use the _including_deleted
                 // variant the delete route needs.
                 return HDLV2_Compatibility::practitioner_owns_client( get_current_user_id(), $client_id );
+            },
+        ) );
+
+        // v0.49.21 (plan 81, S3) — "Mark as handled" on the record's red-flag panel. Signed in
+        // (REST cookie + nonce), a practitioner, and the owner of this record (or an administrator,
+        // the same rule as reading the record). Does nothing while hdlv2_ff_flag_handled is off.
+        register_rest_route( 'hdl-v2/v1', '/dashboard/client-record/(?P<progress_id>\d+)/flags-handled', array(
+            'methods'  => 'POST',
+            'callback' => array( $this, 'rest_mark_flags_handled' ),
+            'permission_callback' => function ( $req ) {
+                $uid = get_current_user_id();
+                return HDLV2_Compatibility::is_practitioner( $uid ) && HDLV2_Client_Status::practitioner_owns_progress( $req['progress_id'], $uid );
             },
         ) );
 
@@ -714,7 +726,14 @@ class HDLV2_Client_Status {
             'final'             => $stage_final,
             'flags'             => json_decode( (string) $progress->flags, true ) ?: array(),
             'flags_scan_status' => (string) $progress->flags_scan_status,
+            'flags_handled_on'  => class_exists( 'HDLV2_Flags_Store' ) && HDLV2_Flags_Store::handled_enabled(),
         ) );
+    }
+
+    /** v0.49.21 (plan 81, S3) — POST body: note, signatures (the open flags on the practitioner's screen). */
+    public function rest_mark_flags_handled( $request ) {
+        $res = HDLV2_Flags_Store::mark_handled( absint( $request['progress_id'] ), get_current_user_id(), $request->get_param( 'note' ), $request->get_param( 'signatures' ) );
+        return is_wp_error( $res ) ? $res : rest_ensure_response( $res );
     }
 
     /**
@@ -935,7 +954,8 @@ class HDLV2_Client_Status {
         }
 
         // A medical red flag outranks workflow state — surface it immediately.
-        if ( ! empty( $progress->has_flags ) ) {
+        // v0.49.21 (plan 81) — until it is marked handled (hdlv2_ff_flag_handled); one helper decides.
+        if ( class_exists( 'HDLV2_Flags_Store' ) ? HDLV2_Flags_Store::has_open_flag( $progress ) : ! empty( $progress->has_flags ) ) {
             return self::build_result( self::NEEDS_ATTENTION, array( 'Red flag detected in assessment' ) );
         }
 
@@ -1036,7 +1056,7 @@ class HDLV2_Client_Status {
             'label'   => self::STAGE3_IN_PROGRESS === $status
                 ? HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' form in progress'
                 : ( self::LABELS[ $status ] ?? $status ),
-            'color'   => self::COLORS[ $status ] ?? '#94a3b8',
+            'color'   => self::COLORS[ $status ] ?? '#888',
             'reasons' => $reasons,
         );
     }

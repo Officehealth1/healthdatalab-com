@@ -75,6 +75,7 @@ let fns;
 try {
   const code = [
     extract('esc'),
+    extract('attrEsc'), // plan 87: attribute values use attrEsc
     extractVar('HDLV2_ICONS'),
     extract('iconSVG'),
     extract('iconNameForButton'),

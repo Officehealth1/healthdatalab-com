@@ -38,7 +38,7 @@
     if (!anchor) return;
     var banner = document.createElement('div');
     banner.id = 'hdlv2-cta-missing-banner';
-    banner.style.cssText = 'background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:12px 16px;margin:16px auto;font-size:13px;line-height:1.5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1080px;';
+    banner.style.cssText = 'background:#fffbeb;border:1px solid #fde68a;color:#2c3e50;border-radius:10px;padding:12px 16px;margin:16px auto;font-size:13px;line-height:1.5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1080px;';
     banner.innerHTML =
       '<span style="font-size:18px;line-height:1;">&#9888;</span>'
       + '<span style="flex:1;min-width:200px;"><strong>Your booking link is not set.</strong> Visitors who complete the widget will see no Book-a-Session button on their result page.</span>'
@@ -237,12 +237,12 @@
 
   var S = {
     teal: '#3d8da0',
-    green: '#27ae60',
-    red: '#e74c3c',
-    amber: '#f59e0b',
-    grey: '#999',
+    green: '#3d8da0',
+    red: '#dc2626',
+    amber: '#d97706',
+    grey: '#888',
     btnBase: 'padding:8px 16px;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;font-weight:500;',
-    inputBase: 'width:100%;max-width:400px;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;box-sizing:border-box;'
+    inputBase: 'width:100%;max-width:400px;padding:8px 10px;border:1px solid #e4e6ea;border-radius:6px;font-size:13px;box-sizing:border-box;'
   };
 
   // Tab structure (v0.35.1 — Phase O revised, per Quim 2026-05-07):
@@ -338,7 +338,7 @@
     }
     var tabBar = document.createElement('div');
     tabBar.id = 'hdlv2-popup-tabs';
-    tabBar.style.cssText = 'display:flex;flex-wrap:nowrap;gap:0;border-bottom:2px solid #eee;margin:0 0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;';
+    tabBar.style.cssText = 'display:flex;flex-wrap:nowrap;gap:0;border-bottom:2px solid #e4e6ea;margin:0 0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;';
     header.after(tabBar);
 
     // 5. Create all five panels — each stays in DOM, only one visible at a time.
@@ -437,9 +437,9 @@
         if (logoLabel) logoLabel.textContent = 'Click to change';
         if (dropzone) dropzone.style.borderColor = S.teal;
       } else {
-        prev.innerHTML = '<span style="font-size:24px;color:#ccc;">+</span>';
+        prev.innerHTML = '<span style="font-size:24px;color:#888;">+</span>';
         if (logoLabel) logoLabel.textContent = 'Click to upload your logo';
-        if (dropzone) dropzone.style.borderColor = '#ddd';
+        if (dropzone) dropzone.style.borderColor = '#e4e6ea';
       }
     }
 
@@ -459,7 +459,7 @@
     if (fileInput) fileInput.addEventListener('change', function () {
       var file = fileInput.files[0];
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) { alert('Logo must be under 5MB.'); fileInput.value = ''; return; }
+      if (file.size > 5 * 1024 * 1024) { notify('Logo must be under 5MB.'); fileInput.value = ''; return; }
 
       if (logoLabel) logoLabel.textContent = 'Uploading...';
       if (dropzone) dropzone.style.pointerEvents = 'none';
@@ -487,7 +487,7 @@
             updatePreview();
           } else {
             var msg = (typeof res.data === 'string') ? res.data : 'Upload failed';
-            alert(msg);
+            notify(msg);
             if (logoLabel) logoLabel.textContent = 'Click to upload your logo';
           }
           fileInput.value = '';
@@ -547,8 +547,8 @@
         var emailVal = (document.getElementById('invite-client-email') || {}).value || '';
         var notesVal = (document.getElementById('invite-client-notes') || {}).value || '';
 
-        if (nameVal.trim().length < 2) { alert('Client name must be at least 2 characters.'); return; }
-        if (!emailVal.trim() || emailVal.indexOf('@') === -1) { alert('Please enter a valid email address.'); return; }
+        if (nameVal.trim().length < 2) { notify('Client name must be at least 2 characters.'); return; }
+        if (!emailVal.trim() || emailVal.indexOf('@') === -1) { notify('Please enter a valid email address.'); return; }
 
         // Show loading
         var loadingEl = document.getElementById('invite-client-loading');
@@ -586,8 +586,7 @@
                 if (closeSuccessBtn) closeSuccessBtn.onclick = function () { successOv.style.display = 'none'; location.reload(); };
                 successOv.querySelectorAll('.invite-client-popup-close').forEach(function (b) { b.onclick = function () { successOv.style.display = 'none'; location.reload(); }; });
               } else {
-                alert('Invite created! Link: ' + res.data.invite_link);
-                location.reload();
+                showInviteLinkBox(res.data.invite_link); // closing it reloads the page, as the old box's OK did
               }
               // Clear form
               if (document.getElementById('invite-client-name')) document.getElementById('invite-client-name').value = '';
@@ -595,13 +594,13 @@
               if (document.getElementById('invite-client-notes')) document.getElementById('invite-client-notes').value = '';
             } else {
               var errMsg = (res.data && res.data.message) ? res.data.message : 'Failed to create invite. Please try again.';
-              alert(errMsg);
+              notify(errMsg);
             }
           })
           .catch(function () {
             if (loadingEl) loadingEl.style.display = 'none';
             v1Form.querySelectorAll('input, textarea, button').forEach(function (el) { el.disabled = false; });
-            alert('Network error. Please try again.');
+            notify('Network error. Please try again.');
           });
       });
     }
@@ -615,7 +614,7 @@
     var style = 'padding:9px 14px;font-size:13px;font-weight:' + (active ? '600' : '500')
       + ';cursor:pointer;border:none;background:none;flex-shrink:0;white-space:nowrap;'
       + 'border-bottom:2px solid ' + (active ? S.teal : 'transparent')
-      + ';color:' + (active ? S.teal : '#666')
+      + ';color:' + (active ? S.teal : '#2c3e50')
       + ';margin-bottom:-2px;transition:color .15s ease,border-bottom-color .15s ease;font-family:inherit;';
     return '<button data-hdlv2-ptab="' + id + '" style="' + style + '">' + label + '</button>';
   }
@@ -668,7 +667,7 @@
         btn.style.fontWeight = '600';
       } else {
         btn.style.borderBottomColor = 'transparent';
-        btn.style.color = '#666';
+        btn.style.color = '#2c3e50';
         btn.style.fontWeight = '500';
       }
     });
@@ -707,7 +706,7 @@
       + '.hdlv2-ws-preview{position:sticky;top:8px;}'
       + '.hdlv2-ws-preview__head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:8px;flex-wrap:wrap;}'
       + '.hdlv2-ws-preview__label{font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:' + S.teal + ';}'
-      + '.hdlv2-ws-preview__demo{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:12px;color:#666;text-decoration:none;}'
+      + '.hdlv2-ws-preview__demo{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:12px;color:#2c3e50;text-decoration:none;}'
       + '.hdlv2-ws-preview__demo:hover{color:' + S.teal + ';}'
       // v0.40.10 — height bumped 520 → 720 so the .hdlw-footer (practitioner
       // logo + name) and the Result page (gauge + stat strip + book CTA +
@@ -716,15 +715,15 @@
       // height is sized to the tallest of the three preview states (Result
       // ≈ 700px). Q1/Q5 use whitespace below — visually equivalent to how
       // the widget breathes inside a host page on a real embed.
-      + '#hdlv2-widget-preview-frame{height:720px;overflow:hidden;background:linear-gradient(180deg,#faf8f5 0%,#fafbfc 100%);}'
+      + '#hdlv2-widget-preview-frame{height:720px;overflow:hidden;background:linear-gradient(180deg,#f8f9fb 0%,#fafbfc 100%);}'
       + '#hdlv2-widget-preview-frame .hdl-rate-widget,'
       + '#hdlv2-widget-preview-frame .hdlw,'
       + '#hdlv2-widget-preview-frame .hdlw-shell{overflow:hidden!important;}'
       + '.hdlv2-ws-preview__caption{font-size:11px;color:#888;line-height:1.5;margin:8px 0 0;font-style:italic;text-align:center;}'
       + '.hdlv2-ws-form{display:flex;flex-direction:column;}'
-      + '.hdlv2-ws-section{font-family:Poppins,Inter,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#004F59;margin:14px 0 12px;padding-bottom:6px;border-bottom:1px solid #eef0f3;}'
+      + '.hdlv2-ws-section{font-family:Poppins,Inter,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#004F59;margin:14px 0 12px;padding-bottom:6px;border-bottom:1px solid #e4e6ea;}'
       + '.hdlv2-ws-section:first-child{margin-top:0;}'
-      + '.hdlv2-ws-form__intro{font-size:13px;color:#666;line-height:1.5;margin:0 0 18px;}'
+      + '.hdlv2-ws-form__intro{font-size:13px;color:#2c3e50;line-height:1.5;margin:0 0 18px;}'
       + '.hdlv2-ws-url-err{font-size:11px;color:#dc2626;line-height:1.5;margin:6px 0 0;display:none;}'
       + '.hdlv2-ws-url-err.is-visible{display:block;}'
       + '#hdlv2-cta_link.is-invalid{border-color:#dc2626!important;background:#fef2f2;}'
@@ -743,8 +742,8 @@
       +     '<span class="hdlv2-ws-preview__label">Live Preview</span>'
       +     '<span id="hdlv2-preview-toggle" style="font-size:11px;color:#888;">'
       +       '<a href="#" data-step="0" style="color:' + S.teal + ';text-decoration:none;font-weight:600;margin:0 6px;">Q1</a>·'
-      +       '<a href="#" data-step="4" style="color:#aaa;text-decoration:none;margin:0 6px;">Q5</a>·'
-      +       '<a href="#" data-step="10" style="color:#aaa;text-decoration:none;margin:0 6px;">Result</a>'
+      +       '<a href="#" data-step="4" style="color:#888;text-decoration:none;margin:0 6px;">Q5</a>·'
+      +       '<a href="#" data-step="10" style="color:#888;text-decoration:none;margin:0 6px;">Result</a>'
       +     '</span>'
       +   '</div>'
       +   '<div id="hdlv2-widget-preview-frame" style="border:1px solid #e4e6ea;border-radius:14px;padding:12px;">'
@@ -761,13 +760,14 @@
       + formField('clinic_name', 'Practice / Clinic Name <span style="color:#888;font-weight:400;">(optional — shown on consultation notes)</span>', 'text', c.clinic_name || '')
       // Logo upload area — uses <label> wrapping file input for reliable native click
       + '<div style="margin-bottom:10px;">'
-      + '<span style="display:block;font-size:12px;color:#555;margin-bottom:3px;font-weight:500;">Your Logo <span style="color:#888;font-weight:400;">(JPG, PNG, GIF, WebP — up to 5MB)</span></span>'
-      + '<div id="hdlv2-logo-dropzone" style="display:block;border:2px dashed #ddd;border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:#fafbfc;transition:border-color 0.2s;position:relative;">'
-      + '<div id="hdlv2-logo-preview" style="margin:0 auto 8px;width:60px;height:60px;border-radius:8px;background:#f0f1f3;display:flex;align-items:center;justify-content:center;overflow:hidden;">'
-      + (c.logo_url ? '<img src="' + escAttr(c.logo_url) + '" style="max-width:100%;max-height:100%;object-fit:contain;">' : '<span style="font-size:24px;color:#ccc;">+</span>')
+      + '<span id="hdlv2-logo-heading" style="display:block;font-size:12px;color:#2c3e50;margin-bottom:3px;font-weight:500;">Your Logo <span style="color:#888;font-weight:400;">(JPG, PNG, GIF, WebP — up to 5MB)</span></span>'
+      + '<div id="hdlv2-logo-dropzone" style="display:block;border:2px dashed #e4e6ea;border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:#fafbfc;transition:border-color 0.2s;position:relative;">'
+      + '<div id="hdlv2-logo-preview" style="margin:0 auto 8px;width:60px;height:60px;border-radius:8px;background:#f8f9fb;display:flex;align-items:center;justify-content:center;overflow:hidden;">'
+      + (c.logo_url ? '<img src="' + escAttr(c.logo_url) + '" style="max-width:100%;max-height:100%;object-fit:contain;">' : '<span style="font-size:24px;color:#888;">+</span>')
       + '</div>'
       + '<div id="hdlv2-logo-label" style="font-size:12px;color:#888;">' + (c.logo_url ? 'Click to change' : 'Click to upload your logo') + '</div>'
-      + '<input type="file" id="hdlv2-logo-file" accept="image/jpeg,image/png,image/gif,image/webp" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;top:0;left:0;">'
+      // the field's spoken name is the two lines a sighted person reads beside it (Addendum 3, CT1)
+      + '<input type="file" id="hdlv2-logo-file" aria-labelledby="hdlv2-logo-heading hdlv2-logo-label" accept="image/jpeg,image/png,image/gif,image/webp" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;top:0;left:0;">'
       + '</div>'
       // v0.29.4 — guidance for best print rendering on the Final Report cover
       + '<p style="font-size:11px;color:#888;margin:6px 0 0;line-height:1.4;">Tip: horizontal logo, transparent PNG, at least 1200&thinsp;px wide for sharp print.</p>'
@@ -776,19 +776,19 @@
       + formField('theme_color', 'Widget Colour', 'color', c.theme_color || '#3d8da0')
       + '<h4 class="hdlv2-ws-section">Call-to-Action</h4>'
       + formField('cta_text', 'Button Text', 'text', c.cta_text || 'Book a session')
-      + formField('cta_link', 'Booking Link <span style="color:#e74c3c;">*</span>', 'url', c.cta_link || '', { required: true })
+      + formField('cta_link', 'Booking Link <span style="color:#dc2626;">*</span>', 'url', c.cta_link || '', { required: true })
       + '<p class="hdlv2-ws-url-err" id="hdlv2-cta_link-err">⚠ Booking Link must start with <code>https://</code> or <code>http://</code></p>'
       + '<h4 class="hdlv2-ws-section">Notifications</h4>'
-      + formField('notification_email', 'Send new leads to this email <span style="color:#e74c3c;">*</span>', 'email', c.notification_email || '', { required: true })
+      + formField('notification_email', 'Send new leads to this email <span style="color:#dc2626;">*</span>', 'email', c.notification_email || '', { required: true })
       // v0.35.0 (Phase O) — Book button toggle for the public-path result
       // page. OFF by default. Invite path always renders Book when a
       // booking link is set; this toggle only governs the public-embed
       // result page (where Matthew's "no button" rule applies unless the
       // practitioner explicitly opts in).
-      + '<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#444;margin:0 0 14px;cursor:pointer;line-height:1.5;">'
+      + '<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#2c3e50;margin:0 0 14px;cursor:pointer;line-height:1.5;">'
       +   '<input type="checkbox" id="hdlv2-show_book_button_after_widget"' + (c.show_book_button_after_widget ? ' checked' : '') + ' style="margin-top:2px;flex-shrink:0;">'
-      +   '<span><strong style="color:#222;">Show "Book a Session" on the public widget result page</strong><br>'
-      +     '<span style="font-size:12px;color:#777;">Off by default. When off, a public visitor sees a thank-you message and waits for your follow-up email after you confirm them. Turn on to render your booking CTA inline on the result page.</span>'
+      +   '<span><strong style="color:#2c3e50;">Show "Book a Session" on the public widget result page</strong><br>'
+      +     '<span style="font-size:12px;color:#2c3e50;">Off by default. When off, a public visitor sees a thank-you message and waits for your follow-up email after you confirm them. Turn on to render your booking CTA inline on the result page.</span>'
       +   '</span>'
       + '</label>'
       + '<details style="margin-bottom:12px;"><summary style="font-size:12px;color:#888;cursor:pointer;">Advanced</summary>'
@@ -808,10 +808,10 @@
   function embedTabContent() {
     return '<div style="padding:4px 0;">'
       // What this does
-      + '<p style="font-size:14px;font-weight:600;color:#333;margin:0 0 4px;">Your Widget Embed Code</p>'
-      + '<p style="font-size:13px;color:#666;margin:0 0 10px;line-height:1.5;">This code adds a free health assessment to your website. Visitors answer 9 quick questions and get their rate of ageing \u2014 and you get their contact details as a new lead.</p>'
+      + '<p style="font-size:14px;font-weight:600;color:#2c3e50;margin:0 0 4px;">Your Widget Embed Code</p>'
+      + '<p style="font-size:13px;color:#2c3e50;margin:0 0 10px;line-height:1.5;">This code adds a free health assessment to your website. Visitors answer 9 quick questions and get their rate of ageing \u2014 and you get their contact details as a new lead.</p>'
       // Code box + copy
-      + '<textarea id="hdlv2-embed-code" readonly style="width:100%;height:80px;font-family:monospace;font-size:12px;padding:10px;border:1px solid #ddd;border-radius:8px;background:#f9f9f9;resize:none;box-sizing:border-box;"></textarea>'
+      + '<textarea id="hdlv2-embed-code" readonly style="width:100%;height:80px;font-family:monospace;font-size:12px;padding:10px;border:1px solid #e4e6ea;border-radius:8px;background:#f8f9fb;resize:none;box-sizing:border-box;"></textarea>'
       + '<button id="hdlv2-copy-embed" style="margin-top:8px;' + S.btnBase + 'background:' + S.green + ';font-family:inherit;">Copy to Clipboard</button>'
       // v0.40.12 — auto-propagate reassurance. Practitioners worry they need
       // to re-copy + re-paste this code every time they change a setting.
@@ -819,25 +819,25 @@
       // and pulls latest colour, CTA, logo, etc. from the server. One paste
       // is forever (as long as the file is left in place on the host site).
       + '<div style="margin-top:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;">'
-      + '<p style="font-size:12px;color:#1e40af;margin:0;line-height:1.5;"><strong>One paste, forever:</strong> Once this code is on your site, changes you make in <strong>Widget Settings</strong> (colour, booking link, logo, CTA text) update automatically on every embedded widget. You only need to paste this code once.</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;"><strong>One paste, forever:</strong> Once this code is on your site, changes you make in <strong>Widget Settings</strong> (colour, booking link, logo, CTA text) update automatically on every embedded widget. You only need to paste this code once.</p>'
       + '</div>'
       // Step-by-step instructions
-      + '<div style="margin-top:16px;border-top:1px solid #eee;padding-top:14px;">'
-      + '<p style="font-size:13px;font-weight:600;color:#333;margin:0 0 10px;">How to add this to your website</p>'
+      + '<div style="margin-top:16px;border-top:1px solid #e4e6ea;padding-top:14px;">'
+      + '<p style="font-size:13px;font-weight:600;color:#2c3e50;margin:0 0 10px;">How to add this to your website</p>'
       // Step 1
       + '<div style="margin-bottom:12px;">'
-      + '<p style="font-size:12px;color:#333;margin:0 0 3px;font-weight:600;">Step 1: Copy the code</p>'
-      + '<p style="font-size:12px;color:#666;margin:0;line-height:1.5;">Click the green <strong>Copy to Clipboard</strong> button above.</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0 0 3px;font-weight:600;">Step 1: Copy the code</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;">Click the <strong>Copy to Clipboard</strong> button above.</p>'
       + '</div>'
       // Step 2
       + '<div style="margin-bottom:12px;">'
-      + '<p style="font-size:12px;color:#333;margin:0 0 3px;font-weight:600;">Step 2: Open your website editor</p>'
-      + '<p style="font-size:12px;color:#666;margin:0;line-height:1.5;">Go to the page where you want the assessment to appear (e.g. your homepage, a landing page, or a dedicated \u201cFree Health Check\u201d page).</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0 0 3px;font-weight:600;">Step 2: Open your website editor</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;">Go to the page where you want the assessment to appear (e.g. your homepage, a landing page, or a dedicated \u201cFree Health Check\u201d page).</p>'
       + '</div>'
       // Step 3 — platform-specific
       + '<div style="margin-bottom:12px;">'
-      + '<p style="font-size:12px;color:#333;margin:0 0 3px;font-weight:600;">Step 3: Paste the code</p>'
-      + '<div style="background:#f8f9fb;border:1px solid #e8e8e8;border-radius:8px;padding:10px 12px;margin-top:6px;">'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0 0 3px;font-weight:600;">Step 3: Paste the code</p>'
+      + '<div style="background:#f8f9fb;border:1px solid #e4e6ea;border-radius:8px;padding:10px 12px;margin-top:6px;">'
       // WordPress
       + '<p style="font-size:12px;margin:0 0 8px;line-height:1.5;"><strong style="color:' + S.teal + ';">WordPress:</strong> Edit your page \u2192 click the <strong>+</strong> button \u2192 search for <strong>\u201cCustom HTML\u201d</strong> \u2192 drag it where you want the widget \u2192 paste the code into the HTML box.</p>'
       // Wix
@@ -850,7 +850,7 @@
       + '</div>'
       // Tips
       + '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;">'
-      + '<p style="font-size:12px;color:#92400e;margin:0;line-height:1.5;"><strong>Tips:</strong> The widget works on any website. It automatically matches the colour you set in Widget Settings. You can preview how it looks in the <strong>Widget Settings</strong> tab before going live.</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;"><strong>Tips:</strong> The widget works on any website. It automatically matches the colour you set in Widget Settings. You can preview how it looks in the <strong>Widget Settings</strong> tab before going live.</p>'
       + '</div>'
       // Need help
       + '<p style="font-size:11px;color:#888;margin:0;line-height:1.5;">Stuck? Email <a href="mailto:support@healthdatalab.com" style="color:' + S.teal + ';text-decoration:none;font-weight:500;">support@healthdatalab.com</a> and we\u2019ll help you set it up.<br>We also offer technical assistance at $100/hr (minimum 1 hour).</p>'
@@ -866,8 +866,8 @@
   // practitioner can copy the freshly-generated link without tab-switching).
   function sendTabContent() {
     return '<div style="padding:4px 0;">'
-      + '<div style="margin-bottom:20px;padding:16px;background:#f8f9fb;border-radius:8px;border:1px solid #eee;">'
-      + '<h4 style="margin:0 0 10px;font-size:14px;font-weight:600;color:#1a1a1a;">Send Personal Assessment Link</h4>'
+      + '<div style="margin-bottom:20px;padding:16px;background:#f8f9fb;border-radius:8px;border:1px solid #e4e6ea;">'
+      + '<h4 style="margin:0 0 10px;font-size:14px;font-weight:600;color:#2c3e50;">Send Personal Assessment Link</h4>'
       + '<p style="font-size:12px;color:#888;margin:0 0 12px;">Create a link for a specific client. Their email will be pre-filled and locked so only they can use it.</p>'
       + formField('invite_name', 'Client Name', 'text', '')
       + formField('invite_email', 'Client Email', 'email', '')
@@ -876,7 +876,7 @@
       // ○ muted grey when not. Reuses existing palette tokens — no new colours.
       + '<div id="hdlv2-invite-lookup-hint" style="display:none;margin:-6px 0 12px;font-size:12px;line-height:1.4;"></div>'
       + '<div style="margin-bottom:12px;">'
-      + '<label style="display:block;font-size:13px;color:#555;margin-bottom:4px;font-weight:500;">Expires in</label>'
+      + '<label style="display:block;font-size:13px;color:#2c3e50;margin-bottom:4px;font-weight:500;">Expires in</label>'
       + '<select id="hdlv2-invite_expires" style="' + S.inputBase + 'max-width:180px;">'
       + '<option value="30">30 minutes</option>'
       + '<option value="120">2 hours</option>'
@@ -887,13 +887,13 @@
       + '<button id="hdlv2-create-invite" style="' + S.btnBase + 'background:' + S.teal + ';padding:10px 20px;font-size:13px;font-weight:600;font-family:inherit;">Generate Link</button>'
       + '<span id="hdlv2-invite-status" style="margin-left:10px;font-size:13px;display:none;"></span>'
       + '</div>'
-      + '<div id="hdlv2-invite-link-box" style="display:none;margin-bottom:16px;padding:12px 14px;background:#eef7f9;border-radius:8px;border:1px solid #d0e8ed;">'
-      + '<p id="hdlv2-invite-link-label" role="status" aria-live="polite" style="font-size:13px;color:#1a1a1a;margin:0 0 10px;font-weight:500;line-height:1.5;">Assessment link created:</p>'
+      + '<div id="hdlv2-invite-link-box" style="display:none;margin-bottom:16px;padding:12px 14px;background:#f8f9fb;border-radius:8px;border:1px solid #e4e6ea;">'
+      + '<p id="hdlv2-invite-link-label" role="status" aria-live="polite" style="font-size:13px;color:#2c3e50;margin:0 0 10px;font-weight:500;line-height:1.5;">Assessment link created:</p>'
       + '<div style="display:flex;gap:6px;align-items:center;">'
-      + '<input id="hdlv2-invite-link-url" type="text" readonly style="flex:1;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:11px;font-family:monospace;background:#fff;">'
+      + '<input id="hdlv2-invite-link-url" type="text" readonly style="flex:1;padding:6px 8px;border:1px solid #e4e6ea;border-radius:6px;font-size:11px;font-family:monospace;background:#fff;">'
       + '<button id="hdlv2-invite-link-copy" style="' + S.btnBase + 'background:' + S.green + ';white-space:nowrap;padding:6px 12px;font-size:12px;font-family:inherit;">Copy</button>'
       + '</div>'
-      + '<p id="hdlv2-invite-link-meta" style="font-size:11px;color:#666;margin:8px 0 0;line-height:1.5;">'
+      + '<p id="hdlv2-invite-link-meta" style="font-size:11px;color:#2c3e50;margin:8px 0 0;line-height:1.5;">'
       +   '<span id="hdlv2-invite-link-expiry"></span>'
       +   '<br><span style="color:#888;">Stops working after the client uses it once.</span>'
       + '</p>'
@@ -906,15 +906,15 @@
   // the widget is in paid mode with a ticket page (stage1_link_ready).
   function stage1LinkCard() {
     if (!CFG.stage1_link_ready) return '';
-    return '<div style="margin-bottom:20px;padding:16px;background:#f8f9fb;border-radius:8px;border:1px solid #eee;">'
-      + '<h4 style="margin:0 0 10px;font-size:14px;font-weight:600;color:#1a1a1a;">Send Stage 1 link</h4>'
+    return '<div style="margin-bottom:20px;padding:16px;background:#f8f9fb;border-radius:8px;border:1px solid #e4e6ea;">'
+      + '<h4 style="margin:0 0 10px;font-size:14px;font-weight:600;color:#2c3e50;">Send Stage 1 link</h4>'
       + '<p style="font-size:12px;color:#888;margin:0 0 12px;line-height:1.5;">For someone who has paid you directly. They get a one-time Stage 1 link by email, valid for 90 days. Their answers arrive in Pending Leads.</p>'
       + formField('s1link_name', 'Name', 'text', '')
       + formField('s1link_email', 'Email', 'email', '')
       + '<button id="hdlv2-send-s1link" type="button" style="' + S.btnBase + 'background:' + S.teal + ';padding:10px 20px;font-size:13px;font-weight:600;font-family:inherit;">Send Stage 1 link</button>'
       + '<p id="hdlv2-s1link-status" role="alert" style="display:none;margin:10px 0 0;font-size:13px;color:#dc2626;line-height:1.5;"></p>'
-      + '<div id="hdlv2-s1link-box" style="display:none;margin-top:12px;padding:12px 14px;background:#eef7f9;border-radius:8px;border:1px solid #d0e8ed;">'
-      +   '<p id="hdlv2-s1link-label" role="status" aria-live="polite" style="font-size:13px;color:#1a1a1a;margin:0 0 10px;font-weight:500;line-height:1.5;"></p>'
+      + '<div id="hdlv2-s1link-box" style="display:none;margin-top:12px;padding:12px 14px;background:#f8f9fb;border-radius:8px;border:1px solid #e4e6ea;">'
+      +   '<p id="hdlv2-s1link-label" role="status" aria-live="polite" style="font-size:13px;color:#2c3e50;margin:0 0 10px;font-weight:500;line-height:1.5;"></p>'
       +   '<div style="display:flex;gap:6px;align-items:center;">'
       +     '<input id="hdlv2-s1link-url" type="text" readonly aria-label="Stage 1 link" style="flex:1;min-width:0;padding:6px 8px;border:1px solid #e4e6ea;border-radius:6px;font-size:11px;font-family:monospace;background:#fff;">'
       +     '<button id="hdlv2-s1link-copy" type="button" style="' + S.btnBase + 'background:' + S.teal + ';white-space:nowrap;padding:6px 12px;font-size:12px;font-family:inherit;">Copy link</button>'
@@ -928,7 +928,7 @@
     return '<div style="padding:4px 0;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;">'
       + '<h4 style="margin:0;font-size:14px;font-weight:600;">Sent Invites</h4>'
-      + '<span id="hdlv2-invites-freshness" style="font-size:11px;color:#9ca3af;">&nbsp;</span>'
+      + '<span id="hdlv2-invites-freshness" style="font-size:11px;color:#888;">&nbsp;</span>'
       + '</div>'
       + '<div id="hdlv2-invite-list" style="font-size:13px;color:#888;">' + HDLV2Loading.skeleton('list') + '</div>'
       + '</div>';
@@ -951,10 +951,10 @@
     // visible viewport without scrolling.
     return '<div style="padding:2px 0;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:10px;">'
-      +   '<h4 style="margin:0;font-size:13px;font-weight:600;color:#222;">Pending widget submissions<span id="hdlv2-pending-count" style="display:none;background:' + S.teal + ';color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;margin-left:8px;vertical-align:middle;line-height:1.3;"></span></h4>'
-      +   '<span id="hdlv2-pending-freshness" style="font-size:11px;color:#9ca3af;">&nbsp;</span>'
+      +   '<h4 style="margin:0;font-size:13px;font-weight:600;color:#2c3e50;">Pending widget submissions<span id="hdlv2-pending-count" style="display:none;background:' + S.teal + ';color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;margin-left:8px;vertical-align:middle;line-height:1.3;"></span></h4>'
+      +   '<span id="hdlv2-pending-freshness" style="font-size:11px;color:#888;">&nbsp;</span>'
       + '</div>'
-      + '<p style="font-size:11px;color:#888;margin:0 0 10px;line-height:1.45;"><strong style="color:#444;">Confirm</strong> to email the client their next-step magic link, or <strong style="color:#444;">Reject</strong> to silently drop spam.</p>'
+      + '<p style="font-size:11px;color:#888;margin:0 0 10px;line-height:1.45;"><strong style="color:#2c3e50;">' + (CFG.dashboard_layout ? 'Upgrade' : 'Confirm') + '</strong> to email the client their next-step magic link, or <strong style="color:#2c3e50;">Reject</strong> to silently drop spam.</p>'
       + '<div id="hdlv2-pending-list" style="font-size:13px;color:#888;">' + HDLV2Loading.skeleton('list') + '</div>'
       + '</div>';
   }
@@ -1009,7 +1009,7 @@
       listEl.innerHTML = ''
         + '<div style="padding:24px 16px;text-align:center;border:1px dashed #e4e6ea;border-radius:10px;background:#fafbfc;">'
         +   '<div style="font-size:28px;margin:0 0 6px;">📭</div>'
-        +   '<p style="font-size:13px;color:#444;margin:0 0 4px;font-weight:600;">No pending leads.</p>'
+        +   '<p style="font-size:13px;color:#2c3e50;margin:0 0 4px;font-weight:600;">No pending leads.</p>'
         +   '<p style="font-size:12px;color:#888;margin:0;line-height:1.5;">When someone fills the widget on your site, they’ll appear here for you to confirm.</p>'
         + '</div>';
       return;
@@ -1053,15 +1053,15 @@
     return ''
       + '<li class="hdlv2-pl-row" data-lead-id="' + lead.id + '" style="display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e4e6ea;border-radius:8px;padding:9px 12px;margin:0 0 6px;gap:10px;">'
       +   '<div style="flex:1;min-width:0;overflow:hidden;">'
-      +     '<div style="font-weight:600;color:#222;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (esc(lead.visitor_name) || '<em style="color:#888;font-style:italic;font-weight:400;">No name</em>') + '</div>'
+      +     '<div style="font-weight:600;color:#2c3e50;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (esc(lead.visitor_name) || '<em style="color:#888;font-style:italic;font-weight:400;">No name</em>') + '</div>'
       +     '<div style="font-size:11px;color:#888;margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
       +       esc(lead.visitor_email) + ageStr + ' &middot; ' + rate + '&times;' + (submittedAt ? ' &middot; ' + esc(submittedAt) : '')
       +       (lead.own === false && lead.owner_name ? ' &middot; for ' + esc(lead.owner_name) : '')
       +     '</div>'
       +   '</div>'
       +   '<div style="display:flex;gap:5px;flex-shrink:0;">'
-      +     '<button type="button" data-pl-action="confirm" data-lead-id="' + lead.id + '" title="Send the client their next-step magic link" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid ' + S.teal + ';background:' + S.teal + ';color:#fff;font-family:inherit;line-height:1.3;">Confirm</button>'
-      +     '<button type="button" data-pl-action="reject"  data-lead-id="' + lead.id + '" title="Silently drop without emailing the client" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid #e4e6ea;background:#fff;color:#666;font-family:inherit;line-height:1.3;">Reject</button>'
+      +     '<button type="button" data-pl-action="confirm" data-lead-id="' + lead.id + '" title="Send the client their next-step magic link" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid ' + S.teal + ';background:' + S.teal + ';color:#fff;font-family:inherit;line-height:1.3;">' + (CFG.dashboard_layout ? 'Upgrade' : 'Confirm') + '</button>'
+      +     '<button type="button" data-pl-action="reject"  data-lead-id="' + lead.id + '" title="Silently drop without emailing the client" style="font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid #e4e6ea;background:#fff;color:#2c3e50;font-family:inherit;line-height:1.3;">Reject</button>'
       +   '</div>'
       + '</li>';
   }
@@ -1093,6 +1093,69 @@
     }
   });
 
+  // Plan 87, T4 — "Client Tools" answers in the page's own message (hdlv2-ui-modal.js, a declared dependency),
+  // never the browser's box.
+  function notify(msg) {
+    if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') window.HDLV2UI.toast(msg, 'error');
+  }
+
+  // Plan 106 T1 — if that dialog script did not load, the press is not silent: the words stand beside the pressed
+  // control, once (same words as the client list's askUI).
+  function sayNoDialog(btn) {
+    if (!btn || !btn.parentNode || btn.parentNode.querySelector('.hdlv2-nodialog')) return;
+    var say = document.createElement('span');
+    say.className = 'hdlv2-nodialog';
+    say.setAttribute('role', 'alert');
+    say.style.cssText = 'display:block;margin-top:4px;font-size:13px;line-height:1.4;color:#dc2626;';
+    say.textContent = 'The question box did not load, so nothing was done. Reload the page and try again.';
+    btn.parentNode.insertBefore(say, btn.nextSibling);
+  }
+
+  // Plan 87, T4 — a new invite link shown in the page (set as text, with a copy button) where the browser's box
+  // showed it. Closing it reloads the page, as that box's OK did.
+  function showInviteLinkBox(link) {
+    var overlay = document.createElement('div');
+    overlay.className = 'hdlv2-invite-linkbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'hdlv2-invite-linkbox-title');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;';
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#fff;border:1px solid #e4e6ea;border-radius:12px;padding:24px;width:calc(100% - 32px);max-width:480px;box-sizing:border-box;color:#2c3e50;';
+    var title = document.createElement('h3');
+    title.id = 'hdlv2-invite-linkbox-title';
+    title.style.cssText = 'margin:0 0 12px;font:600 18px/1.3 Poppins,Inter,sans-serif;color:#004F59;';
+    title.textContent = 'Invite created!';
+    var linkEl = document.createElement('p');
+    linkEl.style.cssText = 'margin:0 0 16px;padding:10px 12px;background:#f8f9fb;border:1px solid #e4e6ea;border-radius:8px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;user-select:all;';
+    linkEl.textContent = link;
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+    var btnCss = 'padding:10px 20px;border-radius:8px;font:500 14px/1.2 Inter,-apple-system,sans-serif;cursor:pointer;';
+    var copy = document.createElement('button');
+    copy.type = 'button';
+    copy.style.cssText = btnCss + 'background:#3d8da0;border:1px solid #3d8da0;color:#fff;';
+    copy.textContent = 'Copy link';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.style.cssText = btnCss + 'background:#fff;border:1px solid #e4e6ea;color:#3d8da0;';
+    close.textContent = 'Close';
+    copy.addEventListener('click', function () {
+      var done = function () { copy.textContent = 'Copied!'; setTimeout(function () { copy.textContent = 'Copy link'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () {});
+    });
+    close.addEventListener('click', function () { location.reload(); });
+    overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') location.reload(); });
+    row.appendChild(close);
+    row.appendChild(copy);
+    card.appendChild(title);
+    card.appendChild(linkEl);
+    card.appendChild(row);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    copy.focus();
+  }
+
   function handlePendingLeadAction(btn) {
     var action = btn.getAttribute('data-pl-action');
     var leadId = parseInt(btn.getAttribute('data-lead-id'), 10);
@@ -1103,7 +1166,19 @@
     // primary defense; this is just belt-and-braces.
     if (_pendingLeadActioning[leadId]) return;
 
-    if (action === 'reject' && !window.confirm('Reject this lead? They will not receive any further emails. You can’t undo this without them resubmitting the widget.')) {
+    // Plan 87, T4 — Reject asks in the page's own dialog (same words), never the browser's box.
+    if (action === 'reject' && !btn.hasAttribute('data-asked')) {
+      if (!(window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function')) { sayNoDialog(btn); return; }
+      window.HDLV2UI.confirm({
+        title: 'Reject this lead?',
+        body: 'They will not receive any further emails. You can’t undo this without them resubmitting the widget.',
+        confirmLabel: 'Yes, reject',
+        cancelLabel: 'Cancel'
+      }).then(function (ok) {
+        if (!ok) return;
+        btn.setAttribute('data-asked', '1');
+        handlePendingLeadAction(btn);
+      });
       return;
     }
 
@@ -1117,7 +1192,7 @@
         rowButtons[i].style.opacity = '0.55';
         rowButtons[i].style.cursor = 'default';
       }
-      btn.textContent = (action === 'confirm') ? 'Confirming…' : 'Rejecting…';
+      btn.textContent = (action === 'confirm') ? (CFG.dashboard_layout ? 'Upgrading…' : 'Confirming…') : 'Rejecting…';
     }
 
     var url = (CFG.rest_base || '/wp-json/') + 'hdl-v2/v1/widget/leads/' + action;
@@ -1135,7 +1210,7 @@
         delete _pendingLeadActioning[leadId];
         if (!res.ok) {
           var msg = (res.body && (res.body.message || res.body.code)) || (action + ' failed');
-          alert('Could not ' + action + ' this lead: ' + msg);
+          notify('Could not ' + action + ' this lead: ' + msg);
           loadPendingLeads(); // re-fetch so the buttons reset cleanly
           return;
         }
@@ -1150,7 +1225,7 @@
       })
       .catch(function () {
         delete _pendingLeadActioning[leadId];
-        alert('Network error. Please try again.');
+        notify('Network error. Please try again.');
         loadPendingLeads();
       });
   }
@@ -1205,7 +1280,7 @@
       firstInvalid = ctaEl;
       msg = 'Booking Link must start with https:// or http://';
     } else {
-      ctaEl.style.borderColor = '#ddd';
+      ctaEl.style.borderColor = '#e4e6ea';
       ctaEl.classList.remove('is-invalid');
       var ctaErrClear = document.getElementById('hdlv2-cta_link-err');
       if ( ctaErrClear ) ctaErrClear.classList.remove('is-visible');
@@ -1216,7 +1291,7 @@
       if (!firstInvalid) firstInvalid = notifyEl;
       msg = msg ? 'Booking Link and Notification Email are required' : 'Notification Email is required';
     } else {
-      notifyEl.style.borderColor = '#ddd';
+      notifyEl.style.borderColor = '#e4e6ea';
     }
 
     if (firstInvalid) {
@@ -1237,7 +1312,7 @@
     fetch(CFG.ajax_url, { method: 'POST', body: data })
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        btn.disabled = false; btn.textContent = 'Save Configuration';
+        btn.disabled = false; btn.textContent = 'Save Settings';
         if (res.success) {
           status.textContent = 'Saved!'; status.style.color = S.green; status.style.display = 'inline';
           setTimeout(function () { status.style.display = 'none'; }, 3000);
@@ -1247,7 +1322,7 @@
           status.textContent = 'Error: ' + (res.data || 'Save failed'); status.style.color = S.red; status.style.display = 'inline';
         }
       })
-      .catch(function () { btn.disabled = false; btn.textContent = 'Save Configuration'; status.textContent = 'Network error'; status.style.color = S.red; status.style.display = 'inline'; });
+      .catch(function () { btn.disabled = false; btn.textContent = 'Save Settings'; status.textContent = 'Network error'; status.style.color = S.red; status.style.display = 'inline'; });
   }
 
   function copyEmbed() { copyToClipboard('hdlv2-embed-code', 'hdlv2-copy-embed'); }
@@ -1306,7 +1381,7 @@
       // Restyle: active = teal bold, others = grey
       bar.querySelectorAll('a').forEach(function (link) {
         var active = parseInt(link.getAttribute('data-step'), 10) === previewTargetStep;
-        link.style.color = active ? S.teal : '#aaa';
+        link.style.color = active ? S.teal : '#888';
         link.style.fontWeight = active ? '600' : '400';
       });
       updatePreview();
@@ -1347,12 +1422,12 @@
           : 'an earlier date';
         var who = name ? (' from ' + name) : '';
         hintEl.innerHTML = '<span style="color:' + S.teal + ';font-weight:600;">&#10003;</span> '
-          + '<span style="color:#1a1a1a;">Found a previous widget submission' + escAttr(who) + ' on '
+          + '<span style="color:#2c3e50;">Found a previous widget submission' + escAttr(who) + ' on '
           + dateStr + '.</span> '
-          + '<span style="color:#666;">Their answers will be pre-filled in the invite link.</span>';
+          + '<span style="color:#2c3e50;">Their answers will be pre-filled in the invite link.</span>';
       } else {
-        hintEl.innerHTML = '<span style="color:#9ca3af;">&#9675;</span> '
-          + '<span style="color:#666;">No prior widget submission for this email — they\'ll start fresh.</span>';
+        hintEl.innerHTML = '<span style="color:#888;">&#9675;</span> '
+          + '<span style="color:#2c3e50;">No prior widget submission for this email — they\'ll start fresh.</span>';
       }
     }
 
@@ -1406,7 +1481,7 @@
       status.textContent = 'Email is required'; status.style.color = S.red; status.style.display = 'inline';
       return;
     }
-    emailEl.style.borderColor = '#ddd';
+    emailEl.style.borderColor = '#e4e6ea';
     btn.disabled = true; btn.textContent = 'Generating...'; status.style.display = 'none';
 
     var data = new FormData();
@@ -1519,14 +1594,14 @@
   function buildInviteSentLabel(name, email, emailSent) {
     var trimmed = (name || '').trim();
     var iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px;color:' + S.teal + ';" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
-    var emailHtml = '<span style="font-family:monospace;color:#1a1a1a;">' + escAttr(email) + '</span>';
+    var emailHtml = '<span style="font-family:monospace;color:#2c3e50;">' + escAttr(email) + '</span>';
     if (!emailSent) {
       // Email delivery unavailable (STBY without Brevo, or wp_mail failure).
       // Tone stays calm + actionable — the link itself was generated fine.
       return iconHtml + 'Link ready to copy — share it with ' + emailHtml + ' directly.';
     }
     if (trimmed) {
-      return iconHtml + 'Link sent to <strong style="color:#1a1a1a;font-weight:600;">' + escAttr(trimmed) + '</strong> at ' + emailHtml + ' — the assessment is on its way.';
+      return iconHtml + 'Link sent to <strong style="color:#2c3e50;font-weight:600;">' + escAttr(trimmed) + '</strong> at ' + emailHtml + ' — the assessment is on its way.';
     }
     return iconHtml + 'Link sent to ' + emailHtml + " — they'll receive it shortly.";
   }
@@ -1545,7 +1620,7 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.success || !res.data || res.data.length === 0) {
-          list.innerHTML = '<p style="color:#aaa;font-size:12px;">No invites sent yet.</p>';
+          list.innerHTML = '<p style="color:#888;font-size:12px;">No invites sent yet.</p>';
           markInvitesFresh();
           return;
         }
@@ -1561,7 +1636,7 @@
     var el = document.getElementById('hdlv2-invites-freshness');
     if (!el) return;
     el.textContent = 'Updated just now';
-    el.style.color = '#9ca3af';
+    el.style.color = '#888';
     // Fade label after a few seconds so it doesn't flash on each poll.
     clearTimeout(markInvitesFresh._t);
     markInvitesFresh._t = setTimeout(function () {
@@ -1596,12 +1671,12 @@
     invitesLastHash = hash;
 
     var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">'
-      + '<thead><tr style="border-bottom:2px solid #eee;text-align:left;">'
-      + '<th style="padding:6px 6px 6px 0;font-weight:600;color:#555;">Client</th>'
-      + '<th style="padding:6px;font-weight:600;color:#555;">Status</th>'
-      + '<th style="padding:6px;font-weight:600;color:#555;">Sent</th>'
-      + '<th style="padding:6px;font-weight:600;color:#555;">Expires</th>'
-      + '<th style="padding:6px 0 6px 6px;font-weight:600;color:#555;">Action</th>'
+      + '<thead><tr style="border-bottom:2px solid #e4e6ea;text-align:left;">'
+      + '<th style="padding:6px 6px 6px 0;font-weight:600;color:#2c3e50;">Client</th>'
+      + '<th style="padding:6px;font-weight:600;color:#2c3e50;">Status</th>'
+      + '<th style="padding:6px;font-weight:600;color:#2c3e50;">Sent</th>'
+      + '<th style="padding:6px;font-weight:600;color:#2c3e50;">Expires</th>'
+      + '<th style="padding:6px 0 6px 6px;font-weight:600;color:#2c3e50;">Action</th>'
       + '</tr></thead><tbody>';
 
     rows.forEach(function (inv) {
@@ -1611,7 +1686,7 @@
       var displayStatus = rowExpired ? 'expired' : inv.status;
       var badge = inviteStatusBadge(displayStatus);
 
-      var action = '<span style="color:#cbd5e1;padding-left:6px;">—</span>';
+      var action = '<span style="color:#888;padding-left:6px;">—</span>';
       // v0.46.22 — the × (permanent delete) shows on any NON-ACTIVE invite:
       // expired, revoked, OR completed. Only Pending/Opened are still usable by
       // the client, so they stay protected (Copy only). Matches the server
@@ -1619,7 +1694,7 @@
       // the "sent invite" record — the client's account/reports are untouched.
       var canDelete = ( inv.status === 'expired' || inv.status === 'revoked' || inv.status === 'completed' );
       var deleteBtn = canDelete
-        ? '<button data-delete-invite="' + inv.id + '" title="Remove this invite" aria-label="Remove this invite" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:16px;line-height:1;padding:2px 5px;font-family:inherit;">&times;</button>'
+        ? '<button data-delete-invite="' + inv.id + '" title="Remove this invite" aria-label="Remove this invite" style="background:none;border:none;color:#888;cursor:pointer;font-size:16px;line-height:1;padding:2px 5px;font-family:inherit;">&times;</button>'
         : '';
       if (rowExpired) {
         // Effectively-expired (incl. completed past its date) → Resend + (× if deletable).
@@ -1636,11 +1711,11 @@
 
       var expiresCell = renderExpiresCell(inv, rowExpired);
       var rowStyle = rowExpired
-        ? 'border-bottom:1px solid #f0f0f0;background:#f9fafb;'
-        : 'border-bottom:1px solid #f0f0f0;';
-      var nameColor  = rowExpired ? '#9ca3af' : '#333';
-      var emailColor = rowExpired ? '#b8bcc4' : '#999';
-      var sentColor  = rowExpired ? '#b8bcc4' : '#888';
+        ? 'border-bottom:1px solid #e4e6ea;background:#f8f9fb;'
+        : 'border-bottom:1px solid #e4e6ea;';
+      var nameColor  = rowExpired ? '#888' : '#2c3e50';
+      var emailColor = rowExpired ? '#888' : '#888';
+      var sentColor  = rowExpired ? '#888' : '#888';
 
       html += '<tr style="' + rowStyle + '">'
         + '<td style="padding:8px 6px 8px 0;"><div style="font-weight:500;color:' + nameColor + ';font-size:12px;">' + escAttr(inv.client_name || 'No name') + '</div><div style="font-size:11px;color:' + emailColor + ';">' + escAttr(inv.client_email) + '</div></td>'
@@ -1662,7 +1737,7 @@
       btn.addEventListener('click', function () { deleteInvite(btn, btn.getAttribute('data-delete-invite')); });
       // Hover tint via JS (inline :hover isn't possible) — muted grey → red.
       btn.addEventListener('mouseenter', function () { if (!btn.disabled) btn.style.color = S.red; });
-      btn.addEventListener('mouseleave', function () { if (!btn.disabled) btn.style.color = '#9ca3af'; });
+      btn.addEventListener('mouseleave', function () { if (!btn.disabled) btn.style.color = '#888'; });
     });
   }
 
@@ -1672,17 +1747,17 @@
   function renderExpiresCell(inv, rowExpired) {
     if (rowExpired) {
       var abs = formatExpiryAbsolute(inv.expires_at);
-      return '<span style="color:#9ca3af;"' + (abs ? ' title="' + escAttr(abs) + '"' : '') + '>Expired</span>';
+      return '<span style="color:#888;"' + (abs ? ' title="' + escAttr(abs) + '"' : '') + '>Expired</span>';
     }
-    if (!inv.expires_at) return '<span style="color:#cbd5e1;">—</span>';
+    if (!inv.expires_at) return '<span style="color:#888;">—</span>';
     var d = parseUtcDate(inv.expires_at);
-    if (!d) return '<span style="color:#cbd5e1;">—</span>';
+    if (!d) return '<span style="color:#888;">—</span>';
     var msLeft = d.getTime() - Date.now();
     var label = msLeft <= 24 * 60 * 60 * 1000
       ? formatExpiryRelative(inv.expires_at)
       : formatExpiryAbsolute(inv.expires_at);
     var titleAttr = ' title="' + escAttr(formatExpiryAbsolute(inv.expires_at)) + '"';
-    return '<span style="color:#666;"' + titleAttr + '>' + escAttr(label) + '</span>';
+    return '<span style="color:#2c3e50;"' + titleAttr + '>' + escAttr(label) + '</span>';
   }
 
   // ──────────────────────────────────────────────────────────────
@@ -1752,7 +1827,7 @@
   });
 
   function inviteStatusBadge(status) {
-    var colors = { pending:{bg:'#eef4ff',color:'#3b82f6',dot:'#3b82f6',label:'Pending'}, opened:{bg:'#fffbeb',color:'#d97706',dot:'#f59e0b',label:'Opened'}, completed:{bg:'#ecfdf5',color:'#059669',dot:'#10b981',label:'Completed'}, expired:{bg:'#f3f4f6',color:'#6b7280',dot:'#9ca3af',label:'Expired'}, revoked:{bg:'#fef2f2',color:'#dc2626',dot:'#ef4444',label:'Revoked'} };
+    var colors = { pending:{bg:'#eff6ff',color:'#2c3e50',dot:'#3b82f6',label:'Pending'}, opened:{bg:'#fffbeb',color:'#2c3e50',dot:'#d97706',label:'Opened'}, completed:{bg:'#ecfdf5',color:'#2c3e50',dot:'#10b981',label:'Completed'}, expired:{bg:'#f8f9fb',color:'#2c3e50',dot:'#888',label:'Expired'}, revoked:{bg:'#fef2f2',color:'#2c3e50',dot:'#dc2626',label:'Revoked'} };
     var c = colors[status] || colors.pending;
     return '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;background:' + c.bg + ';color:' + c.color + ';font-size:11px;font-weight:500;">'
       + '<span style="width:5px;height:5px;border-radius:50%;background:' + c.dot + ';"></span>' + c.label + '</span>';
@@ -1794,7 +1869,7 @@
     btnEl.disabled = true;
     btnEl.setAttribute('aria-busy', 'true');
     btnEl.style.cursor = 'default';
-    btnEl.style.color = '#cbd5e1';
+    btnEl.style.color = '#888';
     btnEl.textContent = '…';
 
     function fail() {
@@ -1865,7 +1940,7 @@
     opts = opts || {};
     var requiredAttr = opts.required ? ' required aria-required="true"' : '';
     return '<div style="margin-bottom:10px;">'
-      + '<label for="hdlv2-' + name + '" style="display:block;font-size:12px;color:#555;margin-bottom:3px;font-weight:500;">' + label + '</label>'
+      + '<label for="hdlv2-' + name + '" style="display:block;font-size:12px;color:#2c3e50;margin-bottom:3px;font-weight:500;">' + label + '</label>'
       + '<input id="hdlv2-' + name + '" type="' + type + '"' + requiredAttr + ' value="' + escAttr(value) + '" style="' + S.inputBase + '">'
       + '</div>';
   }
@@ -1948,18 +2023,18 @@
     var meta  = document.getElementById('hdlv2-invite-link-meta');
     if (!box || !input || !copy) return;
     if (expired) {
-      box.style.background    = '#f3f4f6';
-      box.style.borderColor   = '#d1d5db';
+      box.style.background    = '#f8f9fb';
+      box.style.borderColor   = '#e4e6ea';
       input.style.textDecoration = 'line-through';
-      input.style.color       = '#9ca3af';
+      input.style.color       = '#888';
       copy.disabled           = true;
       copy.style.opacity      = '0.5';
       copy.style.cursor       = 'not-allowed';
       if (label) label.textContent = 'Assessment link expired:';
       if (meta) meta.innerHTML = '<span style="color:#dc2626;font-weight:500;">This link has expired.</span> Generate a new one to continue.';
     } else {
-      box.style.background    = '#eef7f9';
-      box.style.borderColor   = '#d0e8ed';
+      box.style.background    = '#f8f9fb';
+      box.style.borderColor   = '#e4e6ea';
       input.style.textDecoration = '';
       input.style.color       = '';
       copy.disabled           = false;

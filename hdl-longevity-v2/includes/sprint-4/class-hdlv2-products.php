@@ -29,6 +29,9 @@ class HDLV2_Products {
 
     const STATE_WORDS = array( 'yours' => 'Yours', 'in-progress' => 'In progress', 'not-yet' => 'Not yet', 'open' => 'Free to start' );
 
+    /** v0.49.24 (plan 82, Story 5) — the chips on the practitioner's copy, with hdlv2_ff_record_journey on. */
+    const PRACTITIONER_STATE_WORDS = array( 'yours' => 'Has it', 'in-progress' => 'In progress', 'not-yet' => 'Not yet', 'open' => 'Free to start' );
+
     /** v0.48.39 — the one-row tab of a product the client lacks: a 12 px lock (inline SVG, currentColor). */
     const LOCK = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><rect x="2" y="5.25" width="8" height="5.75" rx="1.25" fill="currentColor"/><path d="M3.75 5.25V3.9a2.25 2.25 0 0 1 4.5 0v1.35" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 
@@ -64,6 +67,19 @@ class HDLV2_Products {
         );
     }
 
+    /**
+     * v0.49.24 (plan 82, Story 5) — the practitioner's copy speaks about the client (hdlv2_ff_record_journey):
+     * no "Yours", no "your", no "Ask <their own name>". Off, it is the client's words, as before.
+     */
+    private static function practitioner_words( $for_practitioner ) {
+        return $for_practitioner && class_exists( 'HDLV2_Practitioner_Dashboard' ) && HDLV2_Practitioner_Dashboard::record_journey_on();
+    }
+
+    /** "your …" as "their …" on the practitioner's copy. */
+    private static function their( $text, $practitioner_words ) {
+        return $practitioner_words ? str_replace( 'your ', 'their ', $text ) : $text;
+    }
+
     public static function init() {
         add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
     }
@@ -96,15 +112,16 @@ class HDLV2_Products {
             return new WP_Error( 'not_found', 'No such client.', array( 'status' => 404 ) );
         }
         // v0.49.00 (plan 14 A4) — the Timeline grant control under the strip (hdlv2_ff_access_gate; off = '').
-        return rest_ensure_response( array( 'products_html' => self::render_strip( self::for_client( $client_id ), true )
+        return rest_ensure_response( array( 'products_html' => self::render_strip( self::for_client( $client_id, true ), true )
             . ( class_exists( 'HDLV2_Access' ) ? HDLV2_Access::grant_control( $client_id ) : '' )
             . ( class_exists( 'HDLV2_Flight_Cycle' ) ? HDLV2_Flight_Cycle::panel_control( $client_id ) : '' ) ) );
     }
 
     /**
+     * @param bool $for_practitioner v0.49.24 (plan 82): the practitioner's copy (their words with the switch on).
      * @return array five { key, label, state (yours|in-progress|not-yet), url ('' = no link), note, price (null, or HDLV2_Offer::money()) }
      */
-    public static function for_client( $user_id ) {
+    public static function for_client( $user_id, $for_practitioner = false ) {
         global $wpdb;
         $user_id = (int) $user_id;
         $row     = $wpdb->get_row( $wpdb->prepare(
@@ -145,7 +162,9 @@ class HDLV2_Products {
             : ( $enrolment ? (int) $enrolment['practitioner_id'] : ( $ticket ? (int) $ticket->practitioner_id : 0 ) );
         $prac    = $prac_id ? get_userdata( $prac_id ) : null;
         $name    = $prac ? (string) $prac->display_name : '';
-        $ask     = 'Ask ' . ( '' !== $name ? $name : 'your practitioner' );
+        $p       = self::practitioner_words( $for_practitioner );
+        // The practitioner's copy leaves out a line that only makes sense to the client ('').
+        $ask     = $p ? '' : 'Ask ' . ( '' !== $name ? $name : 'your practitioner' );
         $who     = '' !== $name ? $name : 'Your practitioner';
         $record  = $row && ( $row->stage1_completed_at || $row->stage2_completed_at || $row->stage3_completed_at || $report );
 
@@ -154,7 +173,7 @@ class HDLV2_Products {
             $stage1 = self::item( 'stage1', 'Stage 1', 'yours', 'Done ' . self::day( $row->stage1_completed_at ),
                 empty( $row->stage1_pdf_stored_path ) ? '' : (string) $row->stage1_pdf_url );
         } elseif ( $enrolment && HDLV2_Challenge::stage1_on_file( $user_id ) ) {
-            $stage1 = self::item( 'stage1', 'Stage 1', 'in-progress', $who . ' is confirming it' );
+            $stage1 = self::item( 'stage1', 'Stage 1', 'in-progress', $p ? 'Waiting to be confirmed' : $who . ' is confirming it' );
         } else {
             $stage1 = self::item( 'stage1', 'Stage 1', 'not-yet', $ask );
         }
@@ -165,8 +184,8 @@ class HDLV2_Products {
                 'final' === $report->report_type ? 'Final' : 'Ready', home_url( '/my-report/' ) );
         } elseif ( $ticket || ( $row && ( $row->stage2_completed_at || $row->stage3_completed_at ) ) ) {
             $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'in-progress',
-                $row && $row->stage3_completed_at ? $who . ' is writing it'
-                : ( $row && $row->stage2_completed_at ? 'Questions under way' : 'Bought · your questions next' ) );
+                $row && $row->stage3_completed_at ? ( $p ? 'Form done' : $who . ' is writing it' )
+                : ( $row && $row->stage2_completed_at ? 'Questions under way' : self::their( 'Bought · your questions next', $p ) ) );
         } elseif ( $prac_id && HDLV2_Offer::applies_to( $prac_id ) ) {
             $o    = HDLV2_Offer::get();
             $full = self::item( 'full_report', HDLV2_Report_Names::say( 'paid', 'Full Report' ), 'not-yet', 'Today ' . HDLV2_Offer::money( $o['full_today_price'], $o ),
@@ -186,7 +205,7 @@ class HDLV2_Products {
             $o        = $report ? HDLV2_Timeline_Upgrade::offer_for( $tl_row, time() ) : null;
             $timeline = $o
                 ? self::item( 'timeline', 'Timeline', 'not-yet', '' !== $o['ends'] ? self::TL_OFFER . $o['price'] . ' until ' . HDLV2_Timeline_Upgrade::day( $o['ends_at'], 'j M' ) : $o['price'], $o['url'], $o['price'] )
-                : self::item( 'timeline', 'Timeline', 'not-yet', self::named( self::TL_UPGRADE ) );
+                : self::item( 'timeline', 'Timeline', 'not-yet', self::their( self::named( self::TL_UPGRADE ), $p ) );
         } elseif ( $report && ! empty( $row->token ) ) {
             $family   = class_exists( 'HDLV2_Timeline_Links' ) ? HDLV2_Timeline_Links::dashboard_pack( (int) $row->id ) : null;
             $pack     = $family ? $family['pack'] : null;
@@ -196,7 +215,7 @@ class HDLV2_Products {
                     : 'Family pack ended' );
             $timeline = self::item( 'timeline', 'Timeline', 'yours', $line, HDLV2_Healthspan_Timeline::report_url( $row->token ) );
         } else {
-            $timeline = self::item( 'timeline', 'Timeline', 'not-yet', 'Comes with your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) );
+            $timeline = self::item( 'timeline', 'Timeline', 'not-yet', self::their( 'Comes with your ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ), $p ) );
         }
 
         $dashboard = home_url( '/' . trim( apply_filters( 'hdlv2_client_dashboard_slug', 'my-dashboard' ), '/' ) . '/' );
@@ -206,9 +225,9 @@ class HDLV2_Products {
         if ( $plan ) {
             $flight = self::item( 'flight_plan', 'Flight Plan', 'yours', 'Week ' . (int) $plan->week_number, home_url( '/my-flight-plan/' ) );
         } elseif ( $report && 'final' === $report->report_type && self::one_row_enabled() ) {
-            $flight = self::item( 'flight_plan', 'Flight Plan', 'not-yet', $who . ' is preparing it' );
+            $flight = self::item( 'flight_plan', 'Flight Plan', 'not-yet', $p ? 'Being prepared' : $who . ' is preparing it' );
         } else {
-            $flight = self::item( 'flight_plan', 'Flight Plan', 'not-yet', 'After your consultation' );
+            $flight = self::item( 'flight_plan', 'Flight Plan', 'not-yet', $p ? 'After the consultation' : 'After your consultation' );
         }
 
         // 30 days: free for any client record (v0.48.27 D6), so a record that has not started reads "Free to start".
@@ -233,11 +252,13 @@ class HDLV2_Products {
         if ( ! self::enabled() ) {
             return '';
         }
+        $p     = self::practitioner_words( $for_practitioner );
+        $words = $p ? self::PRACTITIONER_STATE_WORDS : self::STATE_WORDS;
         $h = '<nav class="cdp-products" aria-label="' . ( $for_practitioner ? 'What this client has' : 'What you have' ) . '">';
         foreach ( $items as $i ) {
             $inner = '<span class="cdp-tile-label">' . esc_html( $i['label'] ) . '</span>'
-                   . '<span class="cdp-tile-state">' . esc_html( self::STATE_WORDS[ $i['state'] ] ) . '</span>'
-                   . ( self::STATE_WORDS[ $i['state'] ] !== $i['note'] ? '<span class="cdp-tile-note">' . esc_html( $i['note'] ) . '</span>' : '' );
+                   . '<span class="cdp-tile-state">' . esc_html( $words[ $i['state'] ] ) . '</span>'
+                   . ( $words[ $i['state'] ] !== $i['note'] && ! ( $p && '' === $i['note'] ) ? '<span class="cdp-tile-note">' . esc_html( $i['note'] ) . '</span>' : '' );
             $class = 'cdp-tile is-' . $i['state'];
             $h    .= ! $for_practitioner && '' !== $i['url']
                 ? '<a class="' . $class . '" href="' . esc_url( $i['url'] ) . '">' . $inner . '</a>'
