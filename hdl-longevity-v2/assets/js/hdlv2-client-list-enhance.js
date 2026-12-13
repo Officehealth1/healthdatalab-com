@@ -1234,7 +1234,8 @@
     var id = attrEsc(lead.id);
     var isOpen = !!_openPendingDetails[lead.id];
     return '<li class="hdlv2-aq-item hdlv2-aq-item-lead hdlv2-lay-lead' + (isOpen ? ' hdlv2-aq-item-open' : '') + '" data-lead-id="' + id + '"' + (hide ? ' hidden data-lay-rest' : '') + '>'
-      + (withCheck ? '<input type="checkbox" class="hdlv2-aq-check" data-aq="lead-select" data-lead-id="' + id + '" aria-label="Select ' + attrEsc(who) + '"' + (_selectedLeads[lead.id] ? ' checked' : '') + '>' : '')
+      // the label is the tick box's 40 × 40 press area (Addendum 3); the box itself stays 18 px
+      + (withCheck ? '<label class="hdlv2-lay-hit"><input type="checkbox" class="hdlv2-aq-check" data-aq="lead-select" data-lead-id="' + id + '" aria-label="Select ' + attrEsc(who) + '"' + (_selectedLeads[lead.id] ? ' checked' : '') + '></label>' : '')
       + '<span class="hdlv2-aq-item-name">' + esc(who) + '</span>'
       + '<span class="hdlv2-aq-item-meta">' + leadMeta(lead) + '</span>'
       + '<span class="hdlv2-aq-item-action">'
@@ -5320,6 +5321,21 @@
       '.hdlv2-aq-banner .hdlv2-aq-item.hdlv2-lay-lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 0;border-top:1px solid #e4e6ea;min-height:52px;}',
       '.hdlv2-aq-banner .hdlv2-aq-item.hdlv2-lay-lead[hidden]{display:none;}',
       '.hdlv2-lay-lead .hdlv2-aq-check{width:18px;height:18px;accent-color:#3d8da0;}',
+      // Addendum 3: every control takes a press of at least 40 px; the look stays
+      '.hdlv2-lay-hit{display:inline-grid;place-items:center;min-width:40px;min-height:40px;margin:0;cursor:pointer;}',
+      '.hdlv2-aq-banner .hdlv2-aq-selectall{min-height:40px;}',
+      '.hdlv2-aq-banner .hdlv2-aq-alllink{display:inline-flex;align-items:center;min-height:40px;}',
+      '#invite-client-popup .invite-client-popup-close{min-width:40px;min-height:40px;}',
+      '#hdlv2-popup-tabs button{min-height:40px;}',
+      '.hdlv2-pdt-help a{display:inline-flex;align-items:center;min-height:40px;}',
+      '#invite-client-popup input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#invite-client-popup select,#invite-client-popup button{min-height:40px;box-sizing:border-box;}',
+      '#invite-client-popup button{min-width:40px;}',
+      '#invite-client-popup summary{padding-block:8px;}',
+      '#hdlv2-preview-toggle a{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;}',
+      '#invite-client-popup .hdlv2-ws-preview__demo{min-height:40px;}',
+      // Client Tools writes its lead rows with inline nowrap and an ellipsis; only !important outweighs an inline style
+      '.hdlv2-pl-row{flex-wrap:wrap;}',
+      '.hdlv2-pl-row>div:first-child>div{white-space:normal!important;overflow-wrap:anywhere;}',
       '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-name{flex:0 1 190px;min-width:110px;font-weight:600;color:#2c3e50;}',
       '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-meta{flex:1 1 240px;color:#2c3e50;font-size:14px;}',
       '.hdlv2-aq-banner .hdlv2-lay-lead .hdlv2-aq-item-action{display:flex;gap:6px;align-items:center;margin-left:auto;}',
@@ -5358,11 +5374,13 @@
       // a message waiting behind "⋯": a dot on it; the count shows beside "Message" inside
       '.hdlv2-lay-menu:has(.msg-unread-badge:not([hidden]))>summary::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#dc2626;}',
       '.hdlv2-lay-menu-list{position:fixed;z-index:1000;min-width:220px;background:#fff;border:1px solid #e4e6ea;border-radius:10px;padding:6px;}',
-      '.hdlv2-lay-menu-list>*{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:40px;padding:8px 12px;margin:0;border:0;border-radius:6px;background:none;text-align:left;font:400 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;text-decoration:none;cursor:pointer;}',
-      '.hdlv2-lay-menu-list>*:hover{background:#f8f9fb;}',
-      '.hdlv2-lay-menu-list svg{width:16px;height:16px;flex:0 0 16px;}',
-      '.hdlv2-lay-menu-list .delete-client-btn,.hdlv2-lay-menu-list .hdlv2-delete-client-btn{color:#dc2626;}',
-      '.hdlv2-lay-menu-list .msg-unread-badge{position:static;margin-left:auto;}',
+      // the items are the row's own buttons: V1 prints its button styles later in the page (in <body>) and V2's own
+      // follow these, so the items' rules carry "details.…>…>" to outweigh them (Addendum 3, row 1)
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:40px;padding:8px 12px;margin:0;border:0;border-radius:6px;background:none;box-shadow:none;transform:none;text-align:left;font:400 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2c3e50;text-decoration:none;cursor:pointer;}',
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>*:hover{background:#f8f9fb;color:#2c3e50;box-shadow:none;transform:none;}',
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list svg{width:16px;height:16px;flex:0 0 16px;}',
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.delete-client-btn,details.hdlv2-lay-menu>.hdlv2-lay-menu-list>.hdlv2-delete-client-btn{color:#dc2626;}',
+      'details.hdlv2-lay-menu>.hdlv2-lay-menu-list .msg-unread-badge{position:static;margin-left:auto;}',
       '.clients-table.is-layout .hdlv2-pack-line [data-pack="grant"]{display:none;}',
       // the open row and its record: grey well, white boxes, the name dark teal
       '.clients-table.is-layout tr.hdlv2-row-active td{background:#e4e6ea;}',

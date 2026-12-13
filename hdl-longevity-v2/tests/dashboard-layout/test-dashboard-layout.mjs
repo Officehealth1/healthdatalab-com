@@ -505,5 +505,93 @@ const layCss = take(now, 'injectLayoutStyles');
     /lay \? colDefs\.reduce/.test(take(now, 'loadStage3')) && /lay && \(fh \|\| meds \|\| cond\)/.test(take(now, 'loadStage3')));
 }
 
+{
+  // Addendum 3, row 1 (Quim's picture, 2026-12-13): the "⋯" list drew its items as V1's 36 px teal squares with the
+  // words running over each other. Cause: on the real page the layout's styles sit in <head>, V2's own button styles
+  // after them, and V1 prints its styles in <body>, later still; so an item rule must OUTWEIGH every rule that sizes
+  // or paints the same button, a tie loses. The competitors are V1's rules as the page serves them (a3/b1-cascade.txt)
+  // and V2's own, read from injectStyles. Checked for the buttons each kind of row moves into the list.
+  const spec = (sel) => {
+    const s = sel.replace(/:not\(([^)]*)\)/g, ' $1 ').replace(/::[\w-]+/g, ' t ');
+    return [(s.match(/#[\w-]+/g) || []).length, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) || []).length,
+      (s.replace(/\[[^\]]+\]|[.#:][\w-]+/g, ' ').match(/(^|[\s>+~])[a-z][\w-]*/gi) || []).length];
+  };
+  const more = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const rules = (src) => [...src.matchAll(/'([^'{}]+)\{([^'}]*)\}/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)
+    .map((sel) => ({ sel: sel.trim(), decl: Object.fromEntries(m[2].split(';').map((d) => d.split(':').map((x) => x.trim())).filter((d) => d[1]).map(([k, ...v]) => [k, v.join(':')])) })));
+  const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
+  // A rule reaches an item when its last part names only classes the item has (ancestors are taken to match).
+  const reaches = (sel, cls, hover) => {
+    const last = subject(sel);
+    if (/:(focus|focus-visible|disabled|active)\b/.test(last) || (/:hover/.test(last) && !hover)) return false;
+    const need = last.replace(/:hover/g, '').match(/\.[\w-]+/g) || [];
+    return (need.length > 0 || last.replace(/:hover/g, '') === '*') && need.every((c) => cls.includes(c.slice(1)));
+  };
+  const V1 = [ // V1's printed rules that size or paint these buttons (body, after V2's sheets)
+    ['.action-icon-btn', { display: 'inline-flex', width: '36px', height: '36px', background: '#2D9596', color: '#ffffff', padding: '0' }],
+    ['.action-icon-btn:hover', { background: '#247A7B', color: '#ffffff', transform: 'translateY(-1px)' }],
+    ['.action-cell .action-icon-btn', { width: '32px', height: '32px' }],
+    ['.action-icon-btn.delete-client-btn', { background: 'transparent', color: '#dc3545' }],
+    ['.action-icon-btn.delete-client-btn:hover', { background: '#dc3545', color: '#ffffff' }],
+  ].map(([sel, decl]) => ({ sel, decl, v1: true }));
+  const V2 = rules(take(now, 'injectStyles')).filter((r) => /(\.action-icon-btn|\.hdlv2-delete-client-btn)(:hover)?$/.test(subject(r.sel)) || /\.action-icon-btn\.[\w-]+(:hover)?$/.test(subject(r.sel)));
+  const MENU = rules(layCss).filter((r) => /hdlv2-lay-menu-list/.test(r.sel) && !/svg|badge|summary/.test(subject(r.sel)));
+  const KINDS = {
+    'V1 only': ['action-icon-btn message-btn', 'action-icon-btn view-tracker-btn', 'action-icon-btn details-btn', 'action-icon-btn delete-client-btn'],
+    'V2 only and V1 with V2 data': ['action-icon-btn message-btn hdlv2-message-btn', 'action-icon-btn hdlv2-message-off hdlv2-btn-off', 'action-icon-btn hdlv2-progress-btn',
+      'action-icon-btn details-btn', 'hdlv2-delete-client-btn', 'hdlv2-lay-pack'],
+  };
+  const red = (c) => /delete-client-btn/.test(c);
+  for (const [kind, items] of Object.entries(KINDS)) {
+    const lost = [];
+    for (const item of items) {
+      const cls = item.split(' ');
+      for (const hover of [false, true]) {
+        for (const prop of hover ? ['background', 'color', 'transform'] : ['display', 'width', 'background', 'color', 'padding']) {
+          // the winner: the heaviest rule; on a tie the later one (V1 after V2's base after the layout's)
+          const all = [...MENU.map((r) => ({ ...r, at: 0 })), ...V2.map((r) => ({ ...r, at: 1 })), ...V1.map((r) => ({ ...r, at: 2 }))]
+            .filter((r) => prop in r.decl && reaches(r.sel, cls, hover));
+          if (!all.length) continue;
+          const win = all.reduce((a, b) => (more(spec(b.sel), spec(a.sel)) > 0 || (!more(spec(b.sel), spec(a.sel)) && b.at >= a.at) ? b : a));
+          const want = prop === 'color' ? (red(item) ? '#dc2626' : '#2c3e50') : null;
+          if (win.at !== 0 || (want && win.decl[prop] !== want)) lost.push(`${cls.slice(-1)[0]}${hover ? ':hover' : ''} ${prop} → ${win.sel} {${win.decl[prop]}}`);
+        }
+      }
+    }
+    check(`A3a "⋯" (${kind}): every item's size, look and hover come from the menu's own rules, not V1's or the row's (${lost.length ? lost.slice(0, 3).join(' ; ') : 'none lost'})`, lost.length === 0);
+  }
+  check('A3b "⋯": an item is a full-width line of at least 40 px with its word, the icon beside it, the menu inside the window',
+    MENU.some((r) => r.decl.display === 'flex' && r.decl.width === '100%' && r.decl['min-height'] === '40px')
+    && /window\.innerWidth - l\.offsetWidth - 8/.test(take(now, 'bindLayoutMenus')) && /r\.bottom \+ 4 \+ l\.offsetHeight > window\.innerHeight/.test(take(now, 'bindLayoutMenus')));
+}
+{
+  // Addendum 3, rows 2 and 4: what the sweep found under 40 px on the real page (a3/b2-sweep-before.txt). Each control
+  // keeps its look; only the area that takes the press grows. Client Tools' rules live in the layout's styles, so with
+  // the switch off Client Tools is today's.
+  const F = fn(now, ON);
+  const lead = F.renderLeadRowLayout(LEADS[0], true, false);
+  const min40 = (sel) => new RegExp(sel.replace(/[.#()]/g, '\\$&') + '\\{[^}]*min-height:40px').test(layCss);
+  check('A3c a new person\'s tick box is pressed through a 40 × 40 label around it (box 18 × 18 before)',
+    /<label class="hdlv2-lay-hit"><input type="checkbox" class="hdlv2-aq-check"[^>]*><\/label>/.test(lead)
+    && /\.hdlv2-lay-hit\{[^}]*min-width:40px;min-height:40px/.test(layCss));
+  check('A3d "Select all" is at least 40 px tall (18 before)', min40('.hdlv2-aq-banner .hdlv2-aq-selectall'));
+  check('A3e "View all consultations" is at least 40 px tall (20 before)', min40('.hdlv2-aq-banner .hdlv2-aq-alllink'));
+  check('A3f Client Tools: its close button 40 × 40 (32 before) and its five tabs 40 px tall (38 before)',
+    /#invite-client-popup \.invite-client-popup-close\{[^}]*min-width:40px;min-height:40px/.test(layCss) && min40('#hdlv2-popup-tabs button'));
+  check('A3g the page foot\'s "Read guide" is at least 40 px tall (21 before)', min40('.hdlv2-pdt-help a'));
+  check('A3h Client Tools: every field, list, button and fold at least 40 px (fields 36, colour 27, list 38, "Generate Link" 38, "Copy to Clipboard" 34, "Save Settings" 39, a lead\'s Upgrade / Reject 30, an invite\'s Resend 23 and × 19 × 20, "Advanced" 24 before)',
+    /#invite-client-popup input:not\(\[type=checkbox\]\):not\(\[type=radio\]\):not\(\[type=hidden\]\),#invite-client-popup select,#invite-client-popup button\{min-height:40px;/.test(layCss)
+    && /#invite-client-popup button\{min-width:40px;/.test(layCss) && /#invite-client-popup summary\{padding-block:8px;/.test(layCss));
+  check('A3i Client Tools\' preview: "Q1", "Q5", "Result" 40 × 40 (15 × 15 before) and "Open real demo" 40 px tall (24 before)',
+    /#hdlv2-preview-toggle a\{[^}]*min-width:40px;min-height:40px/.test(layCss) && min40('#invite-client-popup .hdlv2-ws-preview__demo'));
+  check('A3j Client Tools\' Pending Leads: a lead\'s name and address wrap at narrow widths, never cut by an ellipsis (320 to 600 before)',
+    /\.hdlv2-pl-row\{flex-wrap:wrap;/.test(layCss) && /\.hdlv2-pl-row>div:first-child>div\{white-space:normal!important;overflow-wrap:anywhere;/.test(layCss));
+  // row 4 (test c): the keyboard as today; the real page's pass is a3/b3-keys-<width>.txt
+  const menus = take(now, 'bindLayoutMenus');
+  check('A3k keyboard: Escape closes "⋯" and puts the focus back on it; its items and the tick box keep the teal ring',
+    /e\.key !== 'Escape'/.test(menus) && /querySelector\('summary'\)\.focus\(\)/.test(menus)
+    && /\.hdlv2-lay-menu-list>\*:focus-visible[^{]*\{outline:2px solid #3d8da0/.test(layCss) && /\.hdlv2-aq-check:focus-visible \{ outline:2px solid #3d8da0/.test(take(now, 'injectStyles')));
+}
+
 console.log(`\nPASS=${pass} FAIL=${fail}`);
 process.exit(fail ? 1 : 0);
