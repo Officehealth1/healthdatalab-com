@@ -1322,6 +1322,7 @@ textarea.hdlv2-oc-paper:not([readonly]) { border-color: #3d8da0; } /* the field 
 div.hdlv2-oc-paper { padding: 14px 16px; border: 1px solid #e4e6ea; border-radius: 10px; }
 div.hdlv2-oc-paper > :first-child { margin-top: 0; }
 div.hdlv2-oc-paper > :last-child { margin-bottom: 0; }
+div.hdlv2-oc-paper hr { margin: 12px 0; border: 0; border-top: 1px solid #e4e6ea; }
 .hdlv2-oc-paper[hidden] { display: none; }
 .hdlv2-oc-state { padding: 3px 8px; border: 1px solid #e4e6ea; border-radius: 12px; background: #f8f9fb; font: 600 11px/1.4 'Inter', sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #2c3e50; }
 .hdlv2-oc-state.is-error { border-color: #fecaca; background: #fef2f2; color: #dc2626; }

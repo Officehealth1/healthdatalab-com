@@ -1868,10 +1868,10 @@
       + '</div>';
   }
 
-  // The note as the client reads it: paragraphs, "- " lists and **bold**, every word escaped first (formatRichText).
-  // The typed text itself is never changed.
+  // The note as the client reads it: paragraphs, "- " lists, **bold** and a "---" line as a divider, every word escaped
+  // first (formatRichText). The typed text itself is never changed.
   function noteHtml(text) {
-    return formatRichText(text).replace(/\*\*([^*<]+?)\*\*/g, '<strong>$1</strong>');
+    return formatRichText(text).replace(/\*\*([^*<]+?)\*\*/g, '<strong>$1</strong>').replace(/<p>-{3,}<\/p>/g, '<hr>');
   }
 
   // Plan 17 A2.4: the analysis's own button reads "Analyze again" in the one-column page (the mockup, Addendum 10 row 6;

@@ -185,6 +185,9 @@ console.log('── c the note reads as written ──');
   const html = h.run('noteHtml(' + JSON.stringify(NOTE) + ')') || '';
   ok(/<strong>Important: please get this checked<\/strong>/.test(html) && /<li><strong>What:<\/strong> a tight chest/.test(html) && /<ul class="hdlv2-rich-list">/.test(html),
     'c1 bold is drawn as bold and "- " lines as a list');
+  const rule3 = h.run('noteHtml("Before.\\n\\n---\\n\\nAfter.")') || '';
+  ok(rule3 === '<p>Before.</p><hr><p>After.</p>', 'c1b a line of three dashes is drawn as a divider, not as dashes (seen on the test site, client 420): ' + rule3);
+  ok(/border-top:\s*1px solid #e4e6ea/.test(rule('div.hdlv2-oc-paper hr')), 'c1c ...a hairline in the card');
   ok(!/\*\*/.test(html) && !/<script>/.test(html) && /&lt;script&gt;x&lt;\/script&gt;/.test(html), 'c2 no stars left; a person\'s words are escaped before they are drawn');
   const read = h.$('hdlv2-oc-note-read'), ta = h.$('hdlv2-health-note');
   ok(read && read.innerHTML === html && !read.hidden, 'c3 the note\'s view shows the drawn note while it cannot be typed in');
