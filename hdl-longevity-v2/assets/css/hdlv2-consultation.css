@@ -1224,8 +1224,8 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-go, .hdlv2-oc-flagchip { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 18px; border-radius: 999px; font: 600 14px/1.3 'Inter', sans-serif; text-decoration: none; }
 .hdlv2-oc-go { margin-left: auto; border: 1px solid #e4e6ea; background: #fff; color: #2c3e50; }
 .hdlv2-oc-go:hover { background: #f8f9fb; }
-.hdlv2-oc-flagchip { border: 1px solid #fecaca; background: #fef2f2; color: #dc2626; }
-.hdlv2-oc-flagchip:hover { background: #fff; }
+.hdlv2-oc-flagchip { border: 1px solid #fecaca; background: #fff; color: #dc2626; } /* plan 101 L3a: white, 4.83:1 (on #fef2f2 it was 4.41:1) */
+.hdlv2-oc-flagchip:hover { background: #fef2f2; }
 .hdlv2-oc-flagchip[hidden] { display: none; }
 .hdlv2-oc-toc { padding-top: 14px; padding-bottom: 14px; }
 .hdlv2-oc-toc ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
@@ -1307,7 +1307,7 @@ textarea.hdlv2-oc-paper:not([readonly]) { border-color: #3d8da0; } /* the field 
 .hdlv2-oc-flags #hdlv2-flags-rows:empty, .hdlv2-oc-flags #hdlv2-flags-line:empty { display: none; }
 /* Plan 101 L2: the short sentence first, in its own red box (the base .hdlv2-liveq-flag look, as the mockup's cx-flag),
    the detail rows under it; "RED FLAG" said once; the lines of a cell close, at a weight the theme's p cannot beat. */
-.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0; padding: 8px 12px; } /* above the theme's p:last-of-type */
+.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0; padding: 8px 12px; background: #fff; } /* above the theme's p:last-of-type; L3a: white, 4.83:1 */
 .hdlv2-oc-flags #hdlv2-flags-line:not(:empty) + #hdlv2-flags-rows { margin-top: 12px; }
 .hdlv2-oc-flags .hdlv2-flag-row:last-child { margin-bottom: 0; }
 .hdlv2-oc-flags.has-line .hdlv2-flag-head { display: none; }

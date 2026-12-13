@@ -1603,12 +1603,13 @@
       box.classList.toggle('has-line', said);
     }
     // v0.49.30 (plan 92 Addendum 8) — the red link in the top line: how many the card holds; hidden with none.
-    // Plan 101 L2: the short sentence and its detail row are one red flag, as the mockup counts them.
+    // Plan 101 L3b: the short sentence and the rows come from two model calls, so with both the page cannot know whether
+    // they are one concern or two: no number then. Rows only: their number; the sentence only: one.
     var chip = document.getElementById('hdlv2-oc-flagchip');
     if (!chip) return;
-    var n = (rows ? rows.innerHTML.split('class="hdlv2-flag-row"').length - 1 : 0) || (said ? 1 : 0);
-    chip.textContent = n + ' red flag' + (n === 1 ? '' : 's');
-    chip.hidden = !n;
+    var n = rows ? rows.innerHTML.split('class="hdlv2-flag-row"').length - 1 : 0;
+    chip.textContent = n && said ? 'Red flags' : (n || 1) + ' red flag' + (n > 1 ? 's' : '');
+    chip.hidden = !(n || said);
   }
 
   // v0.49.30 (plan 17 T3) — asked on a click only: nothing is asked by itself while listening.

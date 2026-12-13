@@ -101,9 +101,9 @@ ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row 
 ok(/padding:\s*8px 12px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag')), 'L2.8e the summary box keeps its 8 px 12 px inside, at a weight above the theme\'s p:last-of-type (0,2,1)');
 ok(!/hdlv2-flag-row p\s*\{[^}]*padding:\s*0/.test(css.split('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(')[0].split('Plan 101 L2')[1] || ''), 'L2.8f the When chip keeps its own padding (the close-lines rule leaves it out)');
 ok(/color:\s*#2c3e50/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-when')) && /color:\s*#dc2626/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-when b')), 'L2.8g the When chip as drawn: "When:" in the error red, "Same day" in the body navy');
-const lum = (hex) => { const c = hex.replace('#', '').match(/../g).map((h) => { const v = parseInt(h, 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const lum = (hex) => { const h = hex.replace('#', ''); const c = (h.length === 3 ? h.split('').map((x) => x + x).join('') : h).match(/../g).map((h) => { const v = parseInt(h, 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const pick = (body, prop) => { const m = body.match(new RegExp('(?:^|;|\\s)' + prop + ':\\s*(#[0-9a-fA-F]{6})')); return m ? m[1] : null; };
+const pick = (body, prop) => { const m = body.match(new RegExp('(?:^|;|\\s)' + prop + ':\\s*(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))\\b')); return m ? m[1] : null; };
 const sentBg = pick(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag'), 'background') || pick(rule('.hdlv2-liveq-flag'), 'background');
 const sentFg = pick(rule('.hdlv2-liveq-flag'), 'color');
 const chipBody = rule('\n.hdlv2-oc-flagchip'); // its own rule (line start), not the shared layout rule with .hdlv2-oc-go
