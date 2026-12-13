@@ -5479,6 +5479,9 @@
       '.hdlv2-detail-panel.is-layout .hdlv2-dl-doc-meta{font-size:13px;color:#2c3e50;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-dl-btn{background:#fff;color:#004F59;border:1px solid #e4e6ea;box-shadow:none;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-dl-btn:hover{background:#f8f9fb;color:#004F59;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-fn-btn,.hdlv2-detail-panel.is-layout .hdlv2-tl-grant-btn:not(.is-yes){background:#fff;color:#004F59;border:1px solid #e4e6ea;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-fn-btn:hover,.hdlv2-detail-panel.is-layout .hdlv2-tl-grant-btn:not(.is-yes):hover{background:#f8f9fb;}',
+      '.hdlv2-detail-panel.is-layout [data-tab-content] .hdlv2-paid-form-block{margin-top:12px;padding-top:12px;border-top:1px solid #e4e6ea;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-st-card>.hdlv2-dl-doc--stack{margin-top:12px;padding-top:12px;border-top:1px solid #e4e6ea;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-lay-progress .hdlv2-progress-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));}',
       '@media (max-width:1240px){'
