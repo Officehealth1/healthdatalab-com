@@ -489,9 +489,18 @@ const layCss = take(now, 'injectLayoutStyles');
   check('A2v What they chose: quote on the soft fill, "Focus" a bordered pill, scores at the drawn size',
     /\.is-layout \.hdlv2-why-hero\{[^}]*background:#f8f9fb/.test(layCss) && /\.is-layout \.hdlv2-lay-ab \.hdlv2-tab-new\{[^}]*border:1px solid #bfdbfe/.test(layCss)
     && /\.is-layout \.hdlv2-lay-ab \.hdlv2-score-val\{[^}]*font:600 15px(\/[\d.]+)? Poppins/.test(layCss));
-  check('A2w Health data: values as coloured words (good navy, mid and low red, as drawn)',
-    /\.is-layout \.hdlv2-score-answer\{background:none!important;border:0!important;padding:0!important;font-weight:600;/.test(layCss)
-    && /\.is-layout \.hdlv2-score-answer\.sev-mid,\.hdlv2-detail-panel\.is-layout \.hdlv2-score-answer\.sev-low[^{]*\{color:#dc2626/.test(layCss));
+  // Fix row G2 (planner's gate, 2026-12-13): the three levels stay as today's screen shows them, pills on their own
+  // tinted fills with navy words; a mid answer never looks like a bad one (the drawing drew two levels alike).
+  const base = take(now, 'injectStyles');
+  const fill = (lvl) => (new RegExp('\\.hdlv2-score-answer\\.sev-' + lvl + ' \\{[^}]*background:(#[0-9a-f]{6})').exec(base) || [])[1];
+  check('G2a Health data: a mid answer and a bad answer have different fills (' + fill('mid') + ' / ' + fill('low') + '), navy words',
+    fill('mid') && fill('low') && fill('mid') !== fill('low') && fill('high') !== fill('mid')
+    && !/\.hdlv2-score-answer\{background:none/.test(layCss) && !/\.hdlv2-score-answer\.sev-(mid|low)[^{]*\{color:#dc2626/.test(layCss));
+  check('G2b the BMI number carries its level on the same tinted fills, never a red word',
+    !/hdlv2-lay-num\.sev-(mid|low)[^{]*\{color:#dc2626/.test(layCss) && /\.hdlv2-lay-num\.sev-mid\{[^}]*background:#fffbeb/.test(layCss));
+  // Fix row G1: a label never shrinks under its own words, so it cannot run over its value
+  check('G1a Health data rows: the label keeps a floor width and wraps; no zero-basis label',
+    !/score-row>span:first-child\{flex:1 1 0;min-width:0;\}/.test(layCss) && /score-row>span:first-child\{flex:1 1 auto;min-width:min\(7em,45%\);overflow-wrap:break-word;\}/.test(layCss));
   check('A2x Health data: groups in the drawn order, one grid, Health background a box in it',
     /lay \? colDefs\.reduce/.test(take(now, 'loadStage3')) && /lay && \(fh \|\| meds \|\| cond\)/.test(take(now, 'loadStage3')));
 }

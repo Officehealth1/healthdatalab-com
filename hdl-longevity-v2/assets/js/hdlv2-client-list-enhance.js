@@ -5457,16 +5457,18 @@
       '.hdlv2-lay-open{margin:10px 0 0;}',
       '.hdlv2-lay-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#004F59;font:500 14px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;}',
       '.hdlv2-lay-btn:hover{background:#f8f9fb;}.hdlv2-lay-btn:focus-visible{outline:2px solid #3d8da0;outline-offset:2px;}',
-      // Health data: the groups in one grid; values as coloured words (good navy; mid and low red, as drawn); BMI a number tile
+      // Health data: the groups in one grid; each scored value keeps today's pill on its level's tint (fix row G2: mid never
+      // looks like bad); BMI a number tile carrying the same tint
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;}',
-      '.hdlv2-detail-panel.is-layout .hdlv2-score-answer{background:none!important;border:0!important;padding:0!important;font-weight:600;color:#2c3e50;font-size:14px;}',
-      '.hdlv2-detail-panel.is-layout .hdlv2-score-answer.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-score-answer.sev-low,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-low{color:#dc2626;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-high,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-mid,.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-low{display:inline-block;padding:0 8px;border-radius:8px;border:1px solid #a7f3d0;background:#ecfdf5;color:#2c3e50;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-mid{background:#fffbeb;border-color:#fde68a;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-lay-num.sev-low{background:#fef2f2;border-color:#fecaca;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-group{padding:10px 14px;border:1px solid #e4e6ea;border-radius:10px;background:#fff;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-group h4{margin:0 0 6px;padding:0;border:0;font-size:11px;font-weight:600;letter-spacing:.5px;color:#2c3e50;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;margin:0;border:0;border-top:1px solid #e4e6ea;font-size:14px;line-height:1.5;color:#2c3e50;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid h4+.hdlv2-score-row,.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-hb-note+.hdlv2-score-row{border-top:0;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-val{font-size:14px;font-weight:600;text-align:right;flex:0 1 auto;overflow-wrap:break-word;word-break:normal;}',
-      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-row>span:first-child{flex:1 1 0;min-width:0;}',
+      '.hdlv2-detail-panel.is-layout .hdlv2-s3-grid .hdlv2-score-row>span:first-child{flex:1 1 auto;min-width:min(7em,45%);overflow-wrap:break-word;}',
       '.hdlv2-detail-panel.is-layout .hdlv2-lay-hb .hdlv2-hb-note{display:block;margin:0 0 6px;font-size:13px;font-weight:400;color:#2c3e50;text-transform:none;letter-spacing:0;}',
       // Progress: three equal tiles in the head tiles' shape
       '.hdlv2-detail-panel.is-layout .hdlv2-progress-eyebrow{color:#2c3e50;letter-spacing:.5px;}',
