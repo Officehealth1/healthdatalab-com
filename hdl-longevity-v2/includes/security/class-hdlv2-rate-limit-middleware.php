@@ -67,6 +67,18 @@ class HDLV2_Rate_Limit_Middleware {
     }
 
     /**
+     * The request's method as the limiter counts it.
+     *
+     * 2026-12-13 (plan 104, fix row H1) — WordPress runs a route's GET handler
+     * for a HEAD request when no HEAD handler is registered (none in V2), but
+     * no tier lists HEAD, so those calls were not counted per caller.
+     */
+    private static function method_of( $request ) {
+        $method = strtoupper( (string) $request->get_method() );
+        return 'HEAD' === $method ? 'GET' : $method;
+    }
+
+    /**
      * Filter callback for rest_pre_dispatch.
      */
     public static function check_request( $result, $server, $request ) {
@@ -84,7 +96,7 @@ class HDLV2_Rate_Limit_Middleware {
         self::$last_tier     = null;
 
         try {
-            $method = strtoupper( $request->get_method() );
+            $method = self::method_of( $request );
             $tier   = HDLV2_Rate_Limit_Policy::tier_for_request( $method, $route );
             $ip     = self::get_ip();
             $token  = self::get_token( $request );
