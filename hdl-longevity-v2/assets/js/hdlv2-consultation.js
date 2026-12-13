@@ -892,7 +892,7 @@
   function bindActionButton() {
     var stage = state.actionStage || 'edit';
     var wrap = document.getElementById('hdlv2-action-wrap');
-    if (wrap) wrap.classList.toggle('is-review', stage === 'review'); // one column: the review panel takes the row's whole width
+    if (wrap && CFG.live_listen) wrap.classList.toggle('is-review', stage === 'review'); // one column: the review panel takes the row's whole width; the two columns stay as LIVE draws them
     paintBox(); // plan 92 Addendum 8: the redrawn button takes its place in the box's state
     if (stage === 'edit') {
       var actionBtn = document.getElementById('hdlv2-action-btn');
