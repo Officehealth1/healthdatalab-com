@@ -640,6 +640,9 @@ function hdlv2_token_shortcut( $result ) {
     $route = isset( $GLOBALS['wp']->query_vars['rest_route'] ) && is_string( $GLOBALS['wp']->query_vars['rest_route'] )
         ? untrailingslashit( $GLOBALS['wp']->query_vars['rest_route'] )
         : '';
+    // The V2 routes that take a client `token`. Keep in step with their
+    // register_rest_route(): a token route left off fails closed (a stale
+    // nonce then gets WordPress's 403), never open.
     $token_routes = array(
         '/hdl-v2/v1/form/(load|save|complete-stage|generate-report|stage1-commentary|stage2-insight|stage3-commentary)',
         '/hdl-v2/v1/reports/draft',
