@@ -529,7 +529,7 @@ const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
     return (need.length > 0 || last.replace(/:hover/g, '') === '*') && need.every((c) => cls.includes(c.slice(1)));
   };
   const V1 = [ // V1's printed rules that size or paint these buttons (body, after V2's sheets)
-    ['.action-icon-btn', { display: 'inline-flex', width: '36px', height: '36px', background: '#2D9596', color: '#ffffff', padding: '0' }],
+    ['.action-icon-btn', { display: 'inline-flex', 'justify-content': 'center', width: '36px', height: '36px', background: '#2D9596', color: '#ffffff', padding: '0' }],
     ['.action-icon-btn:hover', { background: '#247A7B', color: '#ffffff', transform: 'translateY(-1px)' }],
     ['.action-cell .action-icon-btn', { width: '32px', height: '32px' }],
     ['.action-icon-btn.delete-client-btn', { background: 'transparent', color: '#dc3545' }],
@@ -548,7 +548,7 @@ const subject = (sel) => sel.split(/\s*[\s>]\s*/).pop();
     for (const item of items) {
       const cls = item.split(' ');
       for (const hover of [false, true]) {
-        for (const prop of hover ? ['background', 'color', 'transform'] : ['display', 'width', 'background', 'color', 'padding']) {
+        for (const prop of hover ? ['background', 'color', 'transform'] : ['display', 'justify-content', 'width', 'background', 'color', 'padding']) {
           // the winner: the heaviest rule; on a tie the later one (V1 after V2's base after the layout's)
           const all = [...MENU.map((r) => ({ ...r, at: 0 })), ...V2.map((r) => ({ ...r, at: 1 })), ...V1.map((r) => ({ ...r, at: 2 }))]
             .filter((r) => prop in r.decl && reaches(r.sel, cls, hover));
