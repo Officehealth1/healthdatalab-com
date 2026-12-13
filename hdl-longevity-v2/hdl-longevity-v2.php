@@ -546,65 +546,21 @@ add_action( 'plugins_loaded', function () {
     // rest_authentication_errors. That short-circuits subsequent auth filters
     // (the cookie check at priority 100 sees a non-empty $result and bails).
     //
+    // Plan 105 (2026-12-13): hdlv2_token_shortcut() reads the route WordPress
+    // serves, acts only on the V2 routes that take a client token, and
+    // without a valid nonce lets the request go on signed out: only the
+    // token can authorise it.
+    //
     // Security:
     //   - The token itself is opaque (64 hex chars from random_bytes) and
     //     scoped to exactly one client+practitioner via form_progress.
     //   - Each route handler still validates the token against the DB.
-    //   - Routes that REQUIRE a logged-in practitioner (e.g. /clients/list,
-    //     /flight-plan/{id}/generate) have their own permission_callback that
-    //     returns false for non-practitioners — the token bypass doesn't grant
-    //     them practitioner access. We only bypass the COOKIE check; the
-    //     ROUTE check is unchanged.
+    //   - Every other route, V2 or not, gets WordPress's own cookie check.
     //   - Token regex matches exactly /^[a-f0-9]{64}$/ — no globs, no looser
     //     fallback, no Authorization header trickery.
     //   - Rate limiting (per-token / per-IP) still applies via the V2
     //     middleware on rest_pre_dispatch.
-    add_filter( 'rest_authentication_errors', function ( $result ) {
-        // Don't override an existing error from another auth provider.
-        if ( is_wp_error( $result ) ) return $result;
-        if ( $result === true )       return $result; // already authenticated upstream
-
-        // Only V2 routes care about this bypass.
-        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
-        if ( strpos( $request_uri, '/wp-json/hdl-v2/v1/' ) === false
-             && strpos( $request_uri, '/?rest_route=/hdl-v2/v1/' ) === false ) {
-            return $result;
-        }
-
-        // Look for a token in query / body / multipart.
-        $token = '';
-        if ( isset( $_GET['token'] ) && is_string( $_GET['token'] ) ) {
-            $token = $_GET['token'];
-        } elseif ( isset( $_POST['token'] ) && is_string( $_POST['token'] ) ) {
-            $token = $_POST['token'];
-        } elseif ( isset( $_REQUEST['token'] ) && is_string( $_REQUEST['token'] ) ) {
-            $token = $_REQUEST['token'];
-        } else {
-            // JSON body — read raw input. wp_get_request_data is not
-            // available this early, so parse the body ourselves. Cap at
-            // 64KB to avoid pathological reads on large multipart uploads
-            // that don't carry a token (those will fall through and fail
-            // route-level auth, which is correct).
-            $ctype = isset( $_SERVER['CONTENT_TYPE'] ) ? (string) $_SERVER['CONTENT_TYPE'] : '';
-            if ( stripos( $ctype, 'application/json' ) !== false ) {
-                $raw = file_get_contents( 'php://input', false, null, 0, 65536 );
-                if ( $raw ) {
-                    $decoded = json_decode( $raw, true );
-                    if ( is_array( $decoded ) && isset( $decoded['token'] ) && is_string( $decoded['token'] ) ) {
-                        $token = $decoded['token'];
-                    }
-                }
-            }
-        }
-
-        if ( $token && preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
-            // Token-shape valid. Route handler will verify it against
-            // wp_hdlv2_form_progress and reject if it doesn't exist.
-            return true;
-        }
-
-        return $result;
-    }, 5 ); // priority 5 — runs BEFORE WP's default cookie check (priority 100)
+    add_filter( 'rest_authentication_errors', 'hdlv2_token_shortcut', 5 ); // priority 5 — runs BEFORE WP's default cookie check (priority 100)
 
     // v0.31.2 — prevent LiteSpeed / WP supercache / Cloudflare from caching
     // any client-facing page accessed with a `?token=…` magic-link query
@@ -663,6 +619,93 @@ add_action( 'plugins_loaded', function () {
     // ort wasm, ~22.5MB) are gone.
 
 }, 20 );
+
+/**
+ * The token shortcut (v0.31.2, narrowed in plan 105): on a V2 route that
+ * takes a client token, a request carrying a 64-hex `token` passes the REST
+ * cookie check. With a valid wp_rest nonce WordPress's own check stands;
+ * without one the request goes on signed out, so a stale nonce on a token
+ * page still works and a forged request never borrows the signed-in user.
+ *
+ * @param WP_Error|mixed $result Earlier rest_authentication_errors answer.
+ * @return WP_Error|mixed|true
+ */
+function hdlv2_token_shortcut( $result ) {
+    // Don't override an existing error from another auth provider.
+    if ( is_wp_error( $result ) ) return $result;
+    if ( $result === true )       return $result; // already authenticated upstream
+
+    // The route WordPress will serve (rest_api_loaded() reads this query var,
+    // which a ?rest_route= overrides), matched as it matches: '@^…$@i'.
+    $route = isset( $GLOBALS['wp']->query_vars['rest_route'] ) && is_string( $GLOBALS['wp']->query_vars['rest_route'] )
+        ? untrailingslashit( $GLOBALS['wp']->query_vars['rest_route'] )
+        : '';
+    // The V2 routes that take a client `token`. Keep in step with their
+    // register_rest_route(): a token route left off fails closed (a stale
+    // nonce then gets WordPress's 403), never open.
+    $token_routes = array(
+        '/hdl-v2/v1/form/(load|save|complete-stage|generate-report|stage1-commentary|stage2-insight|stage3-commentary)',
+        '/hdl-v2/v1/reports/draft',
+        '/hdl-v2/v1/checkin/(load|submit|confirm|history)',
+        '/hdl-v2/v1/widget/verify-invite',
+        '/hdl-v2/v1/jobs/\d+/status',
+        '/hdl-v2/v1/audio/(transcribe-async|extract)',
+        '/hdl-v2/v1/timeline/\d+/(client|export)',
+        '/hdl-v2/v1/flight-plan/(\d+/current|\d+/history|tick|tick-all)',
+    );
+    $is_token_route = false;
+    foreach ( $token_routes as $pattern ) {
+        if ( preg_match( '@^' . $pattern . '$@i', $route ) ) {
+            $is_token_route = true;
+            break;
+        }
+    }
+    if ( ! $is_token_route ) {
+        return $result;
+    }
+
+    // Look for a token in query / body / multipart.
+    $token = '';
+    if ( isset( $_GET['token'] ) && is_string( $_GET['token'] ) ) {
+        $token = $_GET['token'];
+    } elseif ( isset( $_POST['token'] ) && is_string( $_POST['token'] ) ) {
+        $token = $_POST['token'];
+    } elseif ( isset( $_REQUEST['token'] ) && is_string( $_REQUEST['token'] ) ) {
+        $token = $_REQUEST['token'];
+    } else {
+        // JSON body — read raw input. wp_get_request_data is not
+        // available this early, so parse the body ourselves. Cap at
+        // 64KB to avoid pathological reads on large multipart uploads
+        // that don't carry a token (those will fall through and fail
+        // route-level auth, which is correct).
+        $ctype = isset( $_SERVER['CONTENT_TYPE'] ) ? (string) $_SERVER['CONTENT_TYPE'] : '';
+        if ( stripos( $ctype, 'application/json' ) !== false ) {
+            $raw = file_get_contents( 'php://input', false, null, 0, 65536 );
+            if ( $raw ) {
+                $decoded = json_decode( $raw, true );
+                if ( is_array( $decoded ) && isset( $decoded['token'] ) && is_string( $decoded['token'] ) ) {
+                    $token = $decoded['token'];
+                }
+            }
+        }
+    }
+
+    if ( ! $token || ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
+        return $result;
+    }
+
+    // A valid nonce proves the call came from our own page: WordPress's check
+    // (priority 100) then keeps the signed-in user. Read as it reads it.
+    $nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : ( isset( $_SERVER['HTTP_X_WP_NONCE'] ) ? $_SERVER['HTTP_X_WP_NONCE'] : null );
+    if ( is_string( $nonce ) && wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+        return $result;
+    }
+
+    // No valid nonce: signed out. Each route handler checks the token against
+    // its own table and refuses one it does not know.
+    wp_set_current_user( 0 );
+    return true;
+}
 
 /**
  * Register (do not enqueue) the shared loading-system CSS + JS so consumers
