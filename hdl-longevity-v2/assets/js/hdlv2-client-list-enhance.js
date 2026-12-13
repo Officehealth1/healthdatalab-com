@@ -1285,7 +1285,7 @@
                 body: 'They will not receive any further emails. You can’t undo this without them resubmitting the widget.',
                 confirmLabel: 'Yes, reject',
                 cancelLabel: 'Cancel'
-              });
+              }, btn);
           ask.then(function (ok) { if (ok) doQueuePendingAction(btn, action, leadId); });
         } else {
           doQueuePendingAction(btn, action, leadId);
@@ -1623,7 +1623,7 @@
               body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
               confirmLabel: 'Yes, send invite',
               cancelLabel: 'Cancel'
-            });
+            }, btn);
         ask.then(function (ok) {
           if (!ok) return;
           releaseFromQueue(btn, stub);
@@ -2391,10 +2391,19 @@
   // then re-fetch the (now cached) URL through the same ownership-checked route.
   // Plan 87, T4 — the screen's own dialog only, never the browser's box. HDLV2UI is a declared dependency of this
   // script; if it failed to load, the action is not taken and the console says so once.
+  // Plan 106 T1: the words also stand beside the pressed control (btn), once, so the press is not silent.
   var _noDialogLogged = false;
-  function askUI(opts) {
+  function askUI(opts, btn) {
     if (window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function') return window.HDLV2UI.confirm(opts);
     if (!_noDialogLogged && window.console) { _noDialogLogged = true; window.console.warn('HDLV2: the dialog script did not load; the action was not taken.'); }
+    if (btn && btn.parentNode && !btn.parentNode.querySelector('.hdlv2-nodialog')) {
+      var say = document.createElement('span');
+      say.className = 'hdlv2-nodialog';
+      say.setAttribute('role', 'alert');
+      say.style.cssText = 'display:block;margin-top:4px;font-size:13px;line-height:1.4;color:#dc2626;';
+      say.textContent = 'The question box did not load, so nothing was done. Reload the page and try again.';
+      btn.parentNode.insertBefore(say, btn.nextSibling);
+    }
     return Promise.resolve(false);
   }
 
@@ -3099,7 +3108,7 @@
           body: 'This emails them the link to the ' + rn('paid', 'Full Report') + ' form and cannot be undone.',
           confirmLabel: 'Yes, send invite',
           cancelLabel: 'Cancel'
-        });
+        }, btn);
     ask.then(function (confirmed) {
       if (!confirmed) return;
       _doReleaseWhy(c, btn, panel);
@@ -4745,7 +4754,7 @@
           body:  body,
           confirmLabel: 'Remove client',
           cancelLabel:  'Keep'
-        });
+        }, btn);
 
     ask.then(function (confirmed) {
       if (!confirmed) return;
@@ -5129,7 +5138,7 @@
     // through the fetch and re-enables on completion.
     btn.disabled = true;
     var copy = resendConfirmCopy(c);
-    var ask = askUI({ title: copy.title, body: copy.body, confirmLabel: copy.confirmLabel, cancelLabel: copy.cancelLabel });
+    var ask = askUI({ title: copy.title, body: copy.body, confirmLabel: copy.confirmLabel, cancelLabel: copy.cancelLabel }, btn);
     ask.then(function (confirmed) {
       if (!confirmed) { btn.disabled = false; return; }
       doResendLink(btn, c);

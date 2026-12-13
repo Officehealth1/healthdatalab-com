@@ -827,7 +827,7 @@
       // Step 1
       + '<div style="margin-bottom:12px;">'
       + '<p style="font-size:12px;color:#2c3e50;margin:0 0 3px;font-weight:600;">Step 1: Copy the code</p>'
-      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;">Click the green <strong>Copy to Clipboard</strong> button above.</p>'
+      + '<p style="font-size:12px;color:#2c3e50;margin:0;line-height:1.5;">Click the <strong>Copy to Clipboard</strong> button above.</p>'
       + '</div>'
       // Step 2
       + '<div style="margin-bottom:12px;">'
@@ -1099,6 +1099,18 @@
     if (window.HDLV2UI && typeof window.HDLV2UI.toast === 'function') window.HDLV2UI.toast(msg, 'error');
   }
 
+  // Plan 106 T1 — if that dialog script did not load, the press is not silent: the words stand beside the pressed
+  // control, once (same words as the client list's askUI).
+  function sayNoDialog(btn) {
+    if (!btn || !btn.parentNode || btn.parentNode.querySelector('.hdlv2-nodialog')) return;
+    var say = document.createElement('span');
+    say.className = 'hdlv2-nodialog';
+    say.setAttribute('role', 'alert');
+    say.style.cssText = 'display:block;margin-top:4px;font-size:13px;line-height:1.4;color:#dc2626;';
+    say.textContent = 'The question box did not load, so nothing was done. Reload the page and try again.';
+    btn.parentNode.insertBefore(say, btn.nextSibling);
+  }
+
   // Plan 87, T4 — a new invite link shown in the page (set as text, with a copy button) where the browser's box
   // showed it. Closing it reloads the page, as that box's OK did.
   function showInviteLinkBox(link) {
@@ -1156,7 +1168,7 @@
 
     // Plan 87, T4 — Reject asks in the page's own dialog (same words), never the browser's box.
     if (action === 'reject' && !btn.hasAttribute('data-asked')) {
-      if (!(window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function')) return;
+      if (!(window.HDLV2UI && typeof window.HDLV2UI.confirm === 'function')) { sayNoDialog(btn); return; }
       window.HDLV2UI.confirm({
         title: 'Reject this lead?',
         body: 'They will not receive any further emails. You can’t undo this without them resubmitting the widget.',
