@@ -93,7 +93,7 @@ console.log('── L2.8 the look and the reach ──');
 const rule = (sel) => { const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
 const inCard = rule('.hdlv2-oc-flags .hdlv2-liveq-flag');
 ok(!/transparent|#2c3e50/.test(inCard), 'L2.8a inside the card the sentence keeps the base red box (no transparent fill, no dark text)');
-ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p')), 'L2.8b the lines of a cell sit close (8 px), at a weight the theme cannot beat');
+ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p')) && /padding:\s*0/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p')), 'L2.8b the lines of a cell sit close (8 px, and none of the theme\'s 1em p padding), at a weight the theme cannot beat');
 ok(!/border-left/.test(fn('flagRows')) && !/hdlv2-oc-flags[^{]*\{[^}]*border-left/.test(css), 'L2.8c no bar beside anything');
 ok(count(js, 'flagRows(') === 2 && /if \(CFG\.live_listen\) \{[\s\S]{0,400}flagRows\(f\.flags\)/.test(js), 'L2.8d flagRows is called once, on the one-box path only');
 
