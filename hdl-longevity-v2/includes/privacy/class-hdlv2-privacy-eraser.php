@@ -413,8 +413,9 @@ class HDLV2_Privacy_Eraser {
                 }
             }
         }
-        // Plan 106 R2b: a failed flag letter's retry carries the address in its copy; a public lead's row has no record id.
-        foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT id, payload FROM $t WHERE job_type = %s", 'flag_notify_retry' ) ) as $r ) {
+        // Plan 106 R2b: a failed flag letter's retry carries the address in its copy; a public lead's row has no record id
+        // (a row with one is found above by its record, and is not taken by address from another live account).
+        foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT id, payload FROM $t WHERE job_type = %s AND reference_id IS NULL", 'flag_notify_retry' ) ) as $r ) {
             $pl = (array) json_decode( (string) $r->payload, true );
             if ( '' !== $k['email'] && strtolower( trim( (string) ( $pl['progress']['client_email'] ?? '' ) ) ) === $k['email'] ) {
                 $out[ (int) $r->id ] = $pl;

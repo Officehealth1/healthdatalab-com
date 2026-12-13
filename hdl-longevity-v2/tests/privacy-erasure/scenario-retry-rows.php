@@ -20,6 +20,9 @@ $lee   = $db->insert( 'wp_hdlv2_jobs', array( 'job_type' => 'flag_notify_retry',
 $kim   = $db->insert( 'wp_hdlv2_jobs', array( 'job_type' => 'flag_notify_retry', 'reference_id' => null, 'payload' => $letter( 'kim@example.test' ) ) );
 $near  = $db->insert( 'wp_hdlv2_jobs', array( 'job_type' => 'flag_notify_retry', 'reference_id' => null, 'payload' => $letter( 'lee@example.test.evil' ) ) );
 $other = $db->insert( 'wp_hdlv2_jobs', array( 'job_type' => 'redflag_scan', 'reference_id' => null, 'payload' => $letter( 'lee@example.test' ) ) );
+// A waiting retry tied to a record of another live account that carries the same address: the eraser leaves such records
+// alone (find() counts them as foreign), so their letter may not be deleted by the address either.
+$foreign = $db->insert( 'wp_hdlv2_jobs', array( 'job_type' => 'flag_notify_retry', 'reference_id' => 77, 'payload' => $letter( 'lee@example.test' ) ) );
 
 $has = function ( $id ) use ( $db ) { return (bool) $db->get_var( 'SELECT COUNT(*) FROM wp_hdlv2_jobs WHERE id = ' . (int) $id ); };
 
@@ -29,5 +32,6 @@ ok( 'R2b.1 the lead\'s retry job (no record id, address in another letter case) 
 ok( 'R2b.2 another person\'s retry job is untouched', $has( $kim ) );
 ok( 'R2b.3 an address that only starts like hers is untouched', $has( $near ) );
 ok( 'R2b.4 a job of another type is not matched by the copy\'s address', $has( $other ) );
+ok( 'R2b.5 a retry tied to another record (found by its record id, not the address) is untouched', $has( $foreign ) );
 
 done_report();

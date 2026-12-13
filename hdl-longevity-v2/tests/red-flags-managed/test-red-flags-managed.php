@@ -449,6 +449,22 @@ section( 'S2 a failed flag letter is sent again; after the third failure the ale
     check( 'S2.17c a throw on the last try: the job ends', $j && 'failed' === $j->status );
     check( 'S2.17d the last try sends exactly one alert', 1 === count( mails_to( 'ops-a@example.test' ) ) );
     check( 'S2.17e the job keeps no personal data once it has ended', $j && '{}' === $j->payload );
+
+    // B3 (plan 106 R2a, second review) — the whole mail system throws on the retries, the alert's letter too: the job
+    // still ends with no personal data.
+    fresh( array( 'hdlv2_ff_safety_screen' => 1 ) );
+    seed_client();
+    $sends = 0;
+    $GLOBALS['mail_fails'] = function () use ( &$sends ) {
+        if ( ++$sends <= 2 ) return true;
+        throw new RuntimeException( 'mail transport down' );
+    };
+    HDLV2_Safety_Screen::process( FP, $GLOBALS['TODAY'] );
+    tick();
+    tick();
+    $j = retry_jobs()[0] ?? null;
+    check( 'S2.17f every send throws, the alert too: the job ends', $j && 'failed' === $j->status );
+    check( 'S2.17g and keeps no personal data', $j && '{}' === $j->payload );
     $GLOBALS['mail_fails'] = null;
 
     // C — the two letters are retried independently.

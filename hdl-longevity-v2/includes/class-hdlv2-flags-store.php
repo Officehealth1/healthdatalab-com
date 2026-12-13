@@ -244,8 +244,12 @@ class HDLV2_Flags_Store {
 			return array( 'sent' => true );
 		}
 		if ( (int) $job->attempts >= (int) $job->max_attempts ) {
-			self::alert( $p, $flags, $left );
-			self::job_payload( $job, (object) array() );
+			self::job_payload( $job, (object) array() ); // wiped first: a mail system that throws must not keep the copy
+			try {
+				self::alert( $p, $flags, $left );
+			} catch ( \Throwable $e ) {
+				error_log( '[HDLV2 SAFETY] flag letter alert threw ' . get_class( $e ) . ' (job ' . (int) $job->id . ')' );
+			}
 		} else {
 			$payload['left'] = $left; // the next try sends only what is still owed
 			self::job_payload( $job, $payload );
