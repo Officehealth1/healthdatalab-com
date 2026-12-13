@@ -9,7 +9,7 @@
  *  P.3  a good piece: { seq, text }, one Deepgram call, nova-3, a 15-second limit, the client's own medicine and
  *       condition names as hint words (cleaned, capped). P.3f (gate fix G3): a long word inside a short part is a
  *       hint by itself as well as in its phrase, single words before phrases when the list is cut.
- *  P.4  the same Idempotency-Key twice: Deepgram once.
+ *  P.4  the same Idempotency-Key twice: Deepgram twice (plan 101 F1: no answer is stored, nothing is replayed).
  *  P.5  Deepgram fails: 502 with our own sentence, none of its body.
  *  P.6  a piece with no speech: 200 with empty text.
  *  P.7  the log holds numbers only; no table written (only the day's counter, a transient).
@@ -88,7 +88,7 @@ $GLOBALS['ai_replies'] = array( ll_dg(), ll_dg() );
 $n = count( $GLOBALS['http_urls'] );
 ll_call( R_PIECE, 3, $good, array( 'Idempotency-Key' => 'piece-same-key' ), array( 'audio' => ll_file() ) );
 ll_call( R_PIECE, 3, $good, array( 'Idempotency-Key' => 'piece-same-key' ), array( 'audio' => ll_file() ) );
-check( 'P.4 Deepgram once', $n + 1 === count( $GLOBALS['http_urls'] ) );
+check( 'P.4 Deepgram twice: nothing stored, nothing replayed', $n + 2 === count( $GLOBALS['http_urls'] ) );
 
 echo "── P.5 Deepgram fails ──\n";
 $GLOBALS['ai_replies'] = array( array( 'raw' => array( 500, json_encode( array( 'err_msg' => 'INTERNALBODYWORDS' ) ) ) ) );

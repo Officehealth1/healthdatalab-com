@@ -8,7 +8,7 @@
  *   C.3  a forced cut at 30 s of non-stop sound.
  *   C.4  a piece with no sound is dropped, not sent.
  *   C.5  answers that arrive out of order are handed over by seq.
- *   C.6  one retry (a new key), then "missed" and the next piece still lands.
+ *   C.6  one retry of the same piece, then "missed" and the next piece still lands (no key since plan 101 F1).
  *   C.7  three failed pieces in a row stop listening ("unavailable") and free the microphone.
  *   C.8  no cut for 40 s (a tab in the background): "paused", then a cut at once.
  *   C.9  leaving the page frees the microphone and sends nothing.
@@ -109,8 +109,8 @@ ok(w.posts.length === 0, 'C.2a no cut before the piece is 6 s long, even after a
 speak(w, 1500); quiet(w, 800); await flush();
 ok(w.log.indexOf('start2') > -1 && w.log.indexOf('start2') < w.log.indexOf('stop1'), 'C.2b the next recorder starts before the last one stops');
 const p1 = w.posts[0];
-ok(w.posts.length === 1 && p1.seq === 1 && p1.form.get('progress_id') === '10' && p1.form.get('audio') && p1.form.get('audio').size > 0 && p1.o.headers['X-WP-Nonce'] === 'n0nce' && p1.o.method === 'POST' && !!p1.key,
-  'C.2c one POST: nonce, progress_id, seq 1, the sound, an Idempotency-Key');
+ok(w.posts.length === 1 && p1.seq === 1 && p1.form.get('progress_id') === '10' && p1.form.get('audio') && p1.form.get('audio').size > 0 && p1.o.headers['X-WP-Nonce'] === 'n0nce' && p1.o.method === 'POST' && p1.key === undefined,
+  'C.2c one POST: nonce, progress_id, seq 1, the sound, no Idempotency-Key (plan 101 F1: nothing is stored)');
 
 // C.3
 w = world(); w.L.start(); await flush();
@@ -138,7 +138,7 @@ ok(JSON.stringify(w.texts) === JSON.stringify([[1, 'first'], [2, 'second']]), 'C
 w = world(); w.L.start(); await flush();
 speak(w, 6100); quiet(w, 800); await flush();
 w.posts[0].drop(); await flush(); w.advance(2000); await flush();
-ok(w.posts.length === 2 && w.posts[1].seq === 1 && w.posts[1].key !== w.posts[0].key, 'C.6a one retry, with a new key');
+ok(w.posts.length === 2 && w.posts[1].seq === 1 && w.posts[1].form.get('audio').size === w.posts[0].form.get('audio').size, 'C.6a one retry of the same piece');
 w.posts[1].ok({ code: 'listen_failed' }, 502); await flush(); w.advance(2000); await flush();
 ok(w.posts.length === 2 && last(w.states) === 'missed', 'C.6b no second retry: "missed"');
 speak(w, 6100); quiet(w, 800); await flush();

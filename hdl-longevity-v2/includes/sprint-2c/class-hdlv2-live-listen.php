@@ -119,7 +119,8 @@ class HDLV2_Live_Listen {
     /**
      * POST /audio/listen-piece { progress_id, seq, audio } — registered by HDLV2_Consultation only when on, behind
      * check_practitioner_auth; ownership by plan 13's owned() (owner or admin, anyone else 404, as "Suggest
-     * questions"). One Idempotency-Key per attempt: a lost answer retried with the same key is charged once.
+     * questions"). No answer is stored (plan 101 F1): the client's words are never kept on the server, so a retried
+     * piece is a new Deepgram call; the day guard below holds the money.
      */
     public static function rest_piece( $request ) {
         $found = HDLV2_Health_Analysis::owned( (int) $request->get_param( 'progress_id' ) );
@@ -150,44 +151,41 @@ class HDLV2_Live_Listen {
         }
         $mime = self::TYPES[ $found_type ];
 
-        $scope = 'listen:' . (int) $consult->id . ':' . get_current_user_id();
-        return HDLV2_Idempotency::wrap_ai( $request, $scope, function () use ( $progress, $consult, $seq, $file, $bytes, $mime ) {
-            // Two pieces at the same moment may both pass this check and overshoot the day by a piece or two: accepted.
-            // ponytail: the day's count is read here and written below, so two listeners at one moment can lose a
-            // piece's seconds. Fine for one listener at a time; an atomic count before several listen at once.
-            $day = (float) get_transient( self::day_key() );
-            if ( $day >= self::DAY_MINUTES * 60 ) {
-                self::log( $consult, $bytes, 0, 0, 'resting' );
-                return new WP_Error( 'listen_resting', self::RESTING, array( 'status' => 429 ) );
+        // Two pieces at the same moment may both pass this check and overshoot the day by a piece or two: accepted.
+        // ponytail: the day's count is read here and written below, so two listeners at one moment can lose a
+        // piece's seconds. Fine for one listener at a time; an atomic count before several listen at once.
+        $day = (float) get_transient( self::day_key() );
+        if ( $day >= self::DAY_MINUTES * 60 ) {
+            self::log( $consult, $bytes, 0, 0, 'resting' );
+            return new WP_Error( 'listen_resting', self::RESTING, array( 'status' => 429 ) );
+        }
+        // The piece is counted before Deepgram is asked (an estimate from its size), then corrected to the seconds
+        // Deepgram reports, silent pieces included; a failed call keeps the estimate (it may have been billed).
+        $est = $bytes / self::EST_BPS;
+        set_transient( self::day_key(), $day + $est, 2 * DAY_IN_SECONDS );
+        $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], array(
+            'mime'     => $mime,
+            'timeout'  => self::TIMEOUT,
+            'keyterms' => self::keyterms( $progress ),
+        ) );
+        if ( is_wp_error( $out ) && 'empty_transcript' === $out->get_error_code() ) {
+            // A piece with no speech is not a failure.
+            $out = array( 'transcript' => '', 'duration_sec' => $out->get_error_data()['duration_sec'] ?? null );
+        }
+        if ( is_wp_error( $out ) ) {
+            $status = (int) ( $out->get_error_data()['status'] ?? 0 );
+            self::log( $consult, $bytes, 0, 0, 402 === $status ? 'no_credit' : 'failed:' . $out->get_error_code() );
+            if ( 402 === $status ) {
+                self::alert_no_credit();
+                return new WP_Error( 'listen_no_credit', self::NO_CREDIT, array( 'status' => 503 ) );
             }
-            // The piece is counted before Deepgram is asked (an estimate from its size), then corrected to the seconds
-            // Deepgram reports, silent pieces included; a failed call keeps the estimate (it may have been billed).
-            $est = $bytes / self::EST_BPS;
-            set_transient( self::day_key(), $day + $est, 2 * DAY_IN_SECONDS );
-            $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], array(
-                'mime'     => $mime,
-                'timeout'  => self::TIMEOUT,
-                'keyterms' => self::keyterms( $progress ),
-            ) );
-            if ( is_wp_error( $out ) && 'empty_transcript' === $out->get_error_code() ) {
-                // A piece with no speech is not a failure.
-                $out = array( 'transcript' => '', 'duration_sec' => $out->get_error_data()['duration_sec'] ?? null );
-            }
-            if ( is_wp_error( $out ) ) {
-                $status = (int) ( $out->get_error_data()['status'] ?? 0 );
-                self::log( $consult, $bytes, 0, 0, 402 === $status ? 'no_credit' : 'failed:' . $out->get_error_code() );
-                if ( 402 === $status ) {
-                    self::alert_no_credit();
-                    return new WP_Error( 'listen_no_credit', self::NO_CREDIT, array( 'status' => 503 ) );
-                }
-                return new WP_Error( 'listen_failed', self::MISSED, array( 'status' => 502 ) );
-            }
-            $sec = null === $out['duration_sec'] ? $est : (float) $out['duration_sec'];
-            set_transient( self::day_key(), (float) get_transient( self::day_key() ) - $est + $sec, 2 * DAY_IN_SECONDS );
-            $text = (string) $out['transcript'];
-            self::log( $consult, $bytes, $sec, mb_strlen( $text ), 'ok' );
-            return rest_ensure_response( array( 'seq' => $seq, 'text' => $text ) );
-        } );
+            return new WP_Error( 'listen_failed', self::MISSED, array( 'status' => 502 ) );
+        }
+        $sec = null === $out['duration_sec'] ? $est : (float) $out['duration_sec'];
+        set_transient( self::day_key(), (float) get_transient( self::day_key() ) - $est + $sec, 2 * DAY_IN_SECONDS );
+        $text = (string) $out['transcript'];
+        self::log( $consult, $bytes, $sec, mb_strlen( $text ), 'ok' );
+        return rest_ensure_response( array( 'seq' => $seq, 'text' => $text ) );
     }
 
     /** One e-mail a UTC day to the plugin's alert setting when Deepgram's credit is used up. No client data in it. */

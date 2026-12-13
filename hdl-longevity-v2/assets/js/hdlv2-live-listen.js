@@ -32,7 +32,7 @@ window.HDLV2LiveListen = (function () {
 
   function create(o) {
     var on = false, paused = false, stream = null, ctx = null, analyser = null, buf = null, tickTimer = null;
-    var type = '', session = 0, cur = null, seq = 0, nextOut = 1, results = {}, fails = 0, lastCut = 0, quietSince = 0;
+    var type = '', cur = null, seq = 0, nextOut = 1, results = {}, fails = 0, lastCut = 0, quietSince = 0;
     var last = '';
 
     function state(s) { last = s; if (o.onState) o.onState(s); }
@@ -40,7 +40,6 @@ window.HDLV2LiveListen = (function () {
     function start() {
       if (on) return;
       on = true;
-      session = Date.now();
       state('starting');
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
         if (!on) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); return; }
@@ -148,9 +147,8 @@ window.HDLV2LiveListen = (function () {
       fetch(o.url, {
         method: 'POST',
         credentials: 'same-origin',
-        // A new key per attempt: the server keeps an answer for its key, a failure included. X-HDLV2-Bg: a limit
-        // reached here is said on the card, never in the site's "Give us a moment" box.
-        headers: { 'X-WP-Nonce': o.nonce, 'X-HDLV2-Bg': '1', 'Idempotency-Key': 'listen-' + o.progressId + '-' + session + '-' + n + '-' + attempt },
+        // X-HDLV2-Bg: a limit reached here is said on the card, never in the site's "Give us a moment" box.
+        headers: { 'X-WP-Nonce': o.nonce, 'X-HDLV2-Bg': '1' },
         body: fd
       })
         .then(function (r) {
