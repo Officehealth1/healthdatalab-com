@@ -93,7 +93,9 @@ console.log('── L2.8 the look and the reach ──');
 const rule = (sel) => { const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
 const inCard = rule('.hdlv2-oc-flags .hdlv2-liveq-flag');
 ok(!/transparent|#2c3e50/.test(inCard), 'L2.8a inside the card the sentence keeps the base red box (no transparent fill, no dark text)');
-ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p')) && /padding:\s*0/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p')), 'L2.8b the lines of a cell sit close (8 px, and none of the theme\'s 1em p padding), at a weight the theme cannot beat');
+ok(/margin:\s*0 0 8px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(.hdlv2-flag-when)')) && /padding:\s*0/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(.hdlv2-flag-when)')), 'L2.8b the lines of a cell sit close (8 px, and none of the theme\'s 1em p padding), at a weight the theme cannot beat');
+ok(/padding:\s*8px 12px/.test(rule('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag')), 'L2.8e the summary box keeps its 8 px 12 px inside, at a weight above the theme\'s p:last-of-type (0,2,1)');
+ok(!/hdlv2-flag-row p\s*\{[^}]*padding:\s*0/.test(css.split('.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(')[0].split('Plan 101 L2')[1] || ''), 'L2.8f the When chip keeps its own padding (the close-lines rule leaves it out)');
 ok(!/border-left/.test(fn('flagRows')) && !/hdlv2-oc-flags[^{]*\{[^}]*border-left/.test(css), 'L2.8c no bar beside anything');
 ok(count(js, 'flagRows(') === 2 && /if \(CFG\.live_listen\) \{[\s\S]{0,400}flagRows\(f\.flags\)/.test(js), 'L2.8d flagRows is called once, on the one-box path only');
 

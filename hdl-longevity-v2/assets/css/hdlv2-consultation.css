@@ -1307,11 +1307,11 @@ textarea.hdlv2-oc-paper:not([readonly]) { border-color: #3d8da0; } /* the field 
 .hdlv2-oc-flags #hdlv2-flags-rows:empty, .hdlv2-oc-flags #hdlv2-flags-line:empty { display: none; }
 /* Plan 101 L2: the short sentence first, in its own red box (the base .hdlv2-liveq-flag look, as the mockup's cx-flag),
    the detail rows under it; "RED FLAG" said once; the lines of a cell close, at a weight the theme's p cannot beat. */
-.hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0; }
+.hdlv2-onecol .hdlv2-oc-flags .hdlv2-liveq-flag { margin: 0; padding: 8px 12px; } /* above the theme's p:last-of-type */
 .hdlv2-oc-flags #hdlv2-flags-line:not(:empty) + #hdlv2-flags-rows { margin-top: 12px; }
 .hdlv2-oc-flags .hdlv2-flag-row:last-child { margin-bottom: 0; }
 .hdlv2-oc-flags.has-line .hdlv2-flag-head { display: none; }
-.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p { margin: 0 0 8px; padding: 0; } /* the theme gives every p 1em below */
+.hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:not(.hdlv2-flag-when) { margin: 0 0 8px; padding: 0; } /* the theme gives every p 1em below */
 .hdlv2-onecol .hdlv2-oc-flags .hdlv2-flag-row p:last-child { margin-bottom: 0; }
 .hdlv2-flag-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 0 0 12px; padding: 16px; border: 1px solid #fecaca; border-radius: 10px; background: #fff; }
 .hdlv2-flag-row p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: #2c3e50; }
