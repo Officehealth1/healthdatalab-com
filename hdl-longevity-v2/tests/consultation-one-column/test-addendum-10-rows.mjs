@@ -37,6 +37,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 const unesc = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // A rule of the stylesheet: the declarations of the first rule whose selector holds every given piece.
 const rule = (...parts) => { const m = css.split('}').find((r) => { const sel = r.split('{')[0]; return r.includes('{') && parts.every((p) => sel.includes(p)); }); return m ? m.split('{')[1] : ''; };
+// The declarations of the rule whose selector is exactly this one (comments left out).
+const exact = (sel) => { const m = css.split('}').find((r) => r.includes('{') && r.split('{')[0].replace(/\/\*[\s\S]*?\*\//g, '').trim() === sel); return m ? m.split('{')[1] : ''; };
 const NOTICE = 'The note for the client is not approved,</strong> so it will not print in the report.';
 
 // A plain element for the fake pages below.
@@ -337,6 +339,11 @@ console.log('── i, r4, r10 the transcript\'s view as drawn ──');
   ok(/^<h3 class="hdlv2-liveq-title">Questions to ask<\/h3><ol class="hdlv2-liveq-list">[\s\S]*<\/ol><p class="hdlv2-liveq-updated">Updated \d\d:\d\d<\/p>$/.test(set), 'r4b a set keeps the title; "Updated" sits under the list');
   ok(!/#hdlv2-listen\[aria-pressed="true"\]\s*\{\s*background:\s*#004F59/i.test(css), 'r10d "Listen" while on keeps the usual fill (no darker pressed fill)');
   ok(/background:\s*#10b981/.test(rule('.hdlv2-listen-meter span')), 'r10e the listening mark is green, as drawn');
+  // row 10's spacing, measured on the test site against the mockup (state 1, 1440): title, switch, buttons, reason line, box
+  ok(/padding:\s*0/.test(exact('.hdlv2-oc-part')) && /margin:\s*0 0 14px/.test(exact('.hdlv2-oc-switch')), 'r10f the part title carries no theme padding; the switch stands 14 px above the chips');
+  ok(/margin-top:\s*14px/.test(exact('.hdlv2-listen-card .hdlv2-health-actions')) && /margin:\s*6px 0 0/.test(exact('.hdlv2-oc-why')), 'r10g the buttons stand 14 px under the reminder; the reason line 6 px under the buttons');
+  ok(/display:\s*none/.test(rule('.hdlv2-listen-statusrow:has(')), 'r10h an empty status row takes no room');
+  ok(/rows="8"/.test(tv) && /rows="10"/.test(two), 'r10i the transcript box is 8 lines tall as drawn; the two columns keep 10');
 }
 
 console.log(`\nPASS=${PASS} FAIL=${FAIL}`);

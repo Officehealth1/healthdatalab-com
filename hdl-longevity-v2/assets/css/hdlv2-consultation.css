@@ -1235,7 +1235,7 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-onecol :is(.hdlv2-oc-go, .hdlv2-oc-flagchip, .hdlv2-oc-toc a, .hdlv2-oc-switch [role="tab"], button):focus-visible { outline: 2px solid #3d8da0; outline-offset: 2px; }
 
 /* one heading system: each part opens the same way, numbered; titles inside a part are one small label */
-.hdlv2-oc-part { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; font: 700 18px/1.3 'Poppins', sans-serif; color: #2c3e50; }
+.hdlv2-oc-part { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; padding: 0; font: 700 18px/1.3 'Poppins', sans-serif; color: #2c3e50; } /* padding: the site theme adds 10 px under every h2 (Addendum 10) */
 .hdlv2-oc-part .hdlv2-oc-num { color: #3d8da0; }
 .hdlv2-oc-part small { font: 400 13px/1.4 'Inter', sans-serif; color: #555; }
 .hdlv2-onecol :is(.hdlv2-organised-sec h3, .hdlv2-oc-wrote h3, .hdlv2-flag-title) { margin: 0 0 6px; font: 600 11px/1.4 'Inter', sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #004f59; }
@@ -1273,7 +1273,7 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-wrote .hdlv2-background-row + .hdlv2-background-row { border-top: 1px solid #e4e6ea; }
 
 /* 4 the consultation: the switch, the views, the buttons by job */
-.hdlv2-oc-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 4px; border: 1px solid #e4e6ea; border-radius: 999px; background: #f8f9fb; }
+.hdlv2-oc-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid #e4e6ea; border-radius: 999px; background: #f8f9fb; }
 .hdlv2-oc-switch [role="tab"] { display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; font: 600 14px/1.3 'Inter', sans-serif; color: #2c3e50; cursor: pointer; }
 .hdlv2-oc-switch [role="tab"]:hover { background: #fff; }
 .hdlv2-oc-switch [role="tab"][aria-selected="true"] { background: #004f59; color: #fff; }
@@ -1287,7 +1287,7 @@ body.hdlv2-wide-page .hdlv2-consult-layout {
 .hdlv2-oc-consult .hdlv2-health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; }
 .hdlv2-oc-consult .hdlv2-health-actions button, .hdlv2-oc-finish button { width: auto; margin: 0; }
 .hdlv2-onecol button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
-.hdlv2-oc-why { margin: 10px 0 0; font: 400 13px/1.4 'Inter', sans-serif; color: #555; }
+.hdlv2-oc-why { margin: 6px 0 0; font: 400 13px/1.4 'Inter', sans-serif; color: #555; }
 .hdlv2-oc-why[hidden] { display: none; }
 .hdlv2-oc-empty { margin: 0; padding: 18px 16px; border: 1px dashed #e4e6ea; border-radius: 10px; background: #f8f9fb; font: 400 14px/1.5 'Inter', sans-serif; color: #555; }
 .hdlv2-oc-paper { background: #fff; font: 400 15px/1.7 'Inter', sans-serif; color: #2c3e50; }
@@ -1350,7 +1350,7 @@ div.hdlv2-oc-paper > :last-child { margin-bottom: 0; }
 /* End of plan 92 Addendum 8 */
 
 /* v0.49.04 (plan 15) — "Listen". v0.49.14 (plan 17): its card sits in the page, above the transcript box. */
-.hdlv2-listen-card .hdlv2-health-actions { margin-top: 0; }
+.hdlv2-listen-card .hdlv2-health-actions { margin-top: 14px; } /* under the FLIGHT reminder, as drawn (Addendum 10) */
 .hdlv2-listen-card .hdlv2-consult-hint:empty { display: none; }
 .hdlv2-liveq-done .hdlv2-liveq-q,
 .hdlv2-liveq-done .hdlv2-liveq-why { text-decoration: line-through; color: #888; }
@@ -1361,6 +1361,7 @@ div.hdlv2-oc-paper > :last-child { margin-bottom: 0; }
    held at its lower edge so the last line is always the one on show. Rows part by a hairline, "Asked" sits at
    the right, the red flag's label has its own line. No bar beside anything. */
 .hdlv2-listen-statusrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.hdlv2-listen-statusrow:has(> .hdlv2-listen-meter[hidden]):has(> p:empty) { display: none; } /* empty: no room (Addendum 10) */
 .hdlv2-listen-statusrow .hdlv2-consult-hint { margin: 0; padding: 0; font-size: 12px; color: #555; }
 .hdlv2-listen-meter { display: inline-flex; align-items: center; gap: 2px; height: 16px; flex: none; }
 .hdlv2-listen-meter span {

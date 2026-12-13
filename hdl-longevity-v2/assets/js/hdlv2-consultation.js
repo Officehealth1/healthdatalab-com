@@ -267,7 +267,8 @@
   // The notes box with its mic and upload icons, the reminder and the save line: the same box in both layouts.
   function notesBox(consult) {
     return '<div class="hdlv2-consult-notes-bar">'
-      +   '<textarea id="hdlv2-consult-notes" class="hdlv2-consult-notes-input" rows="10" placeholder="Write your consultation notes here — observations, health history, recommendations, follow-ups. You can also tap the mic to record, or attach an audio file.">' + esc(consult.raw_notes || consult.typed_notes || '') + '</textarea>'
+      // eight lines on the one-column page, as the mockup draws it (Addendum 10); the two columns keep ten
+      +   '<textarea id="hdlv2-consult-notes" class="hdlv2-consult-notes-input" rows="' + (CFG.live_listen ? 8 : 10) + '" placeholder="Write your consultation notes here — observations, health history, recommendations, follow-ups. You can also tap the mic to record, or attach an audio file.">' + esc(consult.raw_notes || consult.typed_notes || '') + '</textarea>'
       +   '<div class="hdlv2-consult-notes-iconbar" id="hdlv2-consult-audio"></div>'
       + '</div>'
       + '<div class="hdlv2-addendum-reminder" role="note">'
