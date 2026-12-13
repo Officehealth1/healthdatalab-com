@@ -55,12 +55,36 @@ class HDLV2_Rate_Limit_Middleware {
     }
 
     /**
+     * The request's route in lowercase: the one value every limiter check reads.
+     *
+     * 2026-12-13 (plan 104) — WordPress matches REST routes without regard to
+     * case, so a request whose address was in capitals reached its handler
+     * while every lowercase comparison here missed it and nothing was counted.
+     * Reads only; the request itself is never changed.
+     */
+    private static function route_of( $request ) {
+        return strtolower( (string) $request->get_route() );
+    }
+
+    /**
+     * The request's method as the limiter counts it.
+     *
+     * 2026-12-13 (plan 104, fix row H1) — WordPress runs a route's GET handler
+     * for a HEAD request when no HEAD handler is registered (none in V2), but
+     * no tier lists HEAD, so those calls were not counted per caller.
+     */
+    private static function method_of( $request ) {
+        $method = strtoupper( (string) $request->get_method() );
+        return 'HEAD' === $method ? 'GET' : $method;
+    }
+
+    /**
      * Filter callback for rest_pre_dispatch.
      */
     public static function check_request( $result, $server, $request ) {
         if ( $result !== null ) return $result;
 
-        $route = $request->get_route();
+        $route = self::route_of( $request );
         if ( strpos( $route, '/hdl-v2/v1/' ) !== 0 ) return null;
 
         // Reset per-request state. PHP statics persist across LSAPI/FastCGI
@@ -72,7 +96,7 @@ class HDLV2_Rate_Limit_Middleware {
         self::$last_tier     = null;
 
         try {
-            $method = strtoupper( $request->get_method() );
+            $method = self::method_of( $request );
             $tier   = HDLV2_Rate_Limit_Policy::tier_for_request( $method, $route );
             $ip     = self::get_ip();
             $token  = self::get_token( $request );
@@ -300,7 +324,7 @@ class HDLV2_Rate_Limit_Middleware {
      * rest_post_dispatch — attach X-RateLimit-* headers to every V2 response.
      */
     public static function add_headers( $response, $server, $request ) {
-        $route = $request->get_route();
+        $route = self::route_of( $request );
         if ( strpos( $route, '/hdl-v2/v1/' ) !== 0 ) return $response;
         if ( ! ( $response instanceof WP_REST_Response ) ) return $response;
         if ( self::$last_consumed === null ) return $response;
