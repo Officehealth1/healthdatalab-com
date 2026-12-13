@@ -32,7 +32,7 @@ const css = fs.readFileSync(new URL('../../assets/css/hdlv2-consultation.css', i
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
 const NAMES = ['drawsFlags', 'liveList', 'oneColumn', 'partTitle', 'consultBox', 'transcriptView', 'transcriptRead', 'boxOpens', 'boxLead', 'boxOff', 'renderHealthFields', 'backgroundRows',
-  'briefPart', 'renderBriefMeta', 'healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'redFlags', 'flagRows', 'showFlags'];
+  'briefPart', 'renderBriefMeta', 'healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'noteHtml', 'formatRichText', 'redFlags', 'flagRows', 'showFlags'];
 const missing = NAMES.filter((n) => fn(n) === '');
 ok(missing.length === 0, 'the page\'s parts and the box\'s state are top-level functions in the consultation script' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
 if (missing.length) { console.log(`\nPASS=${PASS} FAIL=${FAIL}`); process.exit(1); }
@@ -48,7 +48,7 @@ const ctx = {
   formatRelativeTime: () => '1 min ago', document: { getElementById: (id) => reg[id] || null },
 };
 vm.createContext(ctx);
-const VARS = ['  var SUB = ', '  var liveAsked = ', '  var liveShown = '].map((h) => cut(h, '\n'));
+const VARS = ['  var SUB = ', '  var liveAsked = ', '  var liveShown = ', '  var LIVEQ_TITLE = ', '  var LIVEQ_EMPTY = '].map((h) => cut(h, '\n'));
 vm.runInContext(VARS.join('\n') + '\n' + NAMES.map(fn).join('\n'), ctx);
 const run = (code) => vm.runInContext(code, ctx);
 const at = (s, n) => s.indexOf(n);
@@ -77,7 +77,7 @@ let b = run('consultBox(' + JSON.stringify(DATA) + ', {})');
 const tabs = b.match(/<button type="button" role="tab"[^>]*>[^<]*<\/button>/g) || [];
 ok(/role="tablist" aria-label="What the box shows"/.test(b) && tabs.length === 3 && tabs.map((t) => t.replace(/<[^>]+>/g, '')).join('|') === 'Transcript|Analysis|Note for the client', 'O2.1 a tablist of three: Transcript, Analysis, Note for the client');
 ok(['transcript', 'analysis', 'note'].every((v) => b.includes('id="hdlv2-oc-tab-' + v + '" aria-controls="hdlv2-oc-view-' + v + '"') && new RegExp('role="tabpanel" id="hdlv2-oc-view-' + v + '" aria-labelledby="hdlv2-oc-tab-' + v + '" hidden').test(b)), 'O2.2 each tab names its panel and each panel its tab; all hidden until the page opens one');
-ok((b.match(/<textarea/g) || []).length === 1 && /<label for="hdlv2-consult-notes">Consultation transcript<\/label>/.test(b), 'O2.3 the transcript view holds the one text box of the page, labelled "Consultation transcript"');
+ok((b.match(/<textarea/g) || []).length === 1 && /<label for="hdlv2-consult-notes" class="hdlv2-sr-only">Consultation transcript<\/label>/.test(b), 'O2.3 the transcript view holds the one text box of the page, labelled "Consultation transcript" (for screen readers: Addendum 10 row 11)');
 ok(at(b, 'id="hdlv2-consult-notes"') < at(b, 'id="hdlv2-listen-card"') && at(b, 'id="hdlv2-listen-card"') < at(b, 'id="hdlv2-liveq-body"'), 'O2.4 the box, then its buttons, then the questions (beside it on a wide screen)');
 b = run('consultBox(' + JSON.stringify(Object.assign({}, DATA, { final_report: { id: 7 } })) + ', {})');
 // plan 92 Addendum 9 R4 (WALK 99 F4): after the report the transcript stays on show, read only, none of its buttons
@@ -102,7 +102,8 @@ const ROWS = [
 for (const [name, s, view, lead, off, on = []] of ROWS) {
   const t = T(s);
   const offIds = Object.keys(t.off);
-  ok(t.view === view && t.lead === lead && off.every((id) => offIds.includes(id) && t.off[id].length > 10) && (lead === null || !offIds.includes(lead)) && on.every((id) => !offIds.includes(id)),
+  // a reason under the box, or none where the note's chip says it (Addendum 10 row 7: approved)
+  ok(t.view === view && t.lead === lead && off.every((id) => offIds.includes(id) && (t.off[id].length > 10 || (id === 'hdlv2-health-approve' && s.approved && t.off[id] === ''))) && (lead === null || !offIds.includes(lead)) && on.every((id) => !offIds.includes(id)),
     'O3 ' + name + ': opens on ' + view + ', filled: ' + (lead || 'none') + (off.length ? ', off with a reason: ' + off.join(', ') : '') + (t.view === view && t.lead === lead ? '' : ' (got ' + t.view + ', ' + t.lead + ')'));
 }
 ok(T(S({ analysis: 'done', note: true }), 'note').lead === 'hdlv2-health-approve', 'O3.n on the note\'s view, a note not approved: "Approve for the report" is the filled one');

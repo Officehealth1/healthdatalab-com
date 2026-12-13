@@ -270,13 +270,12 @@
       +   '<textarea id="hdlv2-consult-notes" class="hdlv2-consult-notes-input" rows="10" placeholder="Write your consultation notes here — observations, health history, recommendations, follow-ups. You can also tap the mic to record, or attach an audio file.">' + esc(consult.raw_notes || consult.typed_notes || '') + '</textarea>'
       +   '<div class="hdlv2-consult-notes-iconbar" id="hdlv2-consult-audio"></div>'
       + '</div>'
-      // v0.49.04 (plan 15) — shown while "Listen" is on (the mic and upload icons are disabled then).
-      + (CFG.live_listen ? '<p id="hdlv2-listen-micnote" class="hdlv2-consult-hint" hidden>Listening is on.</p>' : '')
       + '<div class="hdlv2-addendum-reminder" role="note">'
       +   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
       +   '<span><strong>Before you stop the recording</strong> — read out any notes you wrote on the FLIGHT sheet so they\'re captured in the transcript.</span>'
       + '</div>'
-      + '<div id="hdlv2-notes-status" class="hdlv2-save-status"></div>';
+      // Plan 92 Addendum 10 (row 10): the one-column page shows the save line beside its "For you" chip (transcriptView).
+      + (CFG.live_listen ? '' : '<div id="hdlv2-notes-status" class="hdlv2-save-status"></div>');
   }
 
   // ── ONE COLUMN (v0.49.14, plan 17; with hdlv2_ff_live_listen) ──
@@ -357,14 +356,17 @@
   }
 
   // The transcript (Matthew's name for the box Listen fills, plan 17 J54), its buttons under it, the questions after
-  // it: beside it on a wide screen.
+  // it: beside it on a wide screen. Plan 92 Addendum 10: as the mockup draws it, the box's name is for screen readers
+  // only (row 11), the save line sits beside the chip (row 10), and the questions' place is there before any set (row 4).
+  var LIVEQ_TITLE = '<h3 class="hdlv2-liveq-title">Questions to ask</h3>';
+  var LIVEQ_EMPTY = LIVEQ_TITLE + '<p class="hdlv2-oc-empty">No questions yet. Press "Suggest questions" once the client has started talking.</p>';
   function transcriptView(consult) {
     return '<div class="hdlv2-oc-two"><div class="hdlv2-oc-main">'
-      +   '<p class="hdlv2-oc-chips"><label for="hdlv2-consult-notes">Consultation transcript</label><span class="hdlv2-oc-who">For you</span></p>'
+      +   '<p class="hdlv2-oc-chips"><label for="hdlv2-consult-notes" class="hdlv2-sr-only">Consultation transcript</label><span class="hdlv2-oc-who">For you</span><span id="hdlv2-notes-status" class="hdlv2-save-status"></span></p>'
       +   notesBox(consult)
       +   '<div class="hdlv2-liveq hdlv2-listen-card" id="hdlv2-listen-card"></div>'
       + '</div>'
-      + '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite"></div></div>';
+      + '<div id="hdlv2-liveq-body" class="hdlv2-liveq-body" aria-live="polite">' + LIVEQ_EMPTY + '</div></div>';
   }
 
   // After the report: the consultation's words as stored, read only, with none of the transcript's buttons. Not the box
@@ -372,7 +374,7 @@
   function transcriptRead(consult) {
     var words = consult.raw_notes || consult.typed_notes || '';
     if (!words) return '<p class="hdlv2-oc-empty">No transcript was saved for this consultation.</p>';
-    return '<p class="hdlv2-oc-chips"><label for="hdlv2-oc-transcript">Consultation transcript</label><span class="hdlv2-oc-who">For you</span></p>'
+    return '<p class="hdlv2-oc-chips"><label for="hdlv2-oc-transcript" class="hdlv2-sr-only">Consultation transcript</label><span class="hdlv2-oc-who">For you</span></p>'
       + '<textarea id="hdlv2-oc-transcript" class="hdlv2-consult-notes-input hdlv2-oc-paper" rows="10" readonly>' + esc(words) + '</textarea>';
   }
 
@@ -417,6 +419,7 @@
   var boxView = null;
   var healthWriting = false;
   var healthFailed = false;
+  var noticeAsked = false; // "Finalize consultation" was pressed while the note was not approved (Addendum 10 row 1)
 
   function boxState() {
     var ta = document.getElementById('hdlv2-consult-notes');
@@ -428,9 +431,16 @@
       listening: !!(listen && listen.isOn()),
       analysis: !CFG.health_analysis ? 'off' : healthWriting ? 'wait' : healthFailed ? 'failed' : h.analysis_html ? 'done' : 'none',
       note: !!(h.analysis_html || h.note),
+      noteText: !!(nt && nt.value.trim()),
       approved: !!(h.approved && nt && nt.value === h.note),
       review: state.actionStage === 'review'
     };
+  }
+
+  // A note with words that will not print: said before the consultation is finalized (plan 97's notice). An empty or an
+  // approved note goes on as today.
+  function noteUnapproved(s) {
+    return s.noteText && !s.approved && !s.review;
   }
 
   function boxOpens(s) {
@@ -455,7 +465,7 @@
     var why = function (ids, text) { ids.forEach(function (id) { off[id] = text; }); };
     if (s.transcript && !s.text) why(['hdlv2-liveq-ask', 'hdlv2-oc-analyze', 'hdlv2-health-write', 'hdlv2-action-btn'], 'Nothing to analyse yet. Press "Listen", or type in the box.');
     if (!s.note) why(['hdlv2-health-approve', 'hdlv2-oc-note-edit'], 'No note yet. It is written with the analysis.');
-    if (s.approved) why(['hdlv2-health-approve'], 'Approved. Change the note to approve it again.');
+    if (s.approved) why(['hdlv2-health-approve'], ''); // Addendum 10 row 7: the chip "Approved for the report" says why
     if (s.analysis === 'wait') why(['hdlv2-oc-analyze', 'hdlv2-health-write', 'hdlv2-action-btn', 'hdlv2-oc-to-note', 'hdlv2-health-approve', 'hdlv2-oc-note-edit'], 'The analysis is being written. This can take a minute.');
     return off;
   }
@@ -465,18 +475,22 @@
   function paintBox() {
     if (!CFG.live_listen || !boxView) return;
     var s = boxState(), off = boxOff(s), lead = boxLead(boxView, s);
-    if (lead && off[lead]) lead = null;
+    if (lead && lead in off) lead = null;
     var shown = BOX_VIEWS[boxView].concat(['hdlv2-action-btn']), reasons = [];
     Object.keys(BOX_VIEWS).reduce(function (all, v) { return all.concat(BOX_VIEWS[v]); }, ['hdlv2-action-btn']).forEach(function (id) {
       var b = document.getElementById(id);
       if (!b) return;
       b.className = id !== lead ? 'hdlv2-btn-secondary' : id === 'hdlv2-action-btn' ? 'hdlv2-btn hdlv2-consult-generate-btn' : 'hdlv2-consult-organise-btn';
-      if (off[id]) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'hdlv2-oc-why'); }
+      // an off button with no line of its own is described by the note's chip
+      if (id in off) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', off[id] ? 'hdlv2-oc-why' : 'hdlv2-health-status'); }
       else { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
       if (off[id] && shown.indexOf(id) > -1 && reasons.indexOf(off[id]) === -1) reasons.push(off[id]);
     });
     var line = document.getElementById('hdlv2-oc-why');
     if (line) { line.textContent = reasons.join(' '); line.hidden = !reasons.length; }
+    if (s.approved) noticeAsked = false;
+    var notice = document.getElementById('hdlv2-oc-notice');
+    if (notice) notice.hidden = !(noticeAsked && noteUnapproved(s));
   }
 
   function showView(view, focus) {
@@ -559,9 +573,14 @@
       return '<p class="hdlv2-consult-hint">' + rn('consultation', 'Trajectory Plan') + ' already generated. Use the <strong>Consultation Addenda</strong> section below to add follow-up notes and refresh the plan.</p>';
     }
 
-    return '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">' + actionWord() + '</button>'
+    return (CFG.live_listen && CFG.health_analysis ? NOTE_NOTICE : '')
+      + '<button id="hdlv2-action-btn" class="hdlv2-btn hdlv2-consult-generate-btn" type="button">' + actionWord() + '</button>'
       + '<p class="hdlv2-consult-hint">Your notes will be organised into a structured summary for the report.</p>';
   }
+
+  // Plan 92 Addendum 10 (row 1; plan 97's notice in the mockup's words): shown by "Finalize consultation" while the note
+  // for the client is not approved; "Approve for the report", in the note's view, is then the filled button.
+  var NOTE_NOTICE = '<div class="hdlv2-oc-notice" id="hdlv2-oc-notice" role="status" tabindex="-1" hidden><p><strong>The note for the client is not approved,</strong> so it will not print in the report.</p><div class="hdlv2-health-actions"><button type="button" id="hdlv2-oc-finalize-without" class="hdlv2-btn-secondary">Finalize without it</button></div></div>';
 
   // Plan 17 A2.4: the main button reads "Finalize consultation" on the one-column page; the road after it is the same.
   function actionWord() {
@@ -889,6 +908,78 @@
     });
   }
 
+  // "Finalize consultation" (the two columns: "Generate …"): the notes are saved, then organised into the summary the
+  // practitioner reviews.
+  function finalizeNow(actionBtn) {
+    // P0-2 (v0.47.73) — don't organise while a recording is still
+    // uploading/transcribing: Claude would read notes missing the
+    // in-flight take. The transcript lands in the notes within seconds.
+    if (state.consultAudio && typeof state.consultAudio.isBusy === 'function' && state.consultAudio.isBusy()) {
+      setOrganiseStatus('error', 'Hang on — your recording is still transcribing. It will drop into the notes in a few seconds; then generate the plan.');
+      return;
+    }
+    var ta = document.getElementById('hdlv2-consult-notes');
+    var raw = ta ? ta.value.trim() : '';
+    if (!raw) { setOrganiseStatus('error', 'Add some notes before generating the report.'); return; }
+    actionBtn.disabled = true;
+    actionBtn.textContent = 'Saving your notes';
+    setOrganiseStatus('loading', 'Saving your notes…');
+
+    // v0.27.0 — fix #11 (/ultrareview): wait for /save-notes to finish
+    // before firing /organise. Previously these raced — server-side
+    // /organise read stale (or empty) raw_notes from DB before the
+    // save POST landed → Claude got nothing useful.
+    saveNotes(raw).then(function (savedOK) {
+      if (!savedOK) {
+        actionBtn.disabled = false;
+        actionBtn.textContent = actionWord();
+        setOrganiseStatus('error', 'Could not save your notes. Please try again.');
+        return;
+      }
+      actionBtn.textContent = 'Preparing your report';
+      setOrganiseStatus('loading', 'Organising your notes…');
+      return fetch(CFG.api_base + '/organise', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
+        body: JSON.stringify({ consultation_id: state.consultId })
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.success && res.ai_organised_notes) {
+          state.data.consultation.ai_organised_notes = res.ai_organised_notes;
+          state.actionStage = 'review';
+          var wrapEl = document.getElementById('hdlv2-action-wrap');
+          wrapEl.innerHTML = renderActionStage(state.data.consultation);
+          bindActionButton();
+          setOrganiseStatus('ok', 'Review the summary, then click Looks good.');
+          // Addendum 10 row 2: the one-column page stops below the site's sticky top line (its scroll margin)
+          if (CFG.live_listen) wrapEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          else window.scrollTo({ top: wrapEl.offsetTop - 24, behavior: 'smooth' });
+        } else {
+          actionBtn.disabled = false;
+          actionBtn.textContent = actionWord();
+          setOrganiseStatus('error', (res && res.message) || 'Something went wrong. Please try again.');
+        }
+      })
+      .catch(function () {
+        actionBtn.disabled = false;
+        actionBtn.textContent = actionWord();
+        setOrganiseStatus('error', 'Connection error. Please try again.');
+      });
+    });
+  }
+
+  // Plan 92 Addendum 10 (row 1, state 8): the notice shows, the box opens on the note, which comes into the window below
+  // the site's sticky top line; the keyboard goes to the notice, so a screen reader reads it (review).
+  function askNote() {
+    noticeAsked = true;
+    showView('note');
+    var view = document.getElementById('hdlv2-oc-view-note');
+    if (view) view.scrollIntoView({ block: 'start' });
+    var notice = document.getElementById('hdlv2-oc-notice');
+    if (notice) notice.focus({ preventScroll: true });
+  }
+
   function bindActionButton() {
     var stage = state.actionStage || 'edit';
     var wrap = document.getElementById('hdlv2-action-wrap');
@@ -898,60 +989,12 @@
       var actionBtn = document.getElementById('hdlv2-action-btn');
       if (!actionBtn) return;
       actionBtn.addEventListener('click', function () {
-        // P0-2 (v0.47.73) — don't organise while a recording is still
-        // uploading/transcribing: Claude would read notes missing the
-        // in-flight take. The transcript lands in the notes within seconds.
-        if (state.consultAudio && typeof state.consultAudio.isBusy === 'function' && state.consultAudio.isBusy()) {
-          setOrganiseStatus('error', 'Hang on — your recording is still transcribing. It will drop into the notes in a few seconds; then generate the plan.');
-          return;
-        }
-        var ta = document.getElementById('hdlv2-consult-notes');
-        var raw = ta ? ta.value.trim() : '';
-        if (!raw) { setOrganiseStatus('error', 'Add some notes before generating the report.'); return; }
-        actionBtn.disabled = true;
-        actionBtn.textContent = 'Saving your notes';
-        setOrganiseStatus('loading', 'Saving your notes…');
-
-        // v0.27.0 — fix #11 (/ultrareview): wait for /save-notes to finish
-        // before firing /organise. Previously these raced — server-side
-        // /organise read stale (or empty) raw_notes from DB before the
-        // save POST landed → Claude got nothing useful.
-        saveNotes(raw).then(function (savedOK) {
-          if (!savedOK) {
-            actionBtn.disabled = false;
-            actionBtn.textContent = actionWord();
-            setOrganiseStatus('error', 'Could not save your notes. Please try again.');
-            return;
-          }
-          actionBtn.textContent = 'Preparing your report';
-          setOrganiseStatus('loading', 'Organising your notes…');
-          return fetch(CFG.api_base + '/organise', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': CFG.nonce },
-            body: JSON.stringify({ consultation_id: state.consultId })
-          })
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            if (res && res.success && res.ai_organised_notes) {
-              state.data.consultation.ai_organised_notes = res.ai_organised_notes;
-              state.actionStage = 'review';
-              document.getElementById('hdlv2-action-wrap').innerHTML = renderActionStage(state.data.consultation);
-              bindActionButton();
-              setOrganiseStatus('ok', 'Review the summary, then click Looks good.');
-              window.scrollTo({ top: document.getElementById('hdlv2-action-wrap').offsetTop - 24, behavior: 'smooth' });
-            } else {
-              actionBtn.disabled = false;
-              actionBtn.textContent = actionWord();
-              setOrganiseStatus('error', (res && res.message) || 'Something went wrong. Please try again.');
-            }
-          })
-          .catch(function () {
-            actionBtn.disabled = false;
-            actionBtn.textContent = actionWord();
-            setOrganiseStatus('error', 'Connection error. Please try again.');
-          });
-        });
+        // Plan 92 Addendum 10 (row 1): a note for the client that will not print is said first, in the page.
+        if (CFG.live_listen && noteUnapproved(boxState())) { askNote(); return; }
+        finalizeNow(actionBtn);
       });
+      var without = document.getElementById('hdlv2-oc-finalize-without');
+      if (without) without.addEventListener('click', function () { noticeAsked = false; paintBox(); finalizeNow(actionBtn); });
       return;
     }
 
@@ -1505,7 +1548,8 @@
   function liveList(res) {
     // v0.49.06 — with the listen switch on a set says when it landed.
     // v0.49.14 (plan 17) — and its red line is drawn in the page's red section instead (flagLine), in the same words.
-    var html = CFG.live_listen ? '<h3 class="hdlv2-liveq-title">Suggested questions</h3><p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>' : '';
+    // Plan 92 Addendum 10 (rows 4, 10): the mockup's title, the same before and after a set; "Updated" under the list.
+    var html = CFG.live_listen ? LIVEQ_TITLE : '';
     var flag = drawsFlags() && res.red_flag; // Story 9: with the switch on the set's red line is not drawn
     if (flag && !CFG.live_listen) {
       html += '<p class="hdlv2-liveq-flag"><strong>Red flag:</strong> ' + esc(res.red_flag) + '</p>';
@@ -1518,7 +1562,8 @@
       return html + (liveShown.length ? '<ol class="hdlv2-liveq-list">' + liveShown.map(function (q, i) {
         var on = liveAsked.indexOf(q) > -1;
         return '<li id="hdlv2-liveq-row-' + i + '"' + (on ? ' class="hdlv2-liveq-done"' : '') + '><label><input type="checkbox" id="hdlv2-liveq-tick-' + i + '"' + (on ? ' checked' : '') + '> <span class="hdlv2-liveq-q">' + esc(q) + '</span></label></li>';
-      }).join('') + '</ol>' : (flag ? '' : '<p class="hdlv2-consult-hint">Nothing to add yet.</p>'));
+      }).join('') + '</ol>' : (flag ? '' : '<p class="hdlv2-consult-hint">Nothing to add yet.</p>'))
+        + '<p class="hdlv2-liveq-updated">Updated ' + new Date().toTimeString().slice(0, 5) + '</p>';
     }
     if (res.questions.length) {
       html += '<ol class="hdlv2-liveq-list">' + res.questions.map(function (q, i) {
@@ -1656,13 +1701,15 @@
   function toggleListen() {
     if (listen && listen.isOn()) { listen.stop(); listenSave(); return; }
     if (!window.HDLV2LiveListen) { listenState('unavailable'); return; }
+    listenTail = ''; // a new session: "Heard just now" never shows the last session's words (review)
+    listenStrip();
     if (!listen) {
       listen = window.HDLV2LiveListen.create({ url: CFG.listen_url, nonce: CFG.nonce, progressId: state.progressId, onText: listenHeard, onState: listenState, onLevel: listenLevel });
     }
     listen.start();
   }
 
-  // The status line, the "Listen" button, the bars and the mic icons follow the engine's state.
+  // The status line, the "Listen" button, the bars, the mic icons and the heard strip follow the engine's state.
   function listenState(key) {
     var on = !!(listen && listen.isOn());
     listenKey = key;
@@ -1672,8 +1719,7 @@
     if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     var bar = document.getElementById('hdlv2-consult-audio');
     if (bar) Array.prototype.forEach.call(bar.querySelectorAll('button, input'), function (el) { el.disabled = on; });
-    var note = document.getElementById('hdlv2-listen-micnote');
-    if (note) note.hidden = !on;
+    listenStrip();
     var card = document.getElementById('hdlv2-listen-card');
     if (card) card.classList.toggle('is-listening', on); // the strip's caret blinks only while listening
     var meter = document.getElementById('hdlv2-listen-meter');
@@ -1721,13 +1767,14 @@
     listenSaving = listenSaving.then(notesNow).then(function (saved) { if (!saved) scheduleNotesSave(); });
   }
 
-  // "Heard just now": the words as text (never as HTML), hidden until there are some.
+  // "Heard just now": the words as text (never as HTML), hidden until there are some, and while not listening (Addendum
+  // 10 row 5, the mockup): the transcript keeps every word.
   function listenStrip() {
     var strip = document.getElementById('hdlv2-listen-heard');
     var words = document.getElementById('hdlv2-listen-heard-text');
     if (!strip || !words) return;
     words.textContent = listenTail;
-    strip.hidden = !listenTail;
+    strip.hidden = !listenTail || !(listen && listen.isOn());
   }
 
   // A tick: the question goes back as asked (it does not come again) and stays on show above the next set; unticked,
@@ -1751,6 +1798,8 @@
   var health = null;  // the server's block: { analysis_html, written, note, approved }
 
   function healthStatus(h, typed) {
+    // Plan 92 Addendum 10 (row 7): the one-column page shows the state as a chip, in the mockup's words.
+    if (CFG.live_listen) return h.approved && typed === h.note ? 'Approved for the report' : 'Not approved yet';
     if (!h.approved) return 'Not approved. It will not print in the report.';
     if (typed !== h.note) return 'Changed. Approve it again to print the new text.';
     return 'Approved ' + h.approved + '. It prints in the next report you generate.';
@@ -1795,11 +1844,14 @@
   }
 
   // The note's view (one-column page): the same field, its id and limit, read-only until "Edit the note"; it is saved
-  // only by "Approve for the report" or "Take out of the report", as in the two columns.
+  // only by "Approve for the report" or "Take out of the report", as in the two columns. Plan 92 Addendum 10 (rows 3, 7):
+  // while it cannot be typed in, the note is drawn as the client reads it, in a card sized to its words; "Edit the note"
+  // swaps in the field itself.
   function notePanel(h) {
     if (!(h.analysis_html || h.note)) return '<p class="hdlv2-oc-empty">No note yet. It is written with the analysis.</p>';
-    return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">The client reads this</span><span id="hdlv2-health-status" class="hdlv2-health-status" role="status">' + esc(healthStatus(h, h.note)) + '</span></p>'
-      + '<textarea id="hdlv2-health-note" class="hdlv2-consult-notes-input hdlv2-health-note hdlv2-oc-paper" rows="8" maxlength="4000" readonly aria-label="Note for the client\'s report">' + esc(h.note) + '</textarea>'
+    return '<p class="hdlv2-oc-chips"><span class="hdlv2-oc-who">The client reads this</span><span id="hdlv2-health-status" class="hdlv2-oc-state" role="status">' + esc(healthStatus(h, h.note)) + '</span></p>'
+      + '<div id="hdlv2-oc-note-read" class="hdlv2-oc-paper hdlv2-rich-text" role="region" aria-label="Note for the client\'s report">' + noteHtml(h.note) + '</div>'
+      + '<textarea id="hdlv2-health-note" class="hdlv2-consult-notes-input hdlv2-health-note hdlv2-oc-paper" rows="8" maxlength="4000" readonly hidden aria-label="Note for the client\'s report">' + esc(h.note) + '</textarea>'
       + '<div class="hdlv2-health-actions">'
       +   '<button type="button" id="hdlv2-health-approve" class="hdlv2-btn-secondary">Approve for the report</button>'
       +   '<button type="button" id="hdlv2-oc-note-edit" class="hdlv2-btn-secondary" aria-pressed="false">Edit the note</button>'
@@ -1807,9 +1859,16 @@
       + '</div>';
   }
 
-  // Plan 17 A2.4: "Analyze", then "Analyze again", in the one-column page; plan 13's words in the two columns.
+  // The note as the client reads it: paragraphs, "- " lists and **bold**, every word escaped first (formatRichText).
+  // The typed text itself is never changed.
+  function noteHtml(text) {
+    return formatRichText(text).replace(/\*\*([^*<]+?)\*\*/g, '<strong>$1</strong>');
+  }
+
+  // Plan 17 A2.4: the analysis's own button reads "Analyze again" in the one-column page (the mockup, Addendum 10 row 6;
+  // the transcript's "Analyze" is a button of its own); plan 13's words in the two columns.
   function healthWord(h) {
-    if (CFG.live_listen) return h.analysis_html ? 'Analyze again' : 'Analyze';
+    if (CFG.live_listen) return 'Analyze again';
     return h.analysis_html ? 'Write again' : 'Write health analysis';
   }
 
@@ -1873,13 +1932,18 @@
     document.getElementById('hdlv2-health-write').addEventListener('click', analyzeNow);
     var ta = document.getElementById('hdlv2-health-note');
     if (!ta) { paintBox(); return; }
+    var read = document.getElementById('hdlv2-oc-note-read');
     ta.addEventListener('input', function () {
-      document.getElementById('hdlv2-health-status').textContent = healthStatus(health, ta.value);
+      var status = document.getElementById('hdlv2-health-status');
+      status.textContent = healthStatus(health, ta.value);
+      if (read) { status.className = 'hdlv2-oc-state'; read.innerHTML = noteHtml(ta.value); }
       paintBox();
     });
     var edit = document.getElementById('hdlv2-oc-note-edit');
     if (edit) edit.addEventListener('click', function () {
       ta.readOnly = !ta.readOnly;
+      ta.hidden = ta.readOnly;
+      if (read) read.hidden = !ta.readOnly;
       edit.setAttribute('aria-pressed', ta.readOnly ? 'false' : 'true');
       if (!ta.readOnly) ta.focus();
     });
@@ -1956,7 +2020,8 @@
       .map(function (id) { return document.getElementById(id); }).filter(Boolean);
     locked.forEach(function (el) { el.disabled = true; });
     err.textContent = '';
-    body.innerHTML = HDLV2Loading.skeleton('brief') + '<p id="hdlv2-health-wait" class="hdlv2-consult-hint" role="status" tabindex="-1">Writing. This can take a minute.</p>';
+    // One-column page: the line under the box says it on screen, so this one is for screen readers (Addendum 10 row 6).
+    body.innerHTML = HDLV2Loading.skeleton('brief') + '<p id="hdlv2-health-wait" class="hdlv2-consult-hint' + (CFG.live_listen ? ' hdlv2-sr-only' : '') + '" role="status" tabindex="-1">Writing. This can take a minute.</p>';
     focusHealth('hdlv2-health-wait');
     healthWriting = true;
     healthFailed = false;
@@ -1997,7 +2062,7 @@
         focusHealth('hdlv2-health-write');
         err.textContent = res && res.notes === false
           ? 'The transcript could not be saved, so the analysis was not written. Nothing was changed. Please try again.'
-          : 'The analysis could not be written. Nothing was changed. Please try again.';
+          : CFG.live_listen ? 'The analysis could not be written. Press "Analyze again".' : 'The analysis could not be written. Nothing was changed. Please try again.';
         paintBox();
       });
   }
@@ -2041,6 +2106,7 @@
         // never the browser's words (plan 92 Addendum 9, WALK 99 F3). The two columns as before.
         status.textContent = CFG.live_listen && res instanceof Error ? 'Connection error. Please try again.'
           : (res && res.message) || 'The note could not be saved. Please try again.';
+        if (CFG.live_listen) status.className = 'hdlv2-oc-state is-error'; // the chip says it in the error colours (Addendum 10)
       });
   }
 

@@ -99,7 +99,7 @@ const panel = (h) => run('healthPanel(' + JSON.stringify(h) + ')');
 let p = panel(H);
 ok(/aria-label="Consultation analysis"/.test(p) && !/Health analysis/.test(p), 'R6.1 (T1.7) the analysis is named "Consultation analysis" (plan 92 Addendum 8: its tab reads "Analysis")');
 ok(!/RED FLAG|- What:/.test(p) && p.includes(REST), 'R6.2 a recognised block is not drawn again inside the analysis; the rest is');
-ok(run('healthWord(' + JSON.stringify(H) + ')') === 'Analyze again' && run('healthWord({ analysis_html: "" })') === 'Analyze', 'R6.3 the button\'s word: "Analyze", then "Analyze again"');
+ok(run('healthWord(' + JSON.stringify(H) + ')') === 'Analyze again' && run('healthWord({ analysis_html: "" })') === 'Analyze again', 'R6.3 the analysis view\'s button reads "Analyze again" before and after (plan 92 Addendum 10 row 6, the mockup)');
 ok(/id="hdlv2-health-write"/.test(p) && p.indexOf('id="hdlv2-health-write"') > p.indexOf(REST), 'R6.4 (plan 92 Addendum 8) the button sits in the analysis view\'s own row, under the analysis');
 p = panel(Object.assign({}, H, { analysis_html: odd['a label missing'] }));
 ok(p.includes(odd['a label missing']), 'R6.5 an unrecognised block stays whole inside the analysis');

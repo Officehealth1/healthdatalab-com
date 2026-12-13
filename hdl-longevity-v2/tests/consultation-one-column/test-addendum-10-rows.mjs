@@ -60,11 +60,11 @@ console.log('── a the note is said before "Finalize consultation" goes on (s
     const ids = ['hdlv2-action-wrap', 'hdlv2-action-btn', 'hdlv2-oc-notice', 'hdlv2-oc-finalize-without', 'hdlv2-health-approve', 'hdlv2-oc-note-edit', 'hdlv2-oc-why',
       'hdlv2-oc-view-transcript', 'hdlv2-oc-view-analysis', 'hdlv2-oc-view-note', 'hdlv2-oc-tab-transcript', 'hdlv2-oc-tab-analysis', 'hdlv2-oc-tab-note', 'hdlv2-health-status'];
     const reg = {};
-    ids.forEach((id) => { reg[id] = elem(id); });
+    ids.forEach((id) => { reg[id] = elem(id, { focus: () => { out.focused = id; } }); });
     reg['hdlv2-oc-notice'].hidden = true;
     reg['hdlv2-consult-notes'] = elem('hdlv2-consult-notes', { value: 'What the client said.' });
     reg['hdlv2-health-note'] = elem('hdlv2-health-note', { value: note });
-    const saved = [];
+    const saved = [], out = { focused: null };
     const ctx = { JSON, CFG: { live_listen: 1, health_analysis: 1 }, state: { actionStage: 'edit', consultAudio: null, data: {} }, document: { getElementById: (id) => reg[id] || null },
       health: health || { analysis_html: '<p>x</p>', note, approved }, listen: null, rn: (k, t) => t,
       saveNotes: (raw) => { saved.push(raw); return Promise.resolve(false); }, setOrganiseStatus: () => {}, renderReviewPanel: () => '' };
@@ -72,7 +72,7 @@ console.log('── a the note is said before "Finalize consultation" goes on (s
     const src = [line('  var NOTE_NOTICE = ') ? cut('  var NOTE_NOTICE = ', "';\n") : '', cut('  var BOX_VIEWS = ', '};\n'), line('  var boxView = '), line('  var healthWriting = '),
       line('  var healthFailed = '), line('  var noticeAsked = '), ...NAMES.map(fn)].join('\n');
     try { vm.runInContext(src + '\nboxView = "transcript";', ctx); } catch (e) { console.log('    (setup: ' + e.message + ')'); }
-    return { reg, saved, ctx, run: (c) => { try { return vm.runInContext(c, ctx); } catch (e) { console.log('    (' + e.message + ')'); return undefined; } } };
+    return { reg, saved, ctx, get focused() { return out.focused; }, run: (c) => { try { return vm.runInContext(c, ctx); } catch (e) { console.log('    (' + e.message + ')'); return undefined; } } };
   };
 
   let p = build('A note for the client.', '');
@@ -117,6 +117,8 @@ console.log('── a the note is said before "Finalize consultation" goes on (s
   p.run('bindActionButton()');
   p.reg['hdlv2-action-btn'].click(); await flush();
   ok(p.reg['hdlv2-oc-view-note'].scrolled === 1, 'b1 the notice brings the note\'s view into the window');
+  ok(p.focused === 'hdlv2-oc-notice', 'b1b the keyboard goes to the notice, so a screen reader reads it (review W2)');
+  ok(/id="hdlv2-oc-notice"[^>]*tabindex="-1"/.test(p.run('renderActionStage({})') || ''), 'b1c the notice can take the focus');
   const margin = rule('.hdlv2-oc-view', '#hdlv2-action-wrap');
   ok(/scroll-margin-top:\s*72px/.test(margin), 'b2 the note\'s view and the review stop 72 px down: below the site\'s sticky top line (49 px)');
   ok(/if \(CFG\.live_listen\) wrapEl\.scrollIntoView\(\{ behavior: 'smooth', block: 'start' \}\);\s*else window\.scrollTo\(\{ top: wrapEl\.offsetTop - 24/.test(fn('finalizeNow')),
@@ -184,6 +186,8 @@ console.log('── c the note reads as written ──');
   ok(!/\*\*/.test(html) && !/<script>/.test(html) && /&lt;script&gt;x&lt;\/script&gt;/.test(html), 'c2 no stars left; a person\'s words are escaped before they are drawn');
   const read = h.$('hdlv2-oc-note-read'), ta = h.$('hdlv2-health-note');
   ok(read && read.innerHTML === html && !read.hidden, 'c3 the note\'s view shows the drawn note while it cannot be typed in');
+  ok(read && /role="region"/.test(read.attrs) && /aria-label="Note for the client&#39;s report"|aria-label="Note for the client\\'s report"|aria-label="Note for the client's report"/.test(read.attrs) && !/textbox|tabindex/.test(read.attrs),
+    'c3b the drawn note is a named region, never announced as a text field (review W1)');
   ok(ta && ta.value === NOTE && ta.readOnly && ta.hidden, 'c4 the field keeps the typed text unchanged (marks and all), read only and out of sight');
   h.$('hdlv2-oc-note-edit').click();
   ok(!!read && !ta.readOnly && !ta.hidden && read.hidden, 'c5 "Edit the note": the field itself is shown, typeable; the drawn view steps aside');
@@ -236,6 +240,13 @@ console.log('── d "Heard just now" only while listening ──');
   ok(reg['hdlv2-listen-heard'].hidden === true, 'd2 stopped: the strip goes');
   vm.runInContext('listenStrip()', ctx);
   ok(reg['hdlv2-listen-heard'].hidden === true, 'd3 a piece that lands after the stop does not bring it back');
+  // review W3: the next Listen does not show the last session's words as "just now"
+  const ctx2 = { document: { getElementById: (id) => reg[id] || null }, window: { HDLV2LiveListen: {} }, CFG: {}, state: {}, listenSave: () => {}, listenState: () => {},
+    listen: { on: false, isOn() { return this.on; }, start() { this.on = true; }, stop() { this.on = false; } } };
+  vm.createContext(ctx2);
+  vm.runInContext([line('  var listenTail = '), fn('listenStrip'), fn('toggleListen')].join('\n') + '\nlistenTail = "old words";', ctx2);
+  vm.runInContext('toggleListen(); listenStrip()', ctx2);
+  ok(vm.runInContext('listenTail', ctx2) === '' && reg['hdlv2-listen-heard'].hidden === true, 'd4 a new Listen starts with an empty strip, not the last session\'s words (review W3)');
 }
 
 // ─────────────────────────────── e ───────────────────────────────

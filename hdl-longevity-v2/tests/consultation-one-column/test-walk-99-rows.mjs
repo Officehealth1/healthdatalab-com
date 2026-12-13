@@ -167,7 +167,7 @@ function page() {
   reg['hdlv2-oc-note'] = mk('hdlv2-oc-note', 'div', '', '');
   return { reg, doc, document: { getElementById: (id) => reg[id] || null } };
 }
-const HEALTH = ['healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'mountHealth', 'focusHealth', 'analyzeNow', 'noteChanged',
+const HEALTH = ['healthStatus', 'healthWord', 'healthButton', 'healthPanel', 'notePanel', 'noteHtml', 'formatRichText', 'mountHealth', 'focusHealth', 'analyzeNow', 'noteChanged',
   'writeHealth', 'readBackHealth', 'askWriteAgain', 'saveHealthNote', 'keepNote'];
 function health(block) {
   const p = page();
@@ -182,7 +182,7 @@ function health(block) {
 const STORED = { analysis_html: '<p>1. Bottom line<br>Fine.</p>', written: '12 Dec 2026, 10:19', note: 'Stored note.', approved: '' };
 const typeNote = (h, words) => { const ta = h.$('hdlv2-health-note'); ta.value = words; ta.fire('input'); };
 const againYes = async (h) => { h.$('hdlv2-health-write').click(); h.$('hdlv2-health-yes') && h.$('hdlv2-health-yes').click(); await flush(); };
-const ERR1 = 'The analysis could not be written. Nothing was changed. Please try again.';
+const ERR1 = 'The analysis could not be written. Press "Analyze again".'; // plan 92 Addendum 10 row 6: the mockup's words
 
 console.log('── R2 a failed "Analyze again" keeps the note as typed ──');
 {
@@ -257,7 +257,7 @@ console.log('── R4 the transcript after the report ──');
   const NAMES = ['consultBox', 'transcriptView', 'transcriptRead', 'boxOpens'];
   const ctx = { esc, JSON, CFG: { live_listen: 1, live_questions: 1, health_analysis: 1 }, notesBox: () => '<textarea id="hdlv2-consult-notes"></textarea>' };
   vm.createContext(ctx);
-  vm.runInContext(NAMES.map(fn).join('\n'), ctx);
+  vm.runInContext([line('  var LIVEQ_TITLE = '), line('  var LIVEQ_EMPTY = '), ...NAMES.map(fn)].join('\n'), ctx);
   const run = (c) => vm.runInContext(c, ctx);
   const SAID = 'I sleep about six hours.\n\nShe wakes at <three> & lies awake.';
   const DONE = { final_report: { id: 7 } };
@@ -267,7 +267,7 @@ console.log('── R4 the transcript after the report ──');
   const view = (b.match(/<div class="hdlv2-oc-view" role="tabpanel" id="hdlv2-oc-view-transcript"[\s\S]*?(?=<div class="hdlv2-oc-view")/) || [''])[0];
   const box = (view.match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/) || []);
   ok(box[1] === esc(SAID), 'R4.2 the box shows the stored words, every one, escaped');
-  ok(/\sreadonly/.test(box[0] || '') && /<label for="([^"]+)">Consultation transcript<\/label>/.test(view) && (box[0] || '').includes('id="' + (view.match(/<label for="([^"]+)"/) || [])[1] + '"'), 'R4.3 it cannot be typed in, and it is named "Consultation transcript"');
+  ok(/\sreadonly/.test(box[0] || '') && /<label for="([^"]+)"[^>]*>Consultation transcript<\/label>/.test(view) && (box[0] || '').includes('id="' + (view.match(/<label for="([^"]+)"/) || [])[1] + '"'), 'R4.3 it cannot be typed in, and it is named "Consultation transcript"');
   ok(!/hdlv2-listen|hdlv2-liveq-ask|hdlv2-oc-analyze|hdlv2-health-write|<button/.test(view), 'R4.4 no Listen, Suggest questions or Analyze in that view (no button at all)');
   ok(!/id="hdlv2-consult-notes"/.test(b), 'R4.5 it is not the box the page saves or Listen writes in, so the box opens where it did (boxState reads that box)');
   ok(run('boxOpens({ transcript: false, text: false, listening: false, analysis: "done", note: true, approved: false })') === 'analysis'

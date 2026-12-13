@@ -13,7 +13,7 @@
  *       question in asked[] and survives the next "Suggest questions"; unticking takes it out again.
  *   D.5 no fold, no one-line head: the card is always open in the page.
  *   D.6 each state's line, word for word.
- *   D.7 "Listen" on: the mic and upload icons are disabled with "Listening is on."; off: back. "Listen" is
+ *   D.7 "Listen" on: the mic and upload icons are disabled (no "Listening is on." line: Addendum 10); off: back. "Listen" is
  *       disabled while the recorder is busy.
  *   D.8 the screen: with live_listen the page is one column with the card's place under the transcript (plan 92
  *       Addendum 8); no native
@@ -21,8 +21,8 @@
  *   D.30 a meter of five bars, aria-hidden.  D.31 onLevel sets its level; 0 flattens it.
  *   D.32 the meter is hidden when not listening and still when paused; the card is marked while listening.
  *   D.33 the strip "Heard just now", hidden until the first words.  D.34 the words are set as text, never as HTML,
- *        and the notes box holds them too.  D.35 the newest words last; a long run keeps only its end; they stay
- *        after "Listen" is off and after a redraw.
+ *        and the notes box holds them too.  D.35 the newest words last; a long run keeps only its end; with "Listen"
+ *        off the strip goes (Addendum 10), and a redraw keeps it away.
  *   D.36 the red line that comes with a set goes to the page's red section, its label its own element, escaped;
  *        a later set without one clears it.  D.37 a landed set shows "Updated HH:MM".
  *   D.39 switch off: a set is drawn as before.
@@ -43,7 +43,7 @@ const fn = (name) => cut('  function ' + name + '(', '\n  }\n');
 const line = (head) => cut(head, '\n');
 const NAMES = ['drawsFlags', 'liveCard', 'mountLiveQuestions', 'liveBusy', 'liveList', 'askLiveQuestions', 'tickQuestion', 'flagLine', 'showFlags',
   'listenCard', 'mountListen', 'toggleListen', 'listenState', 'appendToNotes', 'listenHeard', 'listenLevel', 'listenStrip', 'showReportPreparing'];
-const VARS = ['  var liveAsked = ', '  var liveBusyTimer = ', '  var liveShown = ', '  var LISTEN_LINES = ', '  var listen = ', '  var listenKey = ', '  var listenTail = '];
+const VARS = ['  var LIVEQ_TITLE = ', '  var liveAsked = ', '  var liveBusyTimer = ', '  var liveShown = ', '  var LISTEN_LINES = ', '  var listen = ', '  var listenKey = ', '  var listenTail = '];
 const GONE = ['listenDock', 'listenMaybeAsk', 'foldListen', 'listenPeek', 'listenMore', 'markAsked'].filter((n) => fn(n) !== '')
   .concat(['  var listenWords = ', '  var listenAskedAt = ', '  var listenAsking = ', '  var listenAutoOff = '].filter((v) => line(v) !== ''));
 ok(GONE.length === 0, 'D.1x nothing of the pinned card or the automatic questions is left in the script' + (GONE.length ? ' (still there: ' + GONE.map((g) => g.trim()).join(', ') + ')' : ''));
@@ -88,7 +88,6 @@ function boot() {
   notes.value = 'Saved notes.';
   const bar = d.reg['hdlv2-consult-audio'] = d.mk('hdlv2-consult-audio', 'div');
   bar.buttons = [{ disabled: false }, { disabled: false }];
-  d.reg['hdlv2-listen-micnote'] = d.mk('hdlv2-listen-micnote', 'p', ' hidden');
   // The page's own places (renderConsultation draws them): the card above the transcript, the questions under it,
   // the red section with its two parts.
   for (const id of ['hdlv2-listen-card', 'hdlv2-liveq-body', 'hdlv2-flags-rows', 'hdlv2-flags-line']) d.reg[id] = d.mk(id, 'div');
@@ -187,9 +186,9 @@ ok(all, 'D.6 each state\'s line, word for word');
 // D.7
 w = boot();
 w.d.reg['hdlv2-listen'].click();
-ok(w.bar.buttons.every((b) => b.disabled) && w.d.reg['hdlv2-listen-micnote'].hidden === false, 'D.7a "Listen" on: mic and upload icons disabled, "Listening is on."');
+ok(w.bar.buttons.every((b) => b.disabled) && !/Listening is on\./.test(js), 'D.7a "Listen" on: mic and upload icons disabled (no "Listening is on." line: plan 92 Addendum 10, the mockup)');
 w.d.reg['hdlv2-listen'].click();
-ok(w.engine.stops === 1 && w.bar.buttons.every((b) => !b.disabled) && w.d.reg['hdlv2-listen-micnote'].hidden === true && w.d.reg['hdlv2-listen'].getAttribute('aria-pressed') === 'false', 'D.7b off: the icons work again');
+ok(w.engine.stops === 1 && w.bar.buttons.every((b) => !b.disabled) && w.d.reg['hdlv2-listen'].getAttribute('aria-pressed') === 'false', 'D.7b off: the icons work again');
 w.recorder.busy = true; w.run('liveBusy()');
 ok(w.d.reg['hdlv2-listen'].disabled === true, 'D.7c "Listen" is disabled while the recorder is busy');
 w.recorder.busy = false; w.run('liveBusy()');
@@ -201,7 +200,7 @@ const page = fn('oneColumn') + fn('transcriptView');
 ok(/hdlv2-onecol/.test(page) && /notesBox\(/.test(page) && page.indexOf('notesBox(') < page.indexOf('id="hdlv2-listen-card"') && page.indexOf('id="hdlv2-listen-card"') < page.indexOf('id="hdlv2-liveq-body"'),
   'D.8a with live_listen the page is one column: the transcript box, the card under it, then the questions');
 ok(!/document\.body\.appendChild/.test(cut('  // ── LISTEN', '  // ── END LISTEN ──')), 'D.8a2 the listen code puts nothing on the page body');
-ok(/<label for="hdlv2-consult-notes">Consultation transcript<\/label>/.test(page), 'T1.7 the box Listen fills is labelled "Consultation transcript"');
+ok(/<label for="hdlv2-consult-notes"[^>]*>Consultation transcript<\/label>/.test(page), 'T1.7 the box Listen fills is labelled "Consultation transcript"');
 const listenSrc = cut('  // ── LISTEN', '  // ── END LISTEN ──');
 ok(listenSrc !== '' && !/\balert\(|\bconfirm\(|\bprompt\(/.test(listenSrc) && !/getUserMedia|SpeechRecognition/.test(listenSrc), 'D.8b no native pop-up, no microphone code in the screen (the engine owns it)');
 w = boot(); w.d.reg['hdlv2-listen'].click();
@@ -252,9 +251,9 @@ for (const end of ['z', 'zz']) {
 }
 ok(midword >= 1 && whole, 'D.35b2 the cut lands on a word: the strip never starts with half a word');
 w.d.reg['hdlv2-listen'].click();
-ok(w.engine.stops === 1 && safe(() => strip().hidden === false && heard().textContent.endsWith(' w119')), 'D.35c "Listen" off: the last heard words stay');
+ok(w.engine.stops === 1 && safe(() => strip().hidden === true && heard().textContent.endsWith(' w119')), 'D.35c "Listen" off: the strip goes (plan 92 Addendum 10 row 5, the mockup); the transcript keeps every word');
 w.run('mountListen()');
-ok(safe(() => strip().hidden === false && heard().textContent.endsWith(' w119')), 'D.35d a redraw of the screen keeps them');
+ok(safe(() => strip().hidden === true && heard().textContent.endsWith(' w119')), 'D.35d a redraw while off keeps the strip away');
 
 w = boot();
 w.d.reg['hdlv2-liveq-ask'].click(); await flush();

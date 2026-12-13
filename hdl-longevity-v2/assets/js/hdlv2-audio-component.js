@@ -1618,15 +1618,18 @@ window.HDLAudioComponent = (function () {
     // catch) called showError() which re-rendered an EMPTY textarea and silently
     // wiped the client's typed answer. Centralised here so no failure branch can
     // forget it. Gated on didRender (we came from the waveform/non-input state)
-    // + simpleMode (the Stage-2 WHY shared textarea) so it never clobbers live
-    // input on an in-place validation error.
-    if (didRender && this.simpleMode && typeof this._savedTextDuringAsync === 'string') {
+    // so it never clobbers live input on an in-place validation error.
+    // Plan 92 Addendum 10 (row 9): every mode with a text box (iconsOnly returned
+    // above), not only simpleMode: the weekly check-in and the timeline note lost
+    // their typed words on a failed upload until a good retry.
+    if (didRender && typeof this._savedTextDuringAsync === 'string') {
       var savedWhy = this._savedTextDuringAsync;
       this._savedTextDuringAsync = null;
       var savedTa = this.el.querySelector('.hdlv2-ac-text');
       if (savedTa) {
         savedTa.value = savedWhy;
         if (typeof this.onChange === 'function') this.onChange(savedTa.value);
+        this.refreshActionRow();
       }
     }
     if (errEl) {

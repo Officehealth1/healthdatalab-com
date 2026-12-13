@@ -89,6 +89,7 @@ const drain = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.reso
 // ════ G3 — consultation Generate gated on recorder idle (functional) ════
 {
   const fnSrc = extract(consultSrc, 'function bindActionButton()');
+  const finSrc = extract(consultSrc, 'function finalizeNow(') || ''; // plan 92 Addendum 10: the press's road, after the note's notice
   const actionBtn = { listeners: {}, disabled: false, textContent: '', addEventListener(ev, fn) { this.listeners[ev] = fn; } };
   const notesTa = { value: 'real typed notes' };
   const statuses = [];
@@ -108,7 +109,7 @@ const drain = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.reso
   };
   let bound;
   try {
-    bound = new Function(...Object.keys(env), 'return (' + fnSrc + ');')(...Object.values(env));
+    bound = new Function(...Object.keys(env), finSrc + '\nreturn (' + fnSrc + ');')(...Object.values(env));
     bound();
     actionBtn.listeners.click();
     await drain();
