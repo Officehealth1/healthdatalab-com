@@ -179,7 +179,8 @@ class HDLV2_Live_Listen {
             'keyterms' => self::keyterms( $progress ),
         );
         $out = HDLV2_Deepgram_Service::transcribe_file( $file['tmp_name'], $opts );
-        if ( is_wp_error( $out ) && 400 === (int) ( $out->get_error_data()['status'] ?? 0 ) && false !== stripos( $out->get_error_message(), 'keyterm' ) ) {
+        $status = is_wp_error( $out ) ? (int) ( $out->get_error_data()['status'] ?? 0 ) : 0;
+        if ( $status >= 400 && $status < 500 && false !== stripos( $out->get_error_message(), 'keyterm' ) ) {
             // Deepgram refused the hint words, not the sound: the same piece once more without them (counted once above).
             self::log( $consult, $bytes, 0, 0, 'keyterms_refused' );
             unset( $opts['keyterms'] );

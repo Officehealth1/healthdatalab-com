@@ -8,7 +8,7 @@
  *  F2   hint words stay under Deepgram's limit (500 tokens a request): at most 25 terms and 600 characters in all,
  *       the order kept; when Deepgram refuses a piece for the keyterm limit, one more call for the same piece without
  *       hint words, the piece answers 200 with its words, the day's count rises once, the log says keyterms_refused
- *       and carries no client word; any other refusal is not asked again.
+ *       and carries no client word (any 4xx naming the keyterm limit); any other refusal is not asked again.
  * Run: php tests/live-listen/scenario-no-store-keyterms.php   Exit: 0 all pass, 1 any fail
  */
 require __DIR__ . '/ll-world.php';
@@ -77,5 +77,14 @@ $GLOBALS['ai_replies'] = array( $refuse_kt, array( 'raw' => array( 500, '{}' ) )
 $n = count( $GLOBALS['http_urls'] );
 list( $s, $d ) = ll_call( R_PIECE, 3, $good, array(), array( 'audio' => ll_file() ) );
 check( 'F2.i a keyterm refusal then a failure: 502 listen_failed after exactly two calls', 502 === $s && 'listen_failed' === ( $d['code'] ?? '' ) && $n + 2 === count( $GLOBALS['http_urls'] ) );
+$refuse_422 = array( 'raw' => array( 422, json_encode( array( 'err_msg' => 'Keyterm limit exceeded. The maximum number of tokens across all keyterms is 500.' ) ) ) );
+$GLOBALS['ai_replies'] = array( $refuse_422, ll_dg( 'She takes ramipril at night.', 6.4 ) );
+$n = count( $GLOBALS['http_urls'] );
+list( $s, $d ) = ll_call( R_PIECE, 3, $good, array(), array( 'audio' => ll_file() ) );
+check( 'F2.j the keyterm refusal under another 4xx code (422) is asked again too', 200 === $s && $n + 2 === count( $GLOBALS['http_urls'] ) );
+$GLOBALS['ai_replies'] = array( array( 'raw' => array( 500, json_encode( array( 'err_msg' => 'keyterm service busy' ) ) ) ), ll_dg() );
+$n = count( $GLOBALS['http_urls'] );
+list( $s, ) = ll_call( R_PIECE, 3, $good, array(), array( 'audio' => ll_file() ) );
+check( 'F2.k a 5xx naming keyterms is a failure, not asked again', 502 === $s && $n + 1 === count( $GLOBALS['http_urls'] ) );
 @unlink( $log );
 done();
