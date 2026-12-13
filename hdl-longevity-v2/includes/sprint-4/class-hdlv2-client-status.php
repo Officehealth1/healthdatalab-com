@@ -532,19 +532,10 @@ class HDLV2_Client_Status {
             $s1_rate = isset( $tmp['rate'] ) ? (float) $tmp['rate'] : null;
         }
 
-        // v0.41.20 — Stage 1 gauge uses the practitioner-panel variant with
-        // the centered value label + slower/average/faster subtitle visible.
-        // The PDFMonkey/email path is unaffected (default show_value=false
-        // keeps that gauge text-free; the template prints the value below).
-        // HDLV2_Widget_Config::build_gauge_url is private (the reflection
-        // gate below never picked it up); the canonical builder is the
-        // public HDLV2_Staged_Form::build_gauge_url, so we call it directly.
+        // v0.49.34 (plan 109) — the client's own Stage 1 gauge, the picture on their dashboard and Stage 1 report.
         $s1_gauge_url = '';
-        if ( $s1_rate !== null && class_exists( 'HDLV2_Staged_Form' ) ) {
-            $s1_gauge_url = (string) HDLV2_Staged_Form::build_gauge_url(
-                $s1_rate,
-                array( 'show_value' => true )
-            );
+        if ( $s1_rate !== null && class_exists( 'HDLV2_Widget_Config' ) ) {
+            $s1_gauge_url = (string) HDLV2_Widget_Config::stage1_report_gauge_url( $s1_rate );
         }
 
         // v0.41.23 — Stage 1 per-question scores. The calculator persists
