@@ -318,7 +318,8 @@
   // (DRAFT, not signed) and their version come from the server.
 
   // Today's words on the information step, letter for letter: renderHardScreen's and renderCrisisScreen's lines
-  // and the mood block's heading (tests/safety-acknowledge compares them).
+  // and the mood block's heading (tests/safety-acknowledge compares them). Today's layout only: with the one-list
+  // box (plan 111) every number comes from the server's country table instead.
   // ponytail: a copy; those screens stay as they are for the switch off. Drop one copy when the tick screens go.
   var ACK_TODAY_LINES = {
     doctor: 'Please contact <b>NHS 111</b> or your <b>GP</b> soon. If anything is severe or came on suddenly, call <b>999</b>.',
@@ -348,25 +349,50 @@
 
   // Where the tick lists were: the warning signs as information, in today's two urgency groups (A.groups, from
   // the server's own rules), with today's support lines. No box and no field: nothing is collected here.
+  // Plan 111: when the server sends A.contacts (hdlv2_ff_safety_one_list on), one heading and one list of all
+  // eighteen (today's signs, this week's, the feeling lines), then one box of numbers by country. A block with no
+  // number in it draws today's step, so the visitor never meets a box without a number.
   function ackInfoHtml(A, sym, mh, id) {
     var W = A.words;
-    function list(rows, keys) {
+    function items(rows, keys) {
       var out = '';
       for (var i = 0; i < rows.length; i++) if (!keys || keys.indexOf(rows[i].k) > -1) out += '<li>' + escHtml(rows[i].t) + '</li>';
-      return '<ul class="hdlw-ack-list">' + out + '</ul>';
+      return out;
     }
+    function list(lis) { return '<ul class="hdlw-ack-list">' + lis + '</ul>'; }
+    // The server's words and the table's values, each escaped; a missing or empty part is left out.
+    function contactsBox(C) {
+      function str(v) { return typeof v === 'string' && v !== ''; }
+      if (!C || !Array.isArray(C.countries)) return '';
+      var out = '';
+      for (var i = 0; i < C.countries.length; i++) {
+        var c = C.countries[i] || {}, lines = Array.isArray(c.lines) ? c.lines : [], rows = [];
+        for (var j = 0; j < lines.length; j++) {
+          if (lines[j] && str(lines[j].label) && str(lines[j].value)) rows.push(escHtml(lines[j].label) + ': <b>' + escHtml(lines[j].value) + '</b>');
+        }
+        if (rows.length) out += '<p class="hdlw-callout-body">' + (str(c.title) ? '<b>' + escHtml(c.title) + '</b><br>' : '') + rows.join('<br>') + '</p>';
+      }
+      return out ? '<div class="hdlw-callout">' + (str(C.intro) ? '<p class="hdlw-callout-body">' + escHtml(C.intro) + '</p>' : '') + out
+        + (str(C.other) ? '<p class="hdlw-callout-body">' + escHtml(C.other) + '</p>' : '') + '</div>' : '';
+    }
+    var box = contactsBox(A.contacts);
+    var middle = box
+      ? '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(items(sym, A.groups.today) + items(sym, A.groups.week) + items(mh, null))
+        + '</div>' + box
+      : '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(items(sym, A.groups.today))
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_week) + '</h3>' + list(items(sym, A.groups.week))
+        + '</div>'
+        + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.doctor + '</p></div>'
+        + '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + ACK_TODAY_LINES.feeling + '</h3>' + list(items(mh, null))
+        + '</div>'
+        + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.support + '</p></div>';
     return '<div class="hdlw-ack-info" lang="en">'
       + '<div class="hdlw-q-opener"><h2 class="hdlw-q-title">' + escHtml(W.info_title) + '</h2><div class="hdlw-q-rule"></div>'
       +   '<p class="hdlw-q-prompt">' + escHtml(W.info_line) + '</p></div>'
-      + '<div class="hdlw-ack-group">'
-      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(sym, A.groups.today)
-      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_week) + '</h3>' + list(sym, A.groups.week)
-      + '</div>'
-      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.doctor + '</p></div>'
-      + '<div class="hdlw-ack-group">'
-      +   '<h3 class="hdlw-q-section">' + ACK_TODAY_LINES.feeling + '</h3>' + list(mh, null)
-      + '</div>'
-      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.support + '</p></div>'
+      + middle
       + '<div class="hdlw-fields" style="padding-top:0;">'
       +   '<button id="' + id + '-ack-go" type="button" class="hdlw-cta">' + escHtml(W.info_button) + '</button>'
       +   '<p class="hdlw-privacy">' + escHtml(W.info_small) + '</p>'
@@ -375,7 +401,8 @@
 
   // Red is the status palette's error red and never the only signal (the bold weight, the star, "(required)").
   // An unticked Continue wears the form's own off look (.hdlw-cta:disabled) and does not light up on hover.
-  // The information step's boxes drop the callout's teal rail for the neutral border.
+  // The information step's boxes drop the callout's teal rail for the neutral border. Its list keeps its bullets on a
+  // host page that turns them off (altituding's style file: ol,ul,menu{list-style:none}); plan 111.
   function injectAckStyles() {
     if (document.getElementById('hdlw-ack-styles')) return;
     var s = document.createElement('style');
@@ -399,8 +426,9 @@
       + '.hdlw-ack-info .hdlw-callout{border-left:1px solid ' + B.border + ';border-radius:3px;}'
       + '.hdlw-ack-group{padding:2px 28px 6px;}'
       + '.hdlw-ack-group .hdlw-q-section{margin:10px 0 6px;}'
-      + '.hdlw-ack-list{margin:0;padding-left:18px;font-family:' + B.body + ';font-size:13px;line-height:1.55;color:' + B.text + ';}'
-      + '.hdlw-ack-list li{margin:0 0 3px;}'
+      + '.hdlw-ack-list{margin:0;padding-left:18px;list-style:disc outside;font-family:' + B.body + ';font-size:13px;line-height:1.55;color:' + B.text + ';}'
+      + '.hdlw-ack-list li{margin:0 0 3px;list-style:disc outside;}'
+      + '.hdlw-ack-info .hdlw-callout-body+.hdlw-callout-body{margin-top:10px;}'
       + '@media (prefers-reduced-motion:reduce){.hdlw-ack-chev{transition:none;}}';
     document.head.appendChild(s);
   }
