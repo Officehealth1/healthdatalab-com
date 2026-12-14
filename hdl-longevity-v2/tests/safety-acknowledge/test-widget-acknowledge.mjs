@@ -200,16 +200,21 @@ ok(oneVis.indexOf('How you’ve been feeling') === -1 && oneVis.indexOf('How you
 ok(/\.hdlw-ack-list\{[^}]*list-style:disc/.test(css) && /\.hdlw-ack-list li\{[^}]*list-style:disc/.test(css), 'W3 the form\'s own rule gives the list and each line a disc (a host page that turns bullets off loses)');
 const boxes = [...one.matchAll(/<div class="hdlw-callout">(.*?)<\/div>/g)].map((m) => m[1]);
 ok(boxes.length === 1, 'W4.1 one box after the list, in place of today\'s two');
-const bx = boxes[0] || '', bxVis = vis(bx);
+// R1 (planner's gate): the form joins a number's digit groups with a no-break space, so "116 123" never splits over two
+// lines; the table's value is unchanged and, with the no-break space read as a space, the visible words are the table's.
+const nb = (s) => s.replace(/(\d) (?=\d)/g, '$1&nbsp;');
+const bx = boxes[0] || '', bxVis = vis(bx).replace(/&nbsp;/g, ' ');
 const parts = [C1.intro].concat(...C1.countries.map((c) => [c.title].concat(c.lines.map((l) => l.label + ': ' + l.value))), [C1.other]);
 let at4 = -1;
 ok(parts.every((t) => { const i = bxVis.indexOf(t, at4 + 1); const fine = i > at4; at4 = i; return fine; }), 'W4.2 in order: the intro, "In the UK" and its lines, "In the US" and its lines, the line asking everyone to check their own');
 ok(['999', 'NHS 111', '116 123', '85258', '911', '988'].every((n) => bxVis.indexOf(n) !== -1), 'W4.3 each number is in the box (999, NHS 111, 116 123, 85258, 911, 988)');
-ok(C1.countries.every((c) => c.lines.every((l) => bx.indexOf(esc(l.label) + ': <b>' + esc(l.value) + '</b>') !== -1)) && C1.countries.every((c) => bx.indexOf('<b>' + esc(c.title) + '</b>') !== -1), 'W4.4 each value in bold after its label; each country\'s name in bold');
+ok(C1.countries.every((c) => c.lines.every((l) => bx.indexOf(esc(l.label) + ': <b>' + nb(esc(l.value)) + '</b>') !== -1)) && C1.countries.every((c) => bx.indexOf('<b>' + esc(c.title) + '</b>') !== -1), 'W4.4 each value in bold after its label; each country\'s name in bold');
 const todayLines = vm.runInNewContext(linesVar + '; ACK_TODAY_LINES');
 ok([todayLines.doctor, todayLines.support].every((t) => one.indexOf(t) === -1) && one.indexOf('A&amp;E') === -1, 'W4.5 none of today\'s two UK sentences');
 ok(one.indexOf(esc(W.info_title)) !== -1 && one.indexOf(esc(W.info_line)) !== -1 && one.indexOf(esc(W.info_small)) !== -1 && one.indexOf('id="hdlw-122-ack-go"') !== -1, 'W4.6 the title, the line, the button and the small line stay');
 ok(!/<input|<select|<textarea|<label|checkbox|data-sfx|<a /.test(one), 'W4.7 still nothing to fill in, tick or press but the button; no link');
+const grouped = C1.countries.flatMap((c) => c.lines.map((l) => l.value)).filter((v) => /\d \d/.test(v));
+ok(grouped.length > 0 && grouped.every((v) => bx.indexOf(nb(esc(v))) !== -1) && !/\d \d/.test(bx), 'W4.8 a number never breaks over two lines: its digit groups are joined by a no-break space (' + grouped.join(' | ') + '); no plain space between two digits in the box');
 // W5: no block = today's step, letter for letter (LIVE's own function on the same payload)
 ok(newInfo(A) === liveInfo(A), 'W5.1 block absent: the step is LIVE\'s today, letter for letter (two headings, two boxes)');
 const bad = (h) => /undefined|null|NaN|\[object|<b><\/b>|<p class="hdlw-callout-body"><\/p>|: <b><\/b>|<br><br>|<br><\/p>/.test(h);
@@ -233,7 +238,8 @@ const hostile = newInfo(mk({ intro: '<img src=x onerror=1>', other: '"&', countr
 ok(hostile.indexOf('<img') === -1 && hostile.indexOf('<script>') === -1 && hostile.indexOf('<i>') === -1 && hostile.indexOf('&lt;script&gt;9&lt;/script&gt;') !== -1 && hostile.indexOf('&quot;&amp;') !== -1, 'W5.5 every server string is escaped');
 // S7: the mixes. New words + LIVE's form today (the switch on before the shop moves): today's step, nothing missing.
 const liveOn = liveInfo(A1);
-ok(liveOn === liveInfo(A) && !bad(liveOn) && liveOn.indexOf('999') !== -1, 'W6.1 switch on + LIVE\'s form today (shop not moved yet): today\'s step exactly, no "undefined", a number');
+const composed = C1.countries.flatMap((c) => c.lines.map((l) => l.label + ': ' + l.value)), liveOnVis = vis(liveOn).replace(/&nbsp;/g, ' ');
+ok(liveOn === liveInfo(A) && !bad(liveOn) && composed.every((t) => liveOnVis.indexOf(t) === -1), 'W6.1 switch on + LIVE\'s form today (shop not moved yet): today\'s step exactly, no "undefined", none of the block\'s own lines (LIVE\'s form ignores the block)');
 ok(newInfo(A) === liveInfo(A), 'W6.2 switch off (or taken back) + the new form: today\'s step exactly');
 
 console.log('── R: the router ──');
