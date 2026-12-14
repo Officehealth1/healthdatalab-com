@@ -10,6 +10,9 @@
  *   R   the router: an unticked visitor (a kept copy never carries the tick) is taken to step 01 and back;
  *       the result waits for the information step; switch off = straight on, as today
  *   H   the holding address keeps the tick, so answers held while the server is busy are not refused later
+ *   W   plan 111 (hdlv2_ff_safety_one_list): with the server's block, one heading, one list of 18 with bullets, one box
+ *       of numbers (UK, US, check your own); without it, today's step letter for letter; every mix of old and new
+ *       script and words shows no "undefined" and no box without a number
  * Run: node tests/safety-acknowledge/test-widget-acknowledge.mjs   Exit: 0 all pass, 1 any fail
  */
 import fs from 'node:fs';
@@ -38,6 +41,7 @@ const linesVar = cut('  var ACK_TODAY_LINES = ', '};\n');
 ok(helpers.every(Boolean) && linesVar !== '', 'ackBoxHtml, ackInfoHtml, injectAckStyles and ACK_TODAY_LINES are top-level in the widget');
 if (!A || !helpers.every(Boolean) || !linesVar) done();
 const W = A.words;
+const css = helpers[2];
 
 // Today's lists, from the base commit (the labels must be these, letter for letter).
 const listSrc = (t) => { const a = t.indexOf('    var SFX_SYMPTOMS = ['); return a < 0 ? '' : t.slice(a, t.indexOf('    var sfxSel = ', a)); };
@@ -165,6 +169,79 @@ ok(!/<input|<select|<textarea|<label|checkbox|data-sfx/.test(info), 'S3.1 no box
 ok(info.indexOf(esc(W.info_small)) !== -1 && new RegExp('<button id="hdlw-122-ack-go" type="button" class="hdlw-cta">' + W.info_button + '</button>').test(info), 'S4.9 the small print and one button, "' + W.info_button + '"');
 ok(info.indexOf('One last check') === -1 && info.indexOf('Tick anything') === -1, 'S4.10 nothing on it asks a question');
 
+console.log('── W: plan 111, the one list and the country block ──');
+// LIVE's form today (0.49.29's file = 045ea7b's, md5 15f77764): its information step, run as it is.
+const LIVE_BASE = '045ea7b';
+const live = execFileSync('git', ['show', LIVE_BASE + ':hdl-longevity-v2/widget/hdl-lead-magnet.js'], { cwd: HERE, encoding: 'utf8', maxBuffer: 8 << 20 });
+const liveInfo = (payload) => {
+  const c = { escHtml: esc, A: payload, L: lists };
+  vm.runInNewContext(cutIn(live, '  var ACK_TODAY_LINES = ', '};\n') + cutIn(live, '  function ackInfoHtml(', '\n  }\n') + '; out = ackInfoHtml(A, L.SFX_SYMPTOMS, L.SFX_MH, "hdlw-122")', c);
+  return c.out;
+};
+const newInfo = (payload) => { ictx.A = payload; return vm.runInContext('ackInfoHtml(A, L.SFX_SYMPTOMS, L.SFX_MH, "hdlw-122")', ictx); };
+let A1 = null;
+try { A1 = JSON.parse(execFileSync('php', [HERE + 'dump-payload.php', 'one_list'], { encoding: 'utf8' })); } catch (e) { A1 = null; }
+ok(A1 && A1.contacts && Array.isArray(A1.contacts.countries) && !('contacts' in A), 'W0 the server payload with the switch on carries the block; with it absent, none');
+// Without the server's block (red run before the server change), the form is still tested on the plan's own words.
+if (!(A1 && A1.contacts)) A1 = Object.assign({}, A, { contacts: { intro: 'Emergency and health numbers are different in every country. Please look up the ones for your country.',
+  countries: [{ title: 'In the UK', lines: [{ label: 'Emergency', value: '999' }, { label: 'Urgent advice', value: 'NHS 111 or your GP' }, { label: 'To talk to someone', value: 'Samaritans, call 116 123, free, any time' }, { label: 'By text', value: 'Shout, text 85258' }] },
+    { title: 'In the US', lines: [{ label: 'Emergency', value: '911' }, { label: 'To talk to someone', value: 'call or text 988, free, any time' }] }],
+  other: 'Anywhere else, please check the numbers for your own country.' } });
+const C1 = A1.contacts;
+const one = newInfo(A1);
+const oneVis = vis(one);
+ok(oneVis.indexOf(W.info_week) === -1, 'W1 "' + W.info_week + '" is not on the step');
+const heads = [...one.matchAll(/<h3 class="hdlw-q-section">([^<]*)<\/h3>/g)].map((m) => vis(m[1]));
+const uls = [...one.matchAll(/<ul class="hdlw-ack-list">(.*?)<\/ul>/g)].map((m) => [...m[1].matchAll(/<li>(.*?)<\/li>/g)].map((x) => vis(x[1])));
+const order = label(A.groups.today).concat(label(A.groups.week), lists.SFX_MH.map((r) => r.t));
+ok(JSON.stringify(heads) === JSON.stringify([W.info_today]), 'W2.1 one heading, "' + W.info_today + '"');
+ok(uls.length === 1 && uls[0].length === 18 && JSON.stringify(uls[0]) === JSON.stringify(order), 'W2.2 one list of 18 in order: the 4 today signs, the 10 this-week signs, the 4 feeling lines');
+ok(oneVis.indexOf('How you’ve been feeling') === -1 && oneVis.indexOf('How you\'ve been feeling') === -1, 'W2.3 no "How you’ve been feeling" heading');
+ok(/\.hdlw-ack-list\{[^}]*list-style:disc/.test(css) && /\.hdlw-ack-list li\{[^}]*list-style:disc/.test(css), 'W3 the form\'s own rule gives the list and each line a disc (a host page that turns bullets off loses)');
+const boxes = [...one.matchAll(/<div class="hdlw-callout">(.*?)<\/div>/g)].map((m) => m[1]);
+ok(boxes.length === 1, 'W4.1 one box after the list, in place of today\'s two');
+// R1 (planner's gate): the form joins a number's digit groups with a no-break space, so "116 123" never splits over two
+// lines; the table's value is unchanged and, with the no-break space read as a space, the visible words are the table's.
+const nb = (s) => s.replace(/(\d) (?=\d)/g, '$1&nbsp;');
+const bx = boxes[0] || '', bxVis = vis(bx).replace(/&nbsp;/g, ' ');
+const parts = [C1.intro].concat(...C1.countries.map((c) => [c.title].concat(c.lines.map((l) => l.label + ': ' + l.value))), [C1.other]);
+let at4 = -1;
+ok(parts.every((t) => { const i = bxVis.indexOf(t, at4 + 1); const fine = i > at4; at4 = i; return fine; }), 'W4.2 in order: the intro, "In the UK" and its lines, "In the US" and its lines, the line asking everyone to check their own');
+ok(['999', 'NHS 111', '116 123', '85258', '911', '988'].every((n) => bxVis.indexOf(n) !== -1), 'W4.3 each number is in the box (999, NHS 111, 116 123, 85258, 911, 988)');
+ok(C1.countries.every((c) => c.lines.every((l) => bx.indexOf(esc(l.label) + ': <b>' + nb(esc(l.value)) + '</b>') !== -1)) && C1.countries.every((c) => bx.indexOf('<b>' + esc(c.title) + '</b>') !== -1), 'W4.4 each value in bold after its label; each country\'s name in bold');
+const todayLines = vm.runInNewContext(linesVar + '; ACK_TODAY_LINES');
+ok([todayLines.doctor, todayLines.support].every((t) => one.indexOf(t) === -1) && one.indexOf('A&amp;E') === -1, 'W4.5 none of today\'s two UK sentences');
+ok(one.indexOf(esc(W.info_title)) !== -1 && one.indexOf(esc(W.info_line)) !== -1 && one.indexOf(esc(W.info_small)) !== -1 && one.indexOf('id="hdlw-122-ack-go"') !== -1, 'W4.6 the title, the line, the button and the small line stay');
+ok(!/<input|<select|<textarea|<label|checkbox|data-sfx|<a /.test(one), 'W4.7 still nothing to fill in, tick or press but the button; no link');
+const grouped = C1.countries.flatMap((c) => c.lines.map((l) => l.value)).filter((v) => /\d \d/.test(v));
+ok(grouped.length > 0 && grouped.every((v) => bx.indexOf(nb(esc(v))) !== -1) && !/\d \d/.test(bx), 'W4.8 a number never breaks over two lines: its digit groups are joined by a no-break space (' + grouped.join(' | ') + '); no plain space between two digits in the box');
+// W5: no block = today's step, letter for letter (LIVE's own function on the same payload)
+ok(newInfo(A) === liveInfo(A), 'W5.1 block absent: the step is LIVE\'s today, letter for letter (two headings, two boxes)');
+const bad = (h) => /undefined|null|NaN|\[object|<b><\/b>|<p class="hdlw-callout-body"><\/p>|: <b><\/b>|<br><br>|<br><\/p>/.test(h);
+ok(!bad(one), 'W5.2 the full block: no "undefined", no empty line');
+const mk = (contacts) => Object.assign({}, A1, { contacts });
+const gaps = [
+  ['a line with no value', { intro: C1.intro, other: C1.other, countries: [{ title: 'In the UK', lines: [{ label: 'Emergency' }, { label: 'By text', value: 'Shout, text 85258' }] }] }],
+  ['a country with no lines', { intro: C1.intro, other: C1.other, countries: [{ title: 'In the US', lines: [] }, C1.countries[0]] }],
+  ['no intro, no other', { countries: C1.countries }],
+  ['a line that is not an object', { intro: C1.intro, countries: [{ title: 'In the UK', lines: [null, 'x', { label: 'Emergency', value: '999' }] }] }],
+  ['a country with no title', { countries: [{ lines: [{ label: 'Emergency', value: '999' }] }] }],
+];
+for (const [name, c] of gaps) {
+  const h = newInfo(mk(c)), box1 = [...h.matchAll(/<div class="hdlw-callout">(.*?)<\/div>/g)];
+  ok(!bad(h) && box1.length === 1 && /\d{3}/.test(vis(box1[0][1])) && (h.match(/<h3 /g) || []).length === 1, 'W5.3 ' + name + ': no "undefined", no empty line, one box, still a number');
+}
+for (const [name, c] of [['no countries', { intro: C1.intro, other: C1.other }], ['countries with no usable line', { intro: C1.intro, countries: [{ title: 'In the UK', lines: [{ label: 'Emergency' }] }] }], ['the block is not an object', 'yes'], ['countries is not a list', { countries: 'GB' }]]) {
+  ok(newInfo(mk(c)) === liveInfo(A), 'W5.4 ' + name + ': today\'s step (never a box with no number)');
+}
+const hostile = newInfo(mk({ intro: '<img src=x onerror=1>', other: '"&', countries: [{ title: '<b>UK</b>', lines: [{ label: '<i>E</i>', value: '<script>9</script>' }] }] }));
+ok(hostile.indexOf('<img') === -1 && hostile.indexOf('<script>') === -1 && hostile.indexOf('<i>') === -1 && hostile.indexOf('&lt;script&gt;9&lt;/script&gt;') !== -1 && hostile.indexOf('&quot;&amp;') !== -1, 'W5.5 every server string is escaped');
+// S7: the mixes. New words + LIVE's form today (the switch on before the shop moves): today's step, nothing missing.
+const liveOn = liveInfo(A1);
+const composed = C1.countries.flatMap((c) => c.lines.map((l) => l.label + ': ' + l.value)), liveOnVis = vis(liveOn).replace(/&nbsp;/g, ' ');
+ok(liveOn === liveInfo(A) && !bad(liveOn) && composed.every((t) => liveOnVis.indexOf(t) === -1), 'W6.1 switch on + LIVE\'s form today (shop not moved yet): today\'s step exactly, no "undefined", none of the block\'s own lines (LIVE\'s form ignores the block)');
+ok(newInfo(A) === liveInfo(A), 'W6.2 switch off (or taken back) + the new form: today\'s step exactly');
+
 console.log('── R: the router ──');
 const goSrc = cut('    function goTo(step) {', '\n    }\n'), infoSrc = cut('    function renderSafetyInfo() {', '\n    }\n');
 ok(goSrc !== '' && infoSrc !== '', 'goTo and renderSafetyInfo are found');
@@ -215,7 +292,6 @@ const P = pay(Object.assign({ _name: 'E2E 1211 S1', _email: 'e@example.test' }, 
 ok(!('safety' in P) && JSON.stringify(P.safety_ack) === JSON.stringify({ notice: 'not_assessment', version: A.version }), 'S3.2 the lead carries the tick as safety_ack and no safety key');
 
 console.log('── Style ──');
-const css = helpers[2];
 ok(/\.hdlw-ack-key\{[^}]*color:#dc2626[^}]*font-weight:600/.test(css) && /\.hdlw-ack-star\{[^}]*color:#dc2626/.test(css) && /\.hdlw-ack-err\{[^}]*color:#dc2626/.test(css), 'the key phrase (weight 600), the star and the message are the status palette\'s red');
 const offRule = (js.match(/\.hdlw-cta:disabled\{([^}]*)\}/) || [])[1];
 ok(offRule === 'opacity:0.6;cursor:default;' && css.indexOf('.hdlw-cta[aria-disabled="true"]{' + offRule + '}') !== -1, 'U2.6 an off Continue has the form\'s own off look (.hdlw-cta:disabled)');
