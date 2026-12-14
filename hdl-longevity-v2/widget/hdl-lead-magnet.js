@@ -360,7 +360,8 @@
       return out;
     }
     function list(lis) { return '<ul class="hdlw-ack-list">' + lis + '</ul>'; }
-    // The server's words and the table's values, each escaped; a missing or empty part is left out.
+    // The server's words and the table's values, each escaped; a missing or empty part is left out. A number's digit
+    // groups are joined by a no-break space so "116 123" never splits over two lines on a phone (plan 111, R1).
     function contactsBox(C) {
       function str(v) { return typeof v === 'string' && v !== ''; }
       if (!C || !Array.isArray(C.countries)) return '';
@@ -368,7 +369,7 @@
       for (var i = 0; i < C.countries.length; i++) {
         var c = C.countries[i] || {}, lines = Array.isArray(c.lines) ? c.lines : [], rows = [];
         for (var j = 0; j < lines.length; j++) {
-          if (lines[j] && str(lines[j].label) && str(lines[j].value)) rows.push(escHtml(lines[j].label) + ': <b>' + escHtml(lines[j].value) + '</b>');
+          if (lines[j] && str(lines[j].label) && str(lines[j].value)) rows.push(escHtml(lines[j].label) + ': <b>' + escHtml(lines[j].value).replace(/(\d) (?=\d)/g, '$1&nbsp;') + '</b>');
         }
         if (rows.length) out += '<p class="hdlw-callout-body">' + (str(c.title) ? '<b>' + escHtml(c.title) + '</b><br>' : '') + rows.join('<br>') + '</p>';
       }
