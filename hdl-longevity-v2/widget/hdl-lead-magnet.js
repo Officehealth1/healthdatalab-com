@@ -318,7 +318,8 @@
   // (DRAFT, not signed) and their version come from the server.
 
   // Today's words on the information step, letter for letter: renderHardScreen's and renderCrisisScreen's lines
-  // and the mood block's heading (tests/safety-acknowledge compares them).
+  // and the mood block's heading (tests/safety-acknowledge compares them). Today's layout only: with the one-list
+  // box (plan 111) every number comes from the server's country table instead.
   // ponytail: a copy; those screens stay as they are for the switch off. Drop one copy when the tick screens go.
   var ACK_TODAY_LINES = {
     doctor: 'Please contact <b>NHS 111</b> or your <b>GP</b> soon. If anything is severe or came on suddenly, call <b>999</b>.',
@@ -348,25 +349,51 @@
 
   // Where the tick lists were: the warning signs as information, in today's two urgency groups (A.groups, from
   // the server's own rules), with today's support lines. No box and no field: nothing is collected here.
+  // Plan 111: when the server sends A.contacts (hdlv2_ff_safety_one_list on), one heading and one list of all
+  // eighteen (today's signs, this week's, the feeling lines), then one box of numbers by country. A block with no
+  // number in it draws today's step, so the visitor never meets a box without a number.
   function ackInfoHtml(A, sym, mh, id) {
     var W = A.words;
-    function list(rows, keys) {
+    function items(rows, keys) {
       var out = '';
       for (var i = 0; i < rows.length; i++) if (!keys || keys.indexOf(rows[i].k) > -1) out += '<li>' + escHtml(rows[i].t) + '</li>';
-      return '<ul class="hdlw-ack-list">' + out + '</ul>';
+      return out;
     }
+    function list(lis) { return '<ul class="hdlw-ack-list">' + lis + '</ul>'; }
+    // The server's words and the table's values, each escaped; a missing or empty part is left out. A number's digit
+    // groups are joined by a no-break space so "116 123" never splits over two lines on a phone (plan 111, R1).
+    function contactsBox(C) {
+      function str(v) { return typeof v === 'string' && v !== ''; }
+      if (!C || !Array.isArray(C.countries)) return '';
+      var out = '';
+      for (var i = 0; i < C.countries.length; i++) {
+        var c = C.countries[i] || {}, lines = Array.isArray(c.lines) ? c.lines : [], rows = [];
+        for (var j = 0; j < lines.length; j++) {
+          if (lines[j] && str(lines[j].label) && str(lines[j].value)) rows.push(escHtml(lines[j].label) + ': <b>' + escHtml(lines[j].value).replace(/(\d) (?=\d)/g, '$1&nbsp;') + '</b>');
+        }
+        if (rows.length) out += '<p class="hdlw-callout-body">' + (str(c.title) ? '<b>' + escHtml(c.title) + '</b><br>' : '') + rows.join('<br>') + '</p>';
+      }
+      return out ? '<div class="hdlw-callout">' + (str(C.intro) ? '<p class="hdlw-callout-body">' + escHtml(C.intro) + '</p>' : '') + out
+        + (str(C.other) ? '<p class="hdlw-callout-body">' + escHtml(C.other) + '</p>' : '') + '</div>' : '';
+    }
+    var box = contactsBox(A.contacts);
+    var middle = box
+      ? '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(items(sym, A.groups.today) + items(sym, A.groups.week) + items(mh, null))
+        + '</div>' + box
+      : '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(items(sym, A.groups.today))
+        +   '<h3 class="hdlw-q-section">' + escHtml(W.info_week) + '</h3>' + list(items(sym, A.groups.week))
+        + '</div>'
+        + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.doctor + '</p></div>'
+        + '<div class="hdlw-ack-group">'
+        +   '<h3 class="hdlw-q-section">' + ACK_TODAY_LINES.feeling + '</h3>' + list(items(mh, null))
+        + '</div>'
+        + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.support + '</p></div>';
     return '<div class="hdlw-ack-info" lang="en">'
       + '<div class="hdlw-q-opener"><h2 class="hdlw-q-title">' + escHtml(W.info_title) + '</h2><div class="hdlw-q-rule"></div>'
       +   '<p class="hdlw-q-prompt">' + escHtml(W.info_line) + '</p></div>'
-      + '<div class="hdlw-ack-group">'
-      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_today) + '</h3>' + list(sym, A.groups.today)
-      +   '<h3 class="hdlw-q-section">' + escHtml(W.info_week) + '</h3>' + list(sym, A.groups.week)
-      + '</div>'
-      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.doctor + '</p></div>'
-      + '<div class="hdlw-ack-group">'
-      +   '<h3 class="hdlw-q-section">' + ACK_TODAY_LINES.feeling + '</h3>' + list(mh, null)
-      + '</div>'
-      + '<div class="hdlw-callout"><p class="hdlw-callout-body">' + ACK_TODAY_LINES.support + '</p></div>'
+      + middle
       + '<div class="hdlw-fields" style="padding-top:0;">'
       +   '<button id="' + id + '-ack-go" type="button" class="hdlw-cta">' + escHtml(W.info_button) + '</button>'
       +   '<p class="hdlw-privacy">' + escHtml(W.info_small) + '</p>'
@@ -375,7 +402,8 @@
 
   // Red is the status palette's error red and never the only signal (the bold weight, the star, "(required)").
   // An unticked Continue wears the form's own off look (.hdlw-cta:disabled) and does not light up on hover.
-  // The information step's boxes drop the callout's teal rail for the neutral border.
+  // The information step's boxes drop the callout's teal rail for the neutral border. Its list keeps its bullets on a
+  // host page that turns them off (altituding's style file: ol,ul,menu{list-style:none}); plan 111.
   function injectAckStyles() {
     if (document.getElementById('hdlw-ack-styles')) return;
     var s = document.createElement('style');
@@ -399,8 +427,9 @@
       + '.hdlw-ack-info .hdlw-callout{border-left:1px solid ' + B.border + ';border-radius:3px;}'
       + '.hdlw-ack-group{padding:2px 28px 6px;}'
       + '.hdlw-ack-group .hdlw-q-section{margin:10px 0 6px;}'
-      + '.hdlw-ack-list{margin:0;padding-left:18px;font-family:' + B.body + ';font-size:13px;line-height:1.55;color:' + B.text + ';}'
-      + '.hdlw-ack-list li{margin:0 0 3px;}'
+      + '.hdlw-ack-list{margin:0;padding-left:18px;list-style:disc outside;font-family:' + B.body + ';font-size:13px;line-height:1.55;color:' + B.text + ';}'
+      + '.hdlw-ack-list li{margin:0 0 3px;list-style:disc outside;}'
+      + '.hdlw-ack-info .hdlw-callout-body+.hdlw-callout-body{margin-top:10px;}'
       + '@media (prefers-reduced-motion:reduce){.hdlw-ack-chev{transition:none;}}';
     document.head.appendChild(s);
   }
@@ -927,6 +956,24 @@
 
   // v0.48.85 (plan 2k) — the lead reply arrives after the result is drawn: the button that holds the
   // offer address gets the pass. Nothing happens when no button was drawn or the pass is not well shaped.
+  // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the shop's free check ends on this card: the result goes by
+  // e-mail only, so it holds no number, gauge, film or price. The status line and the hidden thank-you are the ids
+  // renderResult's save already reports into (Sending, Send again, held, then the thank-you).
+  function emailOnlyCardHtml(name, email, againUrl, esc, id) {
+    var first = String(name || '').split(/\s+/)[0];
+    var again = safeBuyUrl(againUrl);
+    return '<style>.hdlw-r-email-only .hdlw-r-thanks-body{margin:0 0 10px;}.hdlw-r-email-only strong{word-break:break-all;color:#111;}'
+      + '.hdlw-r-email-only a.hdlw-r-again-link{color:inherit;font-weight:600;text-decoration:underline;}</style>'
+      + '<div class="hdlw-r"><div class="hdlw-r-card hdlw-r-email-only">'
+      + '<div id="' + id + '-status" class="hdlw-r-status" role="status" aria-live="polite">Sending your answers\u2026</div>'
+      + '<div id="' + id + '-thanks" hidden>'
+      +   '<h2 class="hdlw-r-thanks-headline">Thank you' + (first && first.indexOf('@') < 0 ? ', ' + esc(first) : '') + '.</h2>'
+      +   '<p class="hdlw-r-thanks-body">Your results are on their way to your inbox. We sent them to <strong>' + esc(email) + '</strong>; they usually arrive within a few minutes.</p>'
+      +   '<p class="hdlw-r-thanks-body">Not there? Look in your spam or promotions folder.</p>'
+      +   (again ? '<p class="hdlw-r-thanks-body"><a class="hdlw-r-again-link" href="' + esc(again) + '">Use another e-mail address</a></p>' : '')
+      + '</div></div></div>';
+  }
+
   function withBuyPass(root, href, pass) {
     if (!href || typeof pass !== 'string' || !/^b\d{10}\.[a-f0-9]{64}$/.test(pass) || href.indexOf('#email=') < 0) return;
     var links = root.querySelectorAll('a');
@@ -2079,6 +2126,8 @@
       // practitioner-invited one) the card sells the Full Report like the Stage 1 e-mail.
       var bandKey = { good: 'green', avg: 'blue', warn: 'red' }[bandClass];
       var offerHref = fastInvite ? '' : resultOfferHref(cfg.resultOffer, bandKey, answers._email);
+      // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the public free check: the result goes by e-mail only.
+      var emailOnly = !!(offerHref && !inviteToken && cfg.resultOffer.email_only);
 
       var diffLabel = '';
       if (diff !== null) {
@@ -2269,6 +2318,7 @@
           + '}'
           : '' )
         + '</style>'
+        + ( emailOnly ? emailOnlyCardHtml(answers._name, answers._email, cfg.resultOffer.again_url, escapeHtml, id) : ''
         + '<div class="hdlw-r' + ( cfg.resultStack ? ' hdlw-r-stack' : '' ) + '">'
         // Hero
         + '<section class="hdlw-r-hero">'
@@ -2412,7 +2462,7 @@
         +     '</div>'
         +   '</div>'
         + '</div>'
-        + '</div>'; // close .hdlw-r wrapper
+        + '</div>' ); // close .hdlw-r wrapper (plan 118: and the e-mail-only choice)
 
       // Send lead data. Server may respond in three shapes:
       //   - { form_token, rate }  → invite-fast-path (immediate continue)

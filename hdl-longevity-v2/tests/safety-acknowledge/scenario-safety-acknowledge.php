@@ -1,6 +1,6 @@
 <?php
 /**
- * Plan 83 (hdlv2_ff_safety_acknowledge): the free check asks for an "I understand" tick and
+ * Plan 83 (hdlv2_ff_safety_acknowledge) and plan 111 (hdlv2_ff_safety_one_list): the free check asks for an "I understand" tick and
  * collects no red flags. Drives the REAL HDLV2_Widget_Config::rest_capture_lead(),
  * rest_get_public_config(), complete_signup() (invite fast path) and HDLV2_Safety_Content.
  *
@@ -12,6 +12,7 @@
  *   F  addendum 1 row 1: the tick is checked before the busy gate (switch on); switch off keeps today's order
  *   G  addendum 1 row 2: a refusal never uses up a paid ticket or a Timeline link
  *   H  addendum 1 row 3: the record keeps the server's own wording version beside the one sent
+ *   I  plan 111: one list, one block of numbers (UK, US, check your own), behind hdlv2_ff_safety_one_list
  *
  * Run:  php scenario-safety-acknowledge.php   (self-asserting, exit 0/1)
  */
@@ -120,7 +121,7 @@ foreach ( $want as $k => $v ) { $same = $same && ( $W[ $k ] ?? null ) === $v; }
 check( 'B5 the draft words are the plan\'s, letter for letter', $same );
 $plain = true;
 foreach ( $W as $v ) { $plain = $plain && is_string( $v ) && false === strpbrk( $v, '<>&' ); }
-check( 'B5b addendum 2: version d2; the words carry no separate line, the sentence travels as three plain parts (no HTML)', '2026-12-11.d2' === ( $ack['version'] ?? '' )
+check( 'B5b addendum 2: version d3 (plan 111); the words carry no separate line, the sentence travels as three plain parts (no HTML)', '2026-12-14.d3' === ( $ack['version'] ?? '' )
     && array( 'label_start', 'label_key', 'label_end', 'required', 'more_button', 'more', 'needed', 'info_title', 'info_line', 'info_today', 'info_week', 'info_small', 'info_button' ) === array_keys( $W ) && $plain );
 $email = file_get_contents( $ROOT . 'includes/sprint-2/class-hdlv2-email-templates.php' );
 check( 'B6 the two group headings are the safety email\'s own urgency chips, letter for letter', "'Worth checking today'" === var_export( $W['info_today'] ?? '', true ) && "'Worth a GP visit this week'" === var_export( $W['info_week'] ?? '', true )
@@ -168,8 +169,13 @@ $p = lead_params( 'c3@example.test' );
 $p['safety_ack'] = array( 'notice' => 'not_assessment', 'version' => '2026-12-11.d1' );
 $r = post_lead( $p );
 $s1 = lead_s1( $wpdb );
-check( 'C7 addendum 2: an answer ticked under the d1 words (held from before) is still taken, kept as sent beside the server\'s d2', is_array( $r ) && ! empty( $r['success'] )
-    && '2026-12-11.d1' === ( $s1['_safety_ack']['version'] ?? '' ) && '2026-12-11.d2' === ( $s1['_safety_ack']['server_version'] ?? '' ) );
+check( 'C7 addendum 2: an answer ticked under the d1 words (held from before) is still taken, kept as sent beside the server\'s d3', is_array( $r ) && ! empty( $r['success'] )
+    && '2026-12-11.d1' === ( $s1['_safety_ack']['version'] ?? '' ) && '2026-12-14.d3' === ( $s1['_safety_ack']['server_version'] ?? '' ) );
+$wpdb = fresh_wpdb(); switches( true );
+$p = lead_params( 'c4@example.test' );
+$p['safety_ack'] = array( 'notice' => 'not_assessment', 'version' => '2026-12-11.d2' );
+$r = post_lead( $p );
+check( 'C8 plan 111: an answer ticked under the d2 words (today\'s live form) is still taken, kept as sent', is_array( $r ) && ! empty( $r['success'] ) && '2026-12-11.d2' === ( lead_s1( $wpdb )['_safety_ack']['version'] ?? '' ) );
 
 echo "── D. S3, public way in: nothing about symptoms ──\n";
 $wpdb = fresh_wpdb(); switches( true );
@@ -251,5 +257,56 @@ check( 'H1 the record carries the version sent and the server\'s own version', i
 $rec = $C::acknowledge_record( array( 'notice' => 'not_assessment', 'version' => '2026-12-11.d1', 'server_version' => '2099-01-01.1' ) );
 check( 'H2 a hand-made server_version in the post does not change the server\'s one', is_array( $rec ) && $C::ACK_VERSION === $rec['server_version'] );
 check( 'H3 a refused tick still gives no record (row 3 adds no way in)', null === $C::acknowledge_record( array( 'notice' => 'not_assessment', 'version' => '<b>' ) ) );
+
+
+echo "── I. plan 111: the one list and the country block (hdlv2_ff_safety_one_list) ──\n";
+$today_words = array( 'label_start', 'label_key', 'label_end', 'required', 'more_button', 'more', 'needed', 'info_title', 'info_line', 'info_today', 'info_week', 'info_small', 'info_button' );
+fresh_wpdb(); switches( true );
+$off = $C::acknowledge_payload();
+check( 'P1 switch absent: the payload is today\'s, key for key, plus nothing (version, words, groups; the 13 word keys)', array( 'version', 'words', 'groups' ) === array_keys( $off ) && $today_words === array_keys( $off['words'] ) && array( 'today', 'week' ) === array_keys( $off['groups'] ) );
+check( 'P1b switch absent: the public config carries no block', ! array_key_exists( 'contacts', (array) ( public_cfg()['safety_acknowledge'] ?? array() ) ) );
+$GLOBALS['options']['hdlv2_ff_safety_one_list'] = 1;
+$on = $C::acknowledge_payload();
+$B  = $on['contacts'] ?? null;
+check( 'P2 switch on: the payload gains the block, and every key today\'s live form reads is still there, unchanged', is_array( $B )
+    && array( 'version', 'words', 'groups', 'contacts' ) === array_keys( $on ) && $off['words'] === $on['words'] && $off['groups'] === $on['groups'] && $off['version'] === $on['version'] );
+check( 'P2b the public config (both ways in read the same payload) carries the block', is_array( public_cfg()['safety_acknowledge']['contacts'] ?? null ) );
+check( 'P2c the two sentences, word for word', 'Emergency and health numbers are different in every country. Please look up the ones for your country.' === ( $B['intro'] ?? '' )
+    && 'Anywhere else, please check the numbers for your own country.' === ( $B['other'] ?? '' ) );
+$gb = $C::resolve( 'GB' ); $us = $C::resolve( 'US' );
+$want_block = array(
+    array( 'title' => 'In the UK', 'lines' => array(
+        array( 'label' => 'Emergency', 'value' => $gb['emergency'] ),
+        array( 'label' => 'Urgent advice', 'value' => $gb['doctor'] ),
+        array( 'label' => 'To talk to someone', 'value' => $gb['crisis'] ),
+        array( 'label' => 'By text', 'value' => $gb['text'] ?? null ),
+    ) ),
+    array( 'title' => 'In the US', 'lines' => array(
+        array( 'label' => 'Emergency', 'value' => $us['emergency'] ),
+        array( 'label' => 'To talk to someone', 'value' => $us['crisis'] ),
+    ) ),
+);
+check( 'P2d the UK and the US, in that order, each value resolve()\'s own, letter for letter; the US has no "Urgent advice" (its row carries no doctor)', $want_block === ( $B['countries'] ?? null ) );
+check( 'P2e the values are the words\' draft: 999, NHS 111 or your GP, Samaritans 116 123, Shout 85258, 911, 988', '999' === $gb['emergency'] && 'NHS 111 or your GP' === $gb['doctor']
+    && 'Samaritans, call 116 123, free, any time' === $gb['crisis'] && 'Shout, text 85258' === ( $gb['text'] ?? '' ) && '911' === $us['emergency'] && 'call or text 988, free, any time' === $us['crisis'] );
+$plain = is_array( $B );
+$Bw    = $plain ? $B : array();
+array_walk_recursive( $Bw, function ( $v ) use ( &$plain ) { $plain = $plain && is_string( $v ) && '' !== $v && false === strpbrk( $v, '<>&' ); } );
+check( 'P2f every string in the block is plain text and not empty (the form escapes it)', $plain );
+$GLOBALS['options']['hdlv2_ff_safety_one_list'] = 0;
+check( 'P2g a switch set to 0 counts as off', ! array_key_exists( 'contacts', $C::acknowledge_payload() ) );
+$rows_ok = true;
+foreach ( array( 'GB', 'US' ) as $cc ) {
+    $row = $C::COUNTRIES[ $cc ];
+    $rows_ok = $rows_ok && ! empty( $row['sources'] ) && is_array( $row['sources'] ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $row['checked'] ?? '' ) )
+        && array_filter( $row['sources'], function ( $u ) { return 0 === strpos( $u, 'https://' ); } ) === $row['sources'];
+}
+check( 'P3 each row the block uses (GB, US) has its official pages and a checked date', $rows_ok );
+check( 'P3b the rows were re-opened for this block (checked 2026-12-14)', '2026-12-14' === $C::COUNTRIES['GB']['checked'] && '2026-12-14' === $C::COUNTRIES['US']['checked'] );
+check( 'P3c the new UK text field has its source (giveusashout.org) beside the row\'s date', isset( $C::COUNTRIES['GB']['text'] ) && (bool) preg_grep( '#^https://giveusashout\.org/#', $C::COUNTRIES['GB']['sources'] ) );
+check( 'P3d every number the block shows has an official page in its row (nhs.uk 999 and 111, Samaritans, Shout; 911, 988)', (bool) preg_grep( '#nhs\.uk/.*999#', $C::COUNTRIES['GB']['sources'] ) && (bool) preg_grep( '#nhs\.uk/.*111#', $C::COUNTRIES['GB']['sources'] )
+    && (bool) preg_grep( '#samaritans\.org#', $C::COUNTRIES['GB']['sources'] ) && (bool) preg_grep( '#(fcc\.gov|911\.gov)#', $C::COUNTRIES['US']['sources'] ) && (bool) preg_grep( '#988lifeline\.org#', $C::COUNTRIES['US']['sources'] ) );
+$GLOBALS['options'] = array( 'hdlv2_ff_safety_one_list' => 1 );
+check( 'P4 the block needs the acknowledgement too: with only the one-list switch, the public config carries no safety_acknowledge', ! array_key_exists( 'safety_acknowledge', public_cfg() ) );
 
 done();

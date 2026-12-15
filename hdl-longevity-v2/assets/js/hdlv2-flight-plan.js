@@ -46,6 +46,8 @@
     // it (and the /edit endpoint is practitioner-IDOR-gated regardless).
     var canEdit = !!opts.editable_controls;
     var suppressDownload = !!opts.suppress_download;
+    // v0.49.24 (plan 82, Story 5) — mounted in the practitioner's record (hdlv2_ff_record_journey on there).
+    var forPractitioner = !!opts.for_practitioner;
     var editMode = false;
     var lastPlan = null;
     var lastTicks = null;
@@ -141,6 +143,11 @@
   }
 
   function renderEmpty() {
+    if (forPractitioner) {
+      // Plan 82 A3: the practitioner's record draws its own empty line (hdlv2-detail-empty, one or two lines).
+      root.innerHTML = '<div class="hdlv2-detail-empty"><strong>No weekly plan yet.</strong> The first one is made after the final report.</div>';
+      return;
+    }
     root.innerHTML = '<div class="hdlv2-card"><div style="text-align:center;padding:40px 20px;">'
       + '<p style="font-size:48px;margin:0 0 12px;">\ud83d\udccb</p>'
       + '<h3 style="margin:0 0 8px;">Your Flight Plan is being prepared</h3>'

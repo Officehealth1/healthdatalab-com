@@ -57,7 +57,9 @@ check( 'F.5d switch 1, Listen off: nothing reaches the two-column page', array()
 unset( $GLOBALS['options']['hdlv2_ff_practitioner_redflags_hidden'] ); ll_switch( '1' );
 $all = '';
 foreach ( glob( ha_root() . '/includes/{,*/}*.php', GLOB_BRACE ) as $f ) $all .= file_get_contents( $f );
-check( 'F.5e one reader of the switch on the server', 1 === substr_count( $all, "'hdlv2_ff_practitioner_redflags_hidden'" ) );
+// Plan 106: the practitioner dashboard (plan 100) reads the same option for its new layout; both readers stay the strict form.
+$strict = "'1' === (string) get_option( 'hdlv2_ff_practitioner_redflags_hidden', '' )";
+check( 'F.5e two readers of the switch on the server (Listen, the practitioner dashboard), both only exactly 1', 2 === substr_count( $all, "'hdlv2_ff_practitioner_redflags_hidden'" ) && 2 === substr_count( $all, $strict ) );
 
 echo "── F.4 one place ──\n";
 $src = (string) file_get_contents( ha_root() . '/includes/sprint-2c/class-hdlv2-consultation.php' );

@@ -199,10 +199,20 @@ class HDLV2_Widget_Config {
             return;
         }
 
+        // Plan 87 — "Client Tools" asks and answers in the page's own dialog and message (hdlv2-ui-modal.js), never
+        // the browser's box. Registered here too because this script loads on every page for a practitioner;
+        // where the Clients page registered it first, this registration is a no-op.
+        wp_register_script(
+            'hdlv2-ui-modal',
+            HDLV2_PLUGIN_URL . 'assets/js/hdlv2-ui-modal.js',
+            array(),
+            HDLV2_VERSION,
+            true
+        );
         wp_enqueue_script(
             'hdlv2-dashboard',
             HDLV2_PLUGIN_URL . 'assets/js/hdlv2-dashboard.js',
-            array( 'hdlv2-loading' ),
+            array( 'hdlv2-loading', 'hdlv2-ui-modal' ),
             HDLV2_VERSION,
             true
         );
@@ -242,6 +252,8 @@ class HDLV2_Widget_Config {
             'rest_nonce'      => wp_create_nonce( 'wp_rest' ),
             'v1_nonce'        => wp_create_nonce( 'health_tracker_nonce' ),
             'practitioner_id' => $user_id,
+            // Plan 100 — Pending Leads says the client page's word ("Upgrade") in the new layout.
+            'dashboard_layout' => class_exists( 'HDLV2_Practitioner_Dashboard' ) && HDLV2_Practitioner_Dashboard::dashboard_layout_on(),
             'widget_js_url'   => HDLV2_PLUGIN_URL . 'widget/hdl-lead-magnet.js',
             'widget_page_url' => site_url( '/rate-of-ageing-widget/' ),
             // v0.36.6 — clients_url drives the booking-link banner CTA's
@@ -837,6 +849,13 @@ class HDLV2_Widget_Config {
             'success' => true,
             'rate'    => $rate,
         );
+        // v0.49.37 (plan 118) — the free check's result goes by e-mail only: the answer to the browser carries no
+        // result, so a made-up address shows nothing (Matthew, 2026-12-15). The widget never read `rate` here. Keyed on the
+        // invite found, not the token sent: a made-up token takes this same public path (review 2026-12-15). Page-level
+        // only: the nine answers are scored in the browser too, so this hides the number from the page, not from a tool.
+        if ( ! $invite && HDLV2_Offer::email_only( $practitioner_id ) ) {
+            unset( $public_response['rate'] );
+        }
         set_transient( $dedupe_key, $public_response, 60 );
         // v0.48.34 — the key the consent card needs, only in this reply to the browser that
         // sent the answers: never cached, so a repeat post with the same email gets none.
@@ -996,6 +1015,9 @@ class HDLV2_Widget_Config {
             // v0.41.24 — Make.com Module 40 sends the practitioner's "New Lead" email.
             'send_practitioner_notify' => false,
             'send_make_pdf'            => true,
+            // v0.49.37 (plan 118) — only the public free check's letter can be the e-mail-only one; a ticket's
+            // lead (paid Stage 1, a Timeline link) saw its result on the page and keeps today's letter.
+            'email_only_road'          => empty( $row->invite_id ),
         ) );
         return true;
     }
@@ -1622,6 +1644,11 @@ class HDLV2_Widget_Config {
             // inbox pass, behind hdlv2_ff_straight_to_form.
             if ( $offer_show ) {
                 $pdf_payload = array_merge( $pdf_payload, HDLV2_Offer::personal( $visitor_email, $band, $practitioner_id ) );
+            }
+            // v0.49.37 (plan 118) — the e-mail-only letter: Make sends no client PDF and the new letter, whose
+            // buttons open Stripe. Off (or another road): no new key, so the payload is byte for byte today's.
+            if ( $offer_show && ! empty( $args['email_only_road'] ) && HDLV2_Offer::email_only( $practitioner_id ) ) {
+                $pdf_payload = array_merge( $pdf_payload, HDLV2_Offer::email_only_keys( $visitor_email ) );
             }
 
             $stage1_webhook = defined( 'HDLV2_MAKE_STAGE1_PDF' ) ? HDLV2_MAKE_STAGE1_PDF : '';

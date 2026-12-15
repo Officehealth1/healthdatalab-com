@@ -229,7 +229,8 @@ class HDLV2_Stage1_Drain {
         }
     }
 
-    private static function recipients() {
+    /** The alert addresses (hdlv2_stage1_alert_to, else the site admin). Also used by HDLV2_Flags_Store's failed-letter alert. */
+    public static function recipients() {
         $to = array_filter( array_map( 'trim', explode( ',', (string) get_option( 'hdlv2_stage1_alert_to', '' ) ) ) );
         return $to ? array_values( $to ) : array( (string) get_option( 'admin_email' ) );
     }
