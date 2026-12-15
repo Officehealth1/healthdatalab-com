@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Plan 118 T6: build blueprint v62 from a v61-shaped export (LIVE or the STBY fenced copy).
+"""Plan 118 T6: build blueprint v62 from a v61-shaped export (LIVE or the test site's fenced copy).
 
-Old road (email_only absent or not "1"): every v61 module is kept as exported; the one change is a second
-condition on module 29's filter (email_only is not "1"). New road (email_only = "1"): a fifth route on router
-23 with copies of 29 (filter: stage1 and email_only = "1"), the practitioner's PDF chain 265 -> 266 -> 267, and
-router 37's three branches: the new client letter (module 41's settings, the new HTML, no attachment), the
-practitioner letter 40 and the callback 258 (both pointing at the copied PDF modules). The client's PDF chain
-42 -> 33 -> 34 has no copy, so no client PDF is made on the new road.
+Quim, 2026-12-15: "just remove the flow where the Stage 1 generates the PDF file and change the module where it
+created the new Email template". So, on the Stage 1 route only:
+  - the client's PDF boxes 42 -> 33 -> 34 are removed (no client PDF is made for anyone; the practitioner's PDF
+    265 -> 266 -> 267, their letter 40 and the record's callback 258 are untouched);
+  - module 41 keeps today's letter for a visitor without the offer (a practitioner's invite), minus the sentence
+    that says a PDF is attached, and attaches nothing; it now runs only when offer_show is not "1";
+  - one new letter box on router 37 (module 41's settings, the new HTML) runs when offer_show is "1".
+The buttons fall back to today's Full Report page and the prices to $27 / $17 while the plugin sends no Stripe
+links, so Make may go live before the plugin without a dead button.
 
-Usage: make_v62.py <in.blueprint.json> <out.blueprint.json> <letter-v62.html> <image base, https> <name>
+Usage: build.py <in.blueprint.json> <out.blueprint.json> <letter-v62.html> <image base, https> <name>
 """
 import copy, json, re, sys
 
@@ -26,17 +29,16 @@ def walk(flow):
 
 mods = {m['id']: m for m in walk(bp['flow'])}
 r23 = bp['flow'][1]
-assert r23['module'] == 'builtin:BasicRouter' and r23['id'] == 23
 route0 = r23['routes'][0]['flow']
-ids0 = [m['id'] for m in route0]
-assert ids0 == [29, 42, 33, 34, 265, 266, 267, 37], ids0
+assert [m['id'] for m in route0] == [29, 42, 33, 34, 265, 266, 267, 37], [m['id'] for m in route0]
 r37 = route0[-1]
 assert [[m['id'] for m in r['flow']] for r in r37['routes']] == [[41], [40], [258]]
-assert not any(m.get('mapper') and 'email_only' in json.dumps(m) for m in walk(bp['flow'])), 'already a v62'
-
-# ---- the new letter's HTML ----
 m41 = mods[41]
 h61 = m41['mapper']['html']
+PDF_LINE = re.search(r'<p[^>]*>Your detailed PDF report is attached\.[^<]*</p>', h61)
+assert PDF_LINE, 'the PDF sentence of the letter without the offer'
+
+# ---- the new letter's HTML ----
 yt = h61[h61.index('"https://img.youtube.com/vi/" + '):h61.index('+ "/maxresdefault.jpg"') + len('+ "/maxresdefault.jpg"')]
 yt = yt.replace('/maxresdefault.jpg', '/hqdefault.jpg')  # every YouTube film has this one; maxres is missing on some
 caption = 'if(contains(1.band_video_url; "youtu"); "Matthew explains your result (5 min)"; if(contains(1.offer_video_url; "youtu"); "Matthew on why the Full Report (1 min)"; "Matthew explains your result"))'
@@ -58,7 +60,7 @@ video = 'if(contains(1.band_video_url; "youtu"); 1.band_video_url; 1.offer_video
 film = ('{{if(contains(1.band_video_thumb_url; "http"); ' + film_block('1.band_video_thumb_url') + '; '
         'if(contains(' + video + '; "youtu"); ' + film_block(yt) + '; ""))}}')
 button_full = ('<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>'
-               '<td align="center" bgcolor="#c45d2c" style="background:#c45d2c;border-radius:999px;"><a href="{{1.offer_buy_url}}" '
+               '<td align="center" bgcolor="#c45d2c" style="background:#c45d2c;border-radius:999px;"><a href="{{ifempty(1.offer_buy_url; 1.offer_url)}}" '
                'style="display:block;padding:16px 34px;font-size:19px;font-weight:700;line-height:1.3;color:#ffffff;text-decoration:none;border-radius:999px;">'
                'Get My Full Longevity Report</a></td></tr></table>')
 price_line = ('<p style="margin:14px 0 0;font-size:14px;line-height:1.5;color:#F0EBE3;">Founding Offer (First 100 people) &nbsp;-&nbsp; '
@@ -68,8 +70,8 @@ price_line = ('<p style="margin:14px 0 0;font-size:14px;line-height:1.5;color:#F
 def row(m):
     pic, alt, words = m.group(1).split('|', 2)
     return ('<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 18px;"><tr>'
-            '<td class="x-stack" width="200" valign="top"><img src="@@IMG@@/' + pic + '" alt="' + alt + '" width="200" '
-            'style="width:100%;max-width:200px;height:auto;display:block;border:0;border-radius:8px;" /></td>'
+            '<td class="x-stack" width="150" valign="top"><img src="@@IMG@@/' + pic + '" alt="' + alt + '" width="140" '
+            'style="width:140px;max-width:100%;height:auto;display:block;border:0;" /></td>'
             '<td class="x-stack" valign="middle" style="padding:0 0 0 18px;font-size:15px;line-height:1.6;color:#4a5568;">' + words + '</td></tr></table>')
 
 
@@ -80,39 +82,20 @@ html = (html.replace('@@FILM@@', film).replace('@@BUTTON_FULL@@', button_full).r
 assert '@@' not in html and '$10' not in html and 'attached' not in html.lower()
 
 # ---- the blueprint ----
-cond = {'a': '{{1.email_only}}', 'b': '1', 'o': 'text:notequal'}
-route0[0]['filter']['conditions'][0].append(cond)
-next_id = max(mods) + 1
-new = {}
-for old in (29, 265, 266, 267, 37, 41, 40, 258):
-    new[old] = next_id
-    next_id += 1
-
-
-def clone(m):
-    c = copy.deepcopy(m)
-    c['id'] = new[m['id']]
-    # Every reference to a copied module, also inside a formula (265 reads 29's variables as `replace(29.x; …)`).
-    s = re.sub(r'(?<![\w.])(29|265|266|267)\.', lambda r: '%d.' % new[int(r.group(1))], json.dumps(c))
-    c = json.loads(s)
-    d = c.setdefault('metadata', {}).setdefault('designer', {})
-    d['y'] = d.get('y', 0) + 1500
-    return c
-
-
-c29 = clone(mods[29])
-c29['filter'] = {'name': 'Stage 1, e-mail only (plan 118)', 'conditions': [[
-    {'a': '{{1.report_type}}', 'b': 'stage1', 'o': 'text:equal'}, {'a': '{{1.email_only}}', 'b': '1', 'o': 'text:equal'}]]}
-c41 = clone(m41)
-c41['mapper']['html'] = html
-c41['mapper']['attachments'] = []
-c41['metadata'].setdefault('restore', {}).setdefault('expect', {})['attachments'] = {'mode': 'chose', 'items': []}
-c37 = clone({k: v for k, v in r37.items() if k != 'routes'} | {'routes': []})
-c37['routes'] = [{'flow': [c41]}, {'flow': [clone(mods[40])]}, {'flow': [clone(mods[258])]}]
-r23['routes'].append({'flow': [c29, clone(mods[265]), clone(mods[266]), clone(mods[267]), c37]})
+r23['routes'][0]['flow'] = [m for m in route0 if m['id'] not in (42, 33, 34)]
+m41['mapper']['html'] = h61.replace(PDF_LINE.group(0), '')
+m41['mapper']['attachments'] = []
+m41['metadata'].setdefault('restore', {}).setdefault('expect', {})['attachments'] = {'mode': 'chose', 'items': []}
+offer_on = {'a': '{{1.offer_show}}', 'b': '1', 'o': 'text:equal'}
+m41['filter']['conditions'][0].append(dict(offer_on, o='text:notequal'))
+new = copy.deepcopy(m41)
+new['id'] = max(mods) + 1
+new['filter'] = {'name': 'Free check: the e-mail-only letter (plan 118)', 'conditions': [m41['filter']['conditions'][0][:-1] + [offer_on]]}
+new['mapper']['html'] = html
+new['metadata']['designer'] = {'x': m41['metadata']['designer']['x'], 'y': m41['metadata']['designer']['y'] - 300}
+r37['routes'].insert(0, {'flow': [new]})
 bp['name'] = name
 
-s = json.dumps(bp, ensure_ascii=False)
-assert not re.search(r'(?<![\w.])(29|42|33|34|265|266|267)\.[A-Za-z_`]', json.dumps(r23['routes'][-1])), 'the new road reads only its own copies'
+assert not re.search(r'(?<![\w.])(42|33|34)\.[A-Za-z_`]', json.dumps(bp)), 'nothing reads the removed PDF boxes'
 json.dump(bp, open(out, 'w'), ensure_ascii=False, indent=4)
-print('ok', out, 'new ids', new, 'html chars', len(html))
+print('ok', out, 'new letter id', new['id'], 'html chars', len(html))
