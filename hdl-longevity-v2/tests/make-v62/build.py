@@ -45,6 +45,8 @@ caption = 'if(contains(1.band_video_url; "youtu"); "Matthew explains your result
 foot_at = h61.rfind('<tr><td', 0, h61.rfind('Powered by'))
 footer = h61[foot_at:h61.index('</td></tr>', foot_at) + len('</td></tr>')]
 assert 'NOT MEDICAL ADVICE' in footer and '{{' not in footer
+footer = footer.replace('<span style="color:#8a9098;font-weight:600;letter-spacing:0.02em;">NOT MEDICAL ADVICE.</span>', '<span style="color:#8a9098;font-weight:600;letter-spacing:0.02em;">NOT MEDICAL ADVICE.</span> None of this replaces your doctor: keep them in the loop.', 1)
+assert 'replaces your doctor' in footer
 
 
 def film_block(thumb):
@@ -60,8 +62,8 @@ video = 'if(contains(1.band_video_url; "youtu"); 1.band_video_url; 1.offer_video
 film = ('{{if(contains(1.band_video_thumb_url; "http"); ' + film_block('1.band_video_thumb_url') + '; '
         'if(contains(' + video + '; "youtu"); ' + film_block(yt) + '; ""))}}')
 button_full = ('<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>'
-               '<td align="center" bgcolor="#c45d2c" style="background:#c45d2c;border-radius:999px;"><a href="{{ifempty(1.offer_buy_url; 1.offer_url)}}" '
-               'style="display:block;padding:16px 34px;font-size:19px;font-weight:700;line-height:1.3;color:#ffffff;text-decoration:none;border-radius:999px;">'
+               '<td align="center" bgcolor="#c45d2c" style="background:#c45d2c;border-radius:6px;"><a href="{{ifempty(1.offer_buy_url; 1.offer_url)}}" '
+               'style="display:block;padding:16px 34px;font-size:19px;font-weight:700;line-height:1.3;color:#ffffff;text-decoration:none;border-radius:6px;">'
                'Get My Full Longevity Report</a></td></tr></table>')
 price_line = ('<p style="margin:14px 0 0;font-size:14px;line-height:1.5;color:#F0EBE3;">Founding Offer (First 100 people) &nbsp;-&nbsp; '
               '<span style="font-size:22px;font-weight:700;color:#ffffff;">{{1.offer_today}}</span> <s style="color:#F0EBE3;">$97</s> &nbsp;-&nbsp; 6 mins</p>')
