@@ -850,8 +850,10 @@ class HDLV2_Widget_Config {
             'rate'    => $rate,
         );
         // v0.49.37 (plan 118) — the free check's result goes by e-mail only: the answer to the browser carries no
-        // result, so a made-up address shows nothing (Matthew, 2026-12-15). The widget never read `rate` here.
-        if ( '' === $invite_token && HDLV2_Offer::email_only( $practitioner_id ) ) {
+        // result, so a made-up address shows nothing (Matthew, 2026-12-15). The widget never read `rate` here. Keyed on the
+        // invite found, not the token sent: a made-up token takes this same public path (review 2026-12-15). Page-level
+        // only: the nine answers are scored in the browser too, so this hides the number from the page, not from a tool.
+        if ( ! $invite && HDLV2_Offer::email_only( $practitioner_id ) ) {
             unset( $public_response['rate'] );
         }
         set_transient( $dedupe_key, $public_response, 60 );
