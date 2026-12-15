@@ -98,6 +98,9 @@ check( 'A.2 on: success', is_array( $a ) && true === ( $a['success'] ?? null ) )
 check( 'A.3 on: no rate in the answer', is_array( $a ) && ! array_key_exists( 'rate', $a ) );
 $again = answer_of( post_lead( lead_params( 'on@example.test' ) ) );
 check( 'A.4 on: the same post again (the minute\'s cache) has no rate either', is_array( $again ) && ! array_key_exists( 'rate', $again ) );
+$wpdb = fresh_wpdb( 'open' );
+$forged = answer_of( post_lead( lead_params( 'forged@example.test', str_repeat( 'f', 64 ) ) ) ); // a made-up personal link (review, 2026-12-15)
+check( 'A.5 on: a made-up invite token gets the public answer without the rate', is_array( $forged ) && true === ( $forged['success'] ?? null ) && ! array_key_exists( 'rate', $forged ) );
 
 echo "── P. the Make payload ──\n";
 $GLOBALS['options'] = $BASE;
