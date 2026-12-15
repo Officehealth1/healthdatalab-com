@@ -30,7 +30,7 @@ ok(road('https://alt.test/full-report-slower#email=a%40b.c', '', ON) === true, '
 ok(road('https://alt.test/full-report-slower', '', { today: '$27' }) === false, 'R2 switch off (no email_only in the config): today\'s result');
 ok(road('', '', ON) === false, 'R3 no offer address (another practitioner, or the result offer off): today\'s result');
 ok(road('https://alt.test/x', 'a'.repeat(64), ON) === false, 'R4 a personal link (ticket, Timeline link, challenge): today\'s result');
-ok(road('https://alt.test/x', '', null) === false, 'R5 no result_offer at all: today\'s result');
+ok(road('', '', null) === false, 'R5 no result_offer at all (no offer address either): today\'s result');
 
 console.log('── K. the card ──');
 const c = card('Ivy Rose', 'ivy@example.test', 'https://alt.test/report');

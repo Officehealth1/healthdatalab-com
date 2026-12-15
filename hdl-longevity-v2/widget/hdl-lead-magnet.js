@@ -956,6 +956,24 @@
 
   // v0.48.85 (plan 2k) — the lead reply arrives after the result is drawn: the button that holds the
   // offer address gets the pass. Nothing happens when no button was drawn or the pass is not well shaped.
+  // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the shop's free check ends on this card: the result goes by
+  // e-mail only, so it holds no number, gauge, film or price. The status line and the hidden thank-you are the ids
+  // renderResult's save already reports into (Sending, Send again, held, then the thank-you).
+  function emailOnlyCardHtml(name, email, againUrl, esc, id) {
+    var first = String(name || '').split(/\s+/)[0];
+    var again = safeBuyUrl(againUrl);
+    return '<style>.hdlw-r-email-only .hdlw-r-thanks-body{margin:0 0 10px;}.hdlw-r-email-only strong{word-break:break-all;color:#111;}'
+      + '.hdlw-r-email-only a.hdlw-r-again-link{color:inherit;font-weight:600;text-decoration:underline;}</style>'
+      + '<div class="hdlw-r"><div class="hdlw-r-card hdlw-r-email-only">'
+      + '<div id="' + id + '-status" class="hdlw-r-status" role="status" aria-live="polite">Sending your answers\u2026</div>'
+      + '<div id="' + id + '-thanks" hidden>'
+      +   '<h2 class="hdlw-r-thanks-headline">Thank you' + (first && first.indexOf('@') < 0 ? ', ' + esc(first) : '') + '.</h2>'
+      +   '<p class="hdlw-r-thanks-body">Your results are on their way to your inbox. We sent them to <strong>' + esc(email) + '</strong>; they usually arrive within a few minutes.</p>'
+      +   '<p class="hdlw-r-thanks-body">Not there? Look in your spam or promotions folder.</p>'
+      +   (again ? '<p class="hdlw-r-thanks-body"><a class="hdlw-r-again-link" href="' + esc(again) + '">Use another e-mail address</a></p>' : '')
+      + '</div></div></div>';
+  }
+
   function withBuyPass(root, href, pass) {
     if (!href || typeof pass !== 'string' || !/^b\d{10}\.[a-f0-9]{64}$/.test(pass) || href.indexOf('#email=') < 0) return;
     var links = root.querySelectorAll('a');
@@ -2108,6 +2126,8 @@
       // practitioner-invited one) the card sells the Full Report like the Stage 1 e-mail.
       var bandKey = { good: 'green', avg: 'blue', warn: 'red' }[bandClass];
       var offerHref = fastInvite ? '' : resultOfferHref(cfg.resultOffer, bandKey, answers._email);
+      // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the public free check: the result goes by e-mail only.
+      var emailOnly = !!(offerHref && !inviteToken && cfg.resultOffer.email_only);
 
       var diffLabel = '';
       if (diff !== null) {
@@ -2298,6 +2318,7 @@
           + '}'
           : '' )
         + '</style>'
+        + ( emailOnly ? emailOnlyCardHtml(answers._name, answers._email, cfg.resultOffer.again_url, escapeHtml, id) : ''
         + '<div class="hdlw-r' + ( cfg.resultStack ? ' hdlw-r-stack' : '' ) + '">'
         // Hero
         + '<section class="hdlw-r-hero">'
@@ -2441,7 +2462,7 @@
         +     '</div>'
         +   '</div>'
         + '</div>'
-        + '</div>'; // close .hdlw-r wrapper
+        + '</div>' ); // close .hdlw-r wrapper (plan 118: and the e-mail-only choice)
 
       // Send lead data. Server may respond in three shapes:
       //   - { form_token, rate }  → invite-fast-path (immediate continue)
