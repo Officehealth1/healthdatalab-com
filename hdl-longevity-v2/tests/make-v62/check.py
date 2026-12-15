@@ -76,20 +76,18 @@ else:
         fails.append("2 the new router has not three one-module branches")
     else:
         ids.update({branches[1][0]["id"]: 40, branches[2][0]["id"]: 258})
-    back = {str(n): str(o) for n, o in ids.items() if o in (265, 266, 267)}
+    back = {n: o for n, o in ids.items() if o in (29, 265, 266, 267)}
     for n, o in ids.items():
         if o in (29, 37):
             continue
-        c = json.dumps(NEW[n])
-        for nn, oo in back.items():
-            c = c.replace("{{%s." % nn, "{{%s." % oo)
+        c = re.sub(r"(?<![\w.])(\d+)\.", lambda r: "%d." % back.get(int(r.group(1)), int(r.group(1))), json.dumps(NEW[n]))
         c = json.loads(c)
         c["id"] = o
         c["metadata"]["designer"] = MA[o]["metadata"]["designer"]
         if json.dumps(c, sort_keys=True) != json.dumps(MA[o], sort_keys=True):
             fails.append(f"2 the copy of {o} differs from it")
-    if re.search(r"\{\{(42|33|34)\.", json.dumps(new_route)):
-        fails.append("2 the new route reads the client's PDF chain")
+    if re.search(r"(?<![\w.])(29|42|33|34|265|266|267)\.[A-Za-z_`]", json.dumps(new_route)):
+        fails.append("2 the new route reads a module outside it (the client's PDF chain or an original)")
 
 # 3 -- the new letter
 L = new_route[-1]["routes"][0]["flow"][0]["mapper"] if new_route and new_route[-1].get("routes") else {}

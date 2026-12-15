@@ -92,9 +92,8 @@ for old in (29, 265, 266, 267, 37, 41, 40, 258):
 def clone(m):
     c = copy.deepcopy(m)
     c['id'] = new[m['id']]
-    s = json.dumps(c)
-    for a in (265, 266, 267):
-        s = s.replace('{{%d.' % a, '{{%d.' % new[a])
+    # Every reference to a copied module, also inside a formula (265 reads 29's variables as `replace(29.x; …)`).
+    s = re.sub(r'(?<![\w.])(29|265|266|267)\.', lambda r: '%d.' % new[int(r.group(1))], json.dumps(c))
     c = json.loads(s)
     d = c.setdefault('metadata', {}).setdefault('designer', {})
     d['y'] = d.get('y', 0) + 1500
@@ -114,7 +113,6 @@ r23['routes'].append({'flow': [c29, clone(mods[265]), clone(mods[266]), clone(mo
 bp['name'] = name
 
 s = json.dumps(bp, ensure_ascii=False)
-for gone in (42, 33, 34):
-    assert ('{{%d.' % gone) not in json.dumps(r23['routes'][-1]), 'the new road reads no client PDF'
+assert not re.search(r'(?<![\w.])(29|42|33|34|265|266|267)\.[A-Za-z_`]', json.dumps(r23['routes'][-1])), 'the new road reads only its own copies'
 json.dump(bp, open(out, 'w'), ensure_ascii=False, indent=4)
 print('ok', out, 'new ids', new, 'html chars', len(html))
