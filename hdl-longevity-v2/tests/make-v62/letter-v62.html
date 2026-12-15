@@ -1,0 +1,136 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="x-apple-disable-message-reformatting" />
+<meta name="color-scheme" content="light only" />
+<meta name="supported-color-schemes" content="light only" />
+<title>Your Results</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+<style type="text/css">
+  @media only screen and (max-width:620px){
+    .x-outer{padding:0 !important;}
+    .x-pad{padding-left:18px !important;padding-right:18px !important;}
+    .x-stack{display:block !important;width:100% !important;max-width:100% !important;padding:0 0 14px 0 !important;}
+    .x-gauge{width:240px !important;}
+    .x-h1{font-size:34px !important;}
+    .x-why{font-size:44px !important;}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#F0EBE3;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Your number shows where you're heading. Not why.&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#F0EBE3;" bgcolor="#F0EBE3">
+<tr><td class="x-outer" align="center" style="padding:24px 8px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#ffffff;" bgcolor="#ffffff">
+
+  <tr><td bgcolor="#1b2a4a" style="background:#1b2a4a;padding:34px 30px 30px;text-align:center;">
+    <p class="x-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:42px;font-weight:500;line-height:1.1;color:#ffffff;">Your Results</p>
+    <p style="margin:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;font-size:13px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#F0EBE3;">Stage 1 Longevity Report</p>
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:28px 32px 8px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+      <td class="x-stack" width="290" valign="middle" style="text-align:center;"><img class="x-gauge" src="{{1.gauge_url}}" alt="Your rate of ageing on the gauge: {{1.rate_of_ageing}}" width="280" style="width:280px;max-width:100%;height:auto;display:block;margin:0 auto;border:0;" /></td>
+      <td class="x-stack" valign="middle" style="padding:0 0 0 14px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr><td bgcolor="#F9F7F4" style="background:#F9F7F4;padding:10px 14px;text-align:center;border-radius:8px 8px 0 0;"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#4a5568;">Rate of ageing</div><div style="font-size:24px;font-weight:700;color:#1b2a4a;">{{1.rate_of_ageing}}&times;</div></td></tr>
+          <tr><td bgcolor="#F9F7F4" style="background:#F9F7F4;padding:10px 14px;text-align:center;border-top:2px solid #ffffff;"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#4a5568;">Biological age</div><div style="font-size:24px;font-weight:700;color:#1a202c;">{{1.biological_age}}</div></td></tr>
+          <tr><td bgcolor="#F9F7F4" style="background:#F9F7F4;padding:10px 14px;text-align:center;border-top:2px solid #ffffff;border-radius:0 0 8px 8px;"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#4a5568;">Chronological</div><div style="font-size:24px;font-weight:700;color:#1a202c;">{{1.chronological_age}}</div></td></tr>
+        </table>
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:20px 32px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <p style="margin:0 0 12px;font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;font-weight:600;color:#1a202c;">Hi {{escapeHTML(if(contains(1.client_name; "@"); "there"; first(split(1.client_name; " "))))}},</p>
+    <p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#4a5568;">Your results are in. So many people never look until it's late in the game. You just did, and that matters.</p>
+    {{if(1.band = "red"; "<p style='margin:0 0 24px;font-size:16px;line-height:1.65;font-weight:600;color:#1b2a4a;'>You're currently ageing faster than the population average. That isn't a verdict. It's the clearest signal you'll get that something is pushing your number up.</p>"; if(1.band = "blue"; "<p style='margin:0 0 24px;font-size:16px;line-height:1.65;font-weight:600;color:#1b2a4a;'>You're ageing at about the population average. That sounds fine, until you remember the average road is the one where the stairs, the floor and lifting the suitcase slowly get harder.</p>"; if(1.band = "green"; "<p style='margin:0 0 24px;font-size:16px;line-height:1.65;font-weight:600;color:#1b2a4a;'>You're ageing slower than the population average. Something you're doing is working. The question is what, and what's quietly working against you.</p>"; "")))}}
+  </td></tr>
+
+  @@FILM@@
+
+  <tr><td class="x-pad" style="padding:0 32px 8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+      <td bgcolor="#F9F7F4" style="background:#F9F7F4;border:1px solid #e2ddd7;border-radius:10px;padding:22px 24px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;font-size:16px;line-height:1.65;color:#1a202c;">
+        <p style="margin:0 0 12px;font-weight:600;">Your rate of ageing number shows where you're heading, but it doesn't say why.</p>
+        <p style="margin:0 0 12px;">Discovering that why, specifically for you, is more complex and requires digging deeper. There's so much information and recommendations about ageing, without more clarity on what in your particular case is pulling on that number, it's very hard to know where it's best to focus your efforts.</p>
+        <p style="margin:0 0 12px;">There's no way you can follow all the longevity advice online. You need clarity on you and your situation.</p>
+        <p style="margin:0;">The Full Longevity Report shows what's driving your number and where to focus first.</p>
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:18px 32px 8px;">
+    <p class="x-why" style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:54px;font-weight:500;line-height:1;color:#1b2a4a;">Why ?</p>
+    <p aria-hidden="true" style="margin:6px 0 0;font-size:34px;line-height:1;color:#1b2a4a;">&#8595;</p>
+  </td></tr>
+
+  <tr><td bgcolor="#1b2a4a" class="x-pad" style="background:#1b2a4a;padding:30px 32px;text-align:center;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <p style="margin:0 0 6px;font-size:15px;line-height:1.5;color:#F0EBE3;">Discovering how fast you're ageing is a key first step.</p>
+    <p style="margin:0 0 22px;font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:500;line-height:1.2;color:#ffffff;">The next key step is uncovering: Why?</p>
+    @@BUTTON_FULL@@
+    @@PRICE_LINE@@
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:28px 32px 0;">
+    <img src="@@IMG@@/trajectory.png" alt="A longevity chart: where a path leads from today, and what could pull it up or down" width="536" style="width:100%;max-width:536px;height:auto;display:block;border:0;border-radius:10px;" />
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:12px 0 0;"><tr>
+      <td bgcolor="#1b2a4a" style="background:#1b2a4a;border-radius:10px;padding:16px 20px;text-align:center;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:500;line-height:1.3;color:#ffffff;">What in your Life/Health has the <span style="color:#d4713f;">highest impact</span>?</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:28px 32px 8px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <p style="margin:0 0 18px;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:500;line-height:1.2;color:#1b2a4a;">What you get in the Full Longevity Report:</p>
+    @@ROW:radar.png|A radar chart of the areas of life and health a Full Report measures|<p style="margin:0 0 6px;font-weight:600;color:#1a202c;">The 20 most important and most impactful areas of your life and health.</p><p style="margin:0;">This highlights where you have the biggest leverage to make a real difference</p>@@
+    @@ROW:longevity-chart.png|A sample Longevity Chart with the paths ahead|<p style="margin:0;font-weight:600;color:#1a202c;">Your Longevity Chart, showing your potential paths moving forward</p>@@
+    @@ROW:abilities.png|A six-sided chart: strength, mobility, balance, stamina, mind and connection|<p style="margin:0;font-weight:600;color:#1a202c;">The capabilities you need to develop for the future life you'd like to have</p>@@
+  </td></tr>
+
+  <tr><td bgcolor="#1b2a4a" class="x-pad" style="background:#1b2a4a;padding:30px 32px;text-align:center;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <img src="@@IMG@@/report-pages.png" alt="Two pages of a sample Full Longevity Report" width="536" style="width:100%;max-width:536px;height:auto;display:block;border:0;border-radius:8px;margin:0 0 22px;" />
+    @@BUTTON_FULL@@
+    @@PRICE_LINE@@
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:28px 32px 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+      <td bgcolor="#F9F7F4" style="background:#F9F7F4;border:1px solid #e2ddd7;border-radius:10px;padding:20px 24px;text-align:center;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+        <p style="margin:0;font-size:13px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#4a5568;">Optional:</p>
+        <p style="margin:4px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:500;line-height:1.15;color:#1b2a4a;">Healthspan Timeline</p>
+        <p style="margin:0;font-size:16px;color:#1a202c;"><b>+{{1.offer_timeline_today}}</b> Founding Price (First 100) &nbsp;-&nbsp; <s>{{1.offer_timeline_list}}</s></p>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td class="x-pad" style="padding:18px 32px 0;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+      <td class="x-stack" width="340" valign="top"><img src="@@IMG@@/timeline-dashboard.png" alt="A sample Healthspan Timeline: the years ahead for a made-up family" width="340" style="width:100%;max-width:340px;height:auto;display:block;border:0;border-radius:8px;" /></td>
+      <td class="x-stack" valign="top" style="padding:0 0 0 18px;font-size:15px;line-height:1.6;color:#4a5568;">
+        <p style="margin:0;">This optional Healthspan Timeline Dashboard is designed to see where your current path leads. Then shift it, and watch what changes for you and the people you love.</p>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td align="center" style="padding:24px 32px 8px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>
+      <td align="center" bgcolor="#c45d2c" style="background:#c45d2c;border-radius:999px;"><a href="{{1.offer_buy_timeline_url}}" style="display:block;padding:14px 34px;font-size:19px;font-weight:700;line-height:1.3;color:#ffffff;text-decoration:none;border-radius:999px;">Get My Full Longevity Report<br />+ Timeline</a></td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td class="x-pad" style="padding:24px 32px 8px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+      <td style="border:1px solid #e2ddd7;border-radius:10px;padding:14px 18px;font-size:13px;line-height:1.6;color:#4a5568;"><strong style="color:#1a202c;">Important:</strong> this number is an estimate. No test can measure anyone's exact rate of ageing. Use it like a compass, not a GPS: a direction and a place to start.</td>
+    </tr></table>
+    <p style="margin:14px 0 0;font-size:14px;line-height:1.6;color:#4a5568;">None of this replaces your doctor. Keep them in the loop.</p>
+  </td></tr>
+
+  <tr><td align="center" style="padding:28px 32px 18px;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif;">
+    {{if(contains(1.practitioner_logo_url; "://"); if(contains(1.practitioner_logo_url; "HDL-Logo-2309"); ""; "<img src='" + 1.practitioner_logo_url + "' alt='" + escapeHTML(1.practitioner_name) + "' height='48' style='height:48px;width:auto;display:block;margin:0 auto 6px;border:0;' />"); "")}}
+    <p style="margin:0;font-size:13px;color:#4a5568;">Practitioner {{escapeHTML(1.practitioner_name)}}</p>
+  </td></tr>
+  @@FOOTER@@
+</table>
+</td></tr>
+</table>
+</body>
+</html>
