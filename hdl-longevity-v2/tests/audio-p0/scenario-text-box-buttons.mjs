@@ -92,6 +92,27 @@ for (const w of [390, 1440]) {
   ok(w + ' T4 focus is visible', ring);
   await page.close();
 }
+// the WHY box (simpleMode, no action row) and the icons-only row (consultation page, untouched)
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  await page.setContent('<!doctype html><body><div id="a"></div><div id="b"></div></body>');
+  await page.addScriptTag({ content: src });
+  await page.evaluate(() => {
+    HDLAudioComponent.create(document.getElementById('a'), { contextType: 'why_collection', apiBase: '/x', nonce: 'n', simpleMode: true });
+    HDLAudioComponent.create(document.getElementById('b'), { contextType: 'consultation_notes', apiBase: '/x', nonce: 'n', iconsOnlyMode: true });
+  });
+  await page.fill('#a .hdlv2-ac-text', Array.from({ length: 12 }, (_, i) => 'why ' + i).join('\n'));
+  const q = await page.evaluate(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const ta = r(document.querySelector('#a .hdlv2-ac-text'));
+    return { gap: [...document.querySelectorAll('#a [data-action]')].map((b) => r(b).top - ta.bottom),
+             noRow: !document.querySelector('#a [data-role="action-row"]'),
+             iconsFrame: !!document.querySelector('#b .hdlv2-ac-frame'), iconsBtns: document.querySelectorAll('#b .hdlv2-ac-icon-btn').length };
+  });
+  ok('WHY box (simpleMode): buttons start below the words', q.gap.length === 2 && q.gap.every((g) => g >= 0), JSON.stringify(q));
+  ok('icons-only row untouched (no frame, two buttons)', !q.iconsFrame && q.iconsBtns === 2);
+  await page.close();
+}
 await browser.close();
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
