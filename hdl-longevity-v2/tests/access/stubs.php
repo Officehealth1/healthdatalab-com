@@ -65,7 +65,7 @@ function set_transient( $k, $v, $t = 0 ) { $GLOBALS['transients'][ $k ] = $v; re
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 function wp_next_scheduled( ...$a ) { return false; }
 function wp_schedule_single_event( ...$a ) { $GLOBALS['calls'][] = 'schedule'; return true; }
-function wp_remote_post( ...$a ) { $GLOBALS['calls'][] = 'remote_post'; return array(); }
+function wp_remote_post( ...$a ) { $GLOBALS['calls'][] = 'remote_post'; return $GLOBALS['remote_reply'] ?? array(); } // a test may set a canned reply
 
 class WP_Error {
     public $code; public $message; public $data;

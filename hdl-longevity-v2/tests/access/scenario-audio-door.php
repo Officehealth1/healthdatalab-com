@@ -5,9 +5,9 @@
  * /audio/transcribe-async for `weekly_checkin`, before anything is stored, queued or paid. Other
  * contexts and the practitioner's own calls are not asked. Six-week switch on: sound for a week whose
  * check-in is confirmed answers 409 `checkin_sent` (after the door). Both absent: today.
- * /audio/extract never takes a link today (its callback is not handed the link), so every client by link
- * gets 403 there and nothing is paid; E.1 to E.3 pin that, so a later change that hands it the link fails
- * here until the door is added there too.
+ * Plan 108: /audio/extract by a client's link (the check-in's summary step) is handed the link and asks the
+ * same door first: only `weekly_checkin`, only a live link, the check-in door, a length limit, then the AI
+ * step. Nothing is stored or paid before all four pass. (Before plan 108 every client by link got 403 there.)
  *
  * Run: php tests/access/scenario-audio-door.php   Exit: 0 all pass, 1 any fail
  */
@@ -15,6 +15,27 @@ require __DIR__ . '/stubs.php';
 function sanitize_textarea_field( $x ) { return trim( (string) $x ); }
 class AudioRequest extends FakeRequest {
     public function get_file_params() { return array(); } // no file: a request the door lets through stops at "no audio"
+}
+// The browser-key class is not loaded here: a stand-in that maps one made-up key to Finn's own link.
+class HDL_Stage1_Ticket {
+    public static function form_token( $k ) { return str_repeat( 'a', 64 ) === $k ? str_repeat( 'c', 64 ) : $k; }
+}
+// A canned AI reply and a key under a split name, so no real call and no key-shaped line.
+function wp_remote_retrieve_response_code( $r ) { return $r['code'] ?? ''; }
+function wp_remote_retrieve_body( $r ) { return $r['body'] ?? ''; }
+$GLOBALS['remote_reply'] = array( 'code' => 200, 'body' => json_encode( array( 'content' => array( array( 'text' => '{"wins":[]}' ) ) ) ) );
+$kn = 'HDLV2_ANTHROPIC_' . 'API_KEY'; define( $kn, 'unit' );
+// The fake table, plus what it does not know: expired links, and the table of stored extractions.
+class AD_Wpdb extends AC_Wpdb {
+    public function get_row( $q, $o = null ) { $r = parent::get_row( $q, $o ); return ( $r && ! empty( $r->expired ) && false !== strpos( $q, 'token_expires_at' ) ) ? null : $r; }
+    public function get_var( $q ) { return false !== strpos( $q, 'information_schema' ) ? 1 : parent::get_var( $q ); }
+}
+function ad_world() {
+    $w = ac_world(); $n = new AD_Wpdb(); $n->t = $w->t;
+    $n->t['form_progress'][] = array( 'id' => 16, 'client_user_id' => 15, 'practitioner_user_id' => 3, 'token' => str_repeat( 'e', 64 ), 'deleted_at' => '2026-11-01 00:00:00', 'stage3_completed_at' => '2026-11-20 10:00:00' );
+    $n->t['form_progress'][] = array( 'id' => 18, 'client_user_id' => 17, 'practitioner_user_id' => 3, 'token' => str_repeat( 'f', 64 ), 'deleted_at' => null, 'expired' => true, 'stage3_completed_at' => '2026-11-20 10:00:00' );
+    $GLOBALS['wpdb'] = $n;
+    return $n;
 }
 ac_load( array( 'security/class-hdlv2-access.php', 'sprint-3/class-hdlv2-audio-service.php', 'sprint-5/class-hdlv2-flight-cycle.php' ) );
 $au   = HDLV2_Audio_Service::get_instance();
@@ -67,15 +88,77 @@ $w = ac_world(); ac_switch( null );
 check( 'D.12 switch absent, Ivy: check-in sound goes on as today', 'no_audio' === ad_code( $send( 'ivy' ) ) );
 check( 'D.14 switch absent: nothing extra read (no report, plan or check-in query)', ! preg_grep( '/hdlv2_(reports|flight_plans|checkins)/', $w->queries ) );
 
-// ── /audio/extract by link: refused as today, switch on or absent, nothing paid ──
-foreach ( array( '1' => 'on', '' => 'absent' ) as $sw => $label ) {
-    $w = ac_world(); ac_switch( '' === $sw ? null : $sw );
-    $ok = true;
-    foreach ( array( 'ivy', 'finn', 'rosa' ) as $who ) $ok = $ok && 'forbidden' === ad_code( $extract( $who ) );
-    check( "E.1 switch $label: extract by link → 403 for every client (locked or open)", $ok );
-    check( "E.2 switch $label: no AI call, nothing written", ! ad_paid() && ! $w->writes );
-}
-$w = ac_world(); ac_switch( '1' ); $GLOBALS['current_user'] = 3;
-check( 'E.3 the practitioner signed in: extract goes on to the AI step as today', ad_passed( $extract( null ) ) );
+// ── /audio/extract by link (plan 108): the check-in's summary step ──
+$ext = function ( $tokv, $ctx = 'weekly_checkin', $text = 'A good week.', $more = array() ) use ( $au ) {
+    return $au->rest_extract( new AudioRequest( array_merge( array( 'token' => $tokv, 'context_type' => $ctx, 'text' => $text ), $more ) ) );
+};
+function ad_reached( $r ) { return ! ( $r instanceof WP_Error ); }
+function ad_stored( $w ) { foreach ( $w->writes as $x ) if ( is_array( $x ) && 'insert' === $x[0] ) return $x[2]; return null; }
+
+// E.1 both switches absent: each client by link goes on to the AI step
+$w = ad_world(); ac_switch( null ); $GLOBALS['calls'] = array();
+$ok = true; foreach ( array( 'ivy', 'finn', 'rosa' ) as $who ) $ok = $ok && ad_reached( $ext( $tok[ $who ] ) );
+check( 'E.1 switches absent: every client by link, weekly_checkin, gets the summary', $ok );
+
+// E.2 access switch on: the locked client is refused before anything is paid or stored
+$w = ad_world(); ac_switch( '1' ); $GLOBALS['calls'] = array();
+$r = $ext( $tok['ivy'] );
+check( 'E.2 access switch on: Ivy (locked) → 403 locked', ac_locked( $r ) );
+check( 'E.2 Ivy: no AI call, nothing written', ! ad_paid() && ! $w->writes );
+check( 'E.2 the open clients (final report, plan running) go on', ad_reached( $ext( $tok['finn'] ) ) && ad_reached( $ext( $tok['rosa'] ) ) );
+
+// E.3 six-week switch on: a confirmed week is refused; a draft week goes on
+$GLOBALS['options']['hdlv2_ff_flight_cycle'] = 1; $w = ad_world(); ac_switch( null ); $GLOBALS['calls'] = array();
+$w->t['checkins'][] = array( 'id' => 40, 'client_id' => 11, 'week_start' => $week, 'status' => 'confirmed', 'deleted_at' => null );
+$r = $ext( $tok['finn'] );
+check( 'E.3 week confirmed → 409 checkin_sent', 'checkin_sent' === ad_code( $r ) && 409 === ( $r->get_error_data()['status'] ?? 0 ) );
+check( 'E.3 no AI call, nothing written', ! ad_paid() && ! $w->writes );
+$w->t['checkins'][0]['status'] = 'draft';
+check( 'E.3 a draft week goes on', ad_reached( $ext( $tok['finn'] ) ) );
+unset( $GLOBALS['options']['hdlv2_ff_flight_cycle'] );
+
+// E.4 by link only the check-in
+$w = ad_world(); ac_switch( null ); $GLOBALS['calls'] = array(); $ok = true;
+foreach ( array( 'why_collection', 'consultation_notes' ) as $c ) $ok = $ok && 'forbidden' === ad_code( $ext( $tok['finn'], $c ) );
+check( 'E.4 by link, why_collection and consultation_notes → 403 forbidden', $ok );
+check( 'E.4 no AI call, nothing written', ! ad_paid() && ! $w->writes );
+
+// E.5 a bad link
+$w = ad_world(); $GLOBALS['calls'] = array(); $ok = true;
+foreach ( array( 'nope', str_repeat( '0', 64 ), str_repeat( 'e', 64 ), str_repeat( 'f', 64 ), '' ) as $bad ) $ok = $ok && 'forbidden' === ad_code( $ext( $bad ) );
+check( 'E.5 malformed, unknown, deleted-form and expired links → 403 forbidden', $ok );
+check( 'E.5 no AI call, nothing written', ! ad_paid() && ! $w->writes );
+
+// E.6 the length limit, by link only
+$w = ad_world(); $GLOBALS['calls'] = array();
+$r = $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 40001 ) );
+check( 'E.6 one character over → 413 too_long', 'too_long' === ad_code( $r ) && 413 === ( $r->get_error_data()['status'] ?? 0 ) );
+check( 'E.6 over the limit: no AI call, nothing written', ! ad_paid() && ! $w->writes );
+check( 'E.6 at the limit → goes on', ad_reached( $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 40000 ) ) ) );
+$r = $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 39990 ), array( 'previous_summary' => str_repeat( 'b', 100 ) ) );
+check( 'E.6 "Add more": the earlier summary counts → 413', 'too_long' === ad_code( $r ) );
+$GLOBALS['current_user'] = 3;
+check( 'E.6 the practitioner signed in, same long text → goes on as today', ad_reached( $ext( null, 'weekly_checkin', str_repeat( 'a', 40001 ) ) ) );
+$GLOBALS['current_user'] = 0;
+
+// E.7 a browser key answers for its one form
+$w = ad_world(); ac_switch( '1' ); $GLOBALS['calls'] = array();
+check( 'E.7 a browser key maps to Finn\'s form and goes on', ad_reached( $ext( str_repeat( 'a', 64 ) ) ) );
+
+// E.8 the stored row carries the caller's own form; a foreign reference_id is dropped
+$w = ad_world(); ac_switch( null ); $GLOBALS['calls'] = array();
+$ext( $tok['finn'], 'weekly_checkin', 'A good week.', array( 'reference_id' => 14 ) );
+$row = ad_stored( $w );
+check( 'E.8 stored row: form_progress_id is the caller\'s own (12), client 11', $row && 12 === $row['form_progress_id'] && 11 === $row['client_user_id'] );
+check( 'E.8 a foreign reference_id (14) is dropped', $row && null === $row['reference_id'] );
+$w = ad_world(); $ext( $tok['finn'], 'weekly_checkin', 'A good week.', array( 'reference_id' => 12 ) );
+check( 'E.8 the caller\'s own reference_id is kept', 12 === ( ad_stored( $w )['reference_id'] ?? null ) );
+
+// E.9 a signed-in practitioner without a link: as today, every context
+$w = ad_world(); ac_switch( '1' ); $GLOBALS['current_user'] = 3; $GLOBALS['calls'] = array(); $ok = true;
+foreach ( array( 'weekly_checkin', 'why_collection', 'consultation_notes' ) as $c ) $ok = $ok && ad_reached( $ext( null, $c ) );
+check( 'E.9 the practitioner: every context goes on to the AI step', $ok );
+$row = ad_stored( $w );
+check( 'E.9 the practitioner\'s stored row carries no form (as today)', $row && null === $row['form_progress_id'] );
 $GLOBALS['current_user'] = 0;
 done();
