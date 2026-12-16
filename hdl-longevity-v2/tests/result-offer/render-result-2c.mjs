@@ -146,6 +146,15 @@ export const EDITS = [
         + ( emailOnly ? emailOnlyCardHtml(answers._name, answers._email, cfg.resultOffer.again_url, escapeHtml, id) : ''
         + '<div class="hdlw-r' + ( cfg.resultStack`],
   [String.raw`        + '</div>'; // close .hdlw-r wrapper`, String.raw`        + '</div>' ); // close .hdlw-r wrapper (plan 118: and the e-mail-only choice)`],
+  // v0.49.41 (plan 127) — the reply is handed to finished(), which tells the host page the lead reply's browser pass
+  // (tests/after-paying/test-widget-finished-pass.mjs). One word moved: saved(data) calls finished(data).
+  [String.raw`
+      function saved(data) {
+        finished();
+`, String.raw`
+      function saved(data) {
+        finished(data);
+`],
 ];
 
 /** The base renderResult with the 2c edits applied, or null when a piece is missing. */
