@@ -3,7 +3,7 @@
  * Plan 135 (K1) — every answer of the nine questions is a button to a keyboard and a screen reader: role, tab stop,
  * chosen state, Enter or Space chooses (Tab only moves), the step's heading takes focus after a step changes,
  * the picture adds no second name. The REAL widget source is cut and run in vm.
- * Run: node tests/nine-answers-kept/test-keyboard.mjs   Exit: 0 all pass, 1 any fail
+ * Run: node tests/nine-questions-keyboard/test-keyboard.mjs   Exit: 0 all pass, 1 any fail
  */
 import fs from 'node:fs';
 import vm from 'node:vm';
