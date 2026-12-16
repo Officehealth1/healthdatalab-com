@@ -25,6 +25,7 @@ class HDLV2_Widget_Config {
         $wpdb->query( 'COMMIT' );
         return array( 'found' => true, 'confirmed' => true );
     }
+    public static function newest_lead( $p, $e ) { return null; } // plan 127: a repeat mint asks whether a lead waits; this suite keeps none
     public static function purchase_lead_state( $p, $e, $t ) { return array( 'found' => true, 'confirmed' => false ); }
     /** Plan 53: the consent key covers it. Made and checked by this same stand-in; the real one is tested in the links suite. */
     public static function lead_digest( $row ) { return hash( 'sha256', json_encode( array( (string) ( $row->stage1_data ?? '' ), (string) ( $row->visitor_name ?? '' ), (string) ( $row->visitor_phone ?? '' ) ) ) ); }

@@ -11,6 +11,8 @@ class HDLV2_Redflag_Jobs {
 
     public static function register() {
         HDLV2_Job_Queue::register_handler( self::JOB_SCAN, array( __CLASS__, 'handle_scan' ) );
+        // v0.49.21 (plan 81) — a flag letter that did not go is sent again from the queue.
+        HDLV2_Job_Queue::register_handler( HDLV2_Flags_Store::JOB_RETRY, array( 'HDLV2_Flags_Store', 'handle_retry' ) );
     }
 
     /** Queue handler. Respects the feature flag so stale jobs don't fire after it's turned off. */

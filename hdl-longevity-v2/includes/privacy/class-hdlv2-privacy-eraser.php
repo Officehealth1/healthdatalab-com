@@ -40,6 +40,7 @@ class HDLV2_Privacy_Eraser {
         'regenerate_final_report'     => 'progress',
         'generate_flight_notes_pdf'   => 'progress',
         'redflag_scan'                => 'progress',
+        'flag_notify_retry'           => 'progress', // v0.49.21 (plan 81): a failed flag letter's retry (a lead's has no record; wiped when the job ends)
         'organise_consultation'       => 'consults',
         'render_final_report_pdf'     => 'reports',
         'render_flight_plan_pdf'      => 'plans',
@@ -410,6 +411,14 @@ class HDLV2_Privacy_Eraser {
                 foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT id, payload FROM $t WHERE job_type = %s AND reference_id IN (" . self::in( $ids[ $key ] ) . ')', $type ) ) as $r ) {
                     $out[ (int) $r->id ] = (array) json_decode( (string) $r->payload, true );
                 }
+            }
+        }
+        // Plan 106 R2b: a failed flag letter's retry carries the address in its copy; a public lead's row has no record id
+        // (a row with one is found above by its record, and is not taken by address from another live account).
+        foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT id, payload FROM $t WHERE job_type = %s AND reference_id IS NULL", 'flag_notify_retry' ) ) as $r ) {
+            $pl = (array) json_decode( (string) $r->payload, true );
+            if ( '' !== $k['email'] && strtolower( trim( (string) ( $pl['progress']['client_email'] ?? '' ) ) ) === $k['email'] ) {
+                $out[ (int) $r->id ] = $pl;
             }
         }
         $hashes = array_map( function ( $tok ) { return hash_hmac( 'sha256', $tok, wp_salt( 'auth' ) ); }, $k['tokens'] );

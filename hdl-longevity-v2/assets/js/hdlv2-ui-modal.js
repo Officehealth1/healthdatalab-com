@@ -15,6 +15,8 @@
  *   - Ghost cancel button (rgba ink-alpha border, teal wash on hover) —
  *     same vocabulary as .hdlv2-nav-back and .hdlv2-s1-sex-btn
  *
+ * Layering (plan 87): above every popup on the practitioner pages, Client Tools' at z-index 999999 included.
+ *
  * Accessibility: role=dialog, aria-modal, aria-labelledby/describedby.
  * ESC / overlay-click / X button / Cancel → resolve(false).
  * Enter key / OK → resolve(true). Focus trapped inside card while open;
@@ -35,7 +37,7 @@
     s.textContent = [
       '@keyframes hdlv2-ui-fade{from{opacity:0}to{opacity:1}}',
       '@keyframes hdlv2-ui-pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}',
-      '.hdlv2-ui-overlay{position:fixed;inset:0;background:rgba(17,17,17,0.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;animation:hdlv2-ui-fade .2s ease-out}',
+      '.hdlv2-ui-overlay{position:fixed;inset:0;background:rgba(17,17,17,0.45);z-index:1000000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;animation:hdlv2-ui-fade .2s ease-out}',
       '.hdlv2-ui-card{background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.18);max-width:440px;width:100%;padding:28px 28px 20px;position:relative;text-align:left;animation:hdlv2-ui-pop .22s ease-out}',
       '.hdlv2-ui-title{font-family:Poppins,Inter,sans-serif;font-size:19px;font-weight:600;color:#004F59;margin:0 0 8px;letter-spacing:.01em;line-height:1.3}',
       '.hdlv2-ui-body{font-size:14px;line-height:1.55;color:#555;margin:0 0 22px}',
@@ -55,7 +57,7 @@
       // Bottom-right pill stack, click-to-dismiss, auto-fade.
       // Replaces raw alert() calls on error paths. Uses HDL status palette
       // from CLAUDE.md (error #dc2626, success #10b981, info #3b82f6).
-      '.hdlv2-ui-toast-stack{position:fixed;bottom:20px;right:20px;z-index:100001;display:flex;flex-direction:column;gap:8px;max-width:380px;pointer-events:none}',
+      '.hdlv2-ui-toast-stack{position:fixed;bottom:20px;right:20px;z-index:1000001;display:flex;flex-direction:column;gap:8px;max-width:380px;pointer-events:none}',
       '.hdlv2-ui-toast{background:#fff;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,0.18);padding:12px 16px;font:500 14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;border-left:4px solid #3d8da0;cursor:pointer;pointer-events:auto;animation:hdlv2-ui-toast-in .22s ease-out;max-width:380px;word-wrap:break-word}',
       '.hdlv2-ui-toast-error{border-left-color:#dc2626;background:#fef2f2;color:#7f1d1d}',
       '.hdlv2-ui-toast-success{border-left-color:#10b981;background:#ecfdf5;color:#064e3b}',

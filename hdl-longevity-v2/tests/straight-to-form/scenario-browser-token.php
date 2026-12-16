@@ -212,7 +212,7 @@ check( 'BT6.1 no unproven-guard file', ! file_exists( $ROOT . 'includes/security
 check( 'BT6.2 no inbox proof in the ticket class or the ?invite= handler', false === strpos( $tk, 'function inbox_proof' ) && false === strpos( $loader, 'inbox_proof' ) );
 check( 'BT6.3 nothing in the ticket class sets a password, ends sessions or rotates form tokens', false === strpos( $tk, 'wp_set_password' ) && false === strpos( $tk, 'destroy_all' ) && false === strpos( $tk, 'delete_all_application_passwords' ) );
 check( 'BT6.4 the dashboard has no mark guard', false === strpos( $src( 'includes/sprint-4/class-hdlv2-client-dashboard.php' ), 'is_unproven' ) );
-check( 'BT6.5 open_browser() never reads the row\'s real token', (bool) preg_match( '/private static function open_browser\(.*?\n    }\n/s', $tk, $ob ) && false === strpos( $ob[0], '->token' ) && false !== strpos( $ob[0], 'SELECT id FROM' ) );
+check( 'BT6.5 open_browser() never reads the row\'s real token', (bool) preg_match( '/private static function open_browser\(.*?\n    }\n/s', $tk, $ob ) && false === strpos( $ob[0], '->token' ) && false !== strpos( $ob[0], 'SELECT id, stage1_data, client_name FROM' ) );
 $signin = array_filter( array( 'open_browser', 'browser_token', 'is_browser_token', 'browser_row', 'form_token', 'end_browser_key', 'ended_error' ), function ( $fn ) use ( $tk ) {
     return preg_match( '/static function ' . $fn . '\(.*?\n    }\n/s', $tk, $m ) && preg_match( '/wp_set_current_user|wp_set_auth_cookie|wp_signon/', $m[0] );
 } );

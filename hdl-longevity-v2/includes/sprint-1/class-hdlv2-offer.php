@@ -28,9 +28,17 @@ class HDLV2_Offer {
 
     const OPTION = 'hdlv2_stage1_offer';
 
-    /** How long the inbox pass in a results e-mail works. Gate row F17 (secure default, 2026-11-19): 24 hours, so a
-     *  forwarded e-mail stops opening the form the next day. Was 3 days (v0.48.81). */
-    const INBOX_PASS_HOURS = 24;
+    /** v0.49.37 (plan 118) — absent = off = today's result page, answer and letter. */
+    const EMAIL_ONLY_FLAG = 'hdlv2_ff_stage1_email_only';
+
+    /** v0.49.41 (plan 127) — absent = off = the letter's buy buttons go straight to Stripe (plan 118). On: they pass
+     *  the shop's /full-report first, which sets the two marks the jump to the form needs. */
+    const LETTER_VIA_SHOP_FLAG = 'hdlv2_ff_letter_via_shop';
+
+    /** How long the inbox pass in a results e-mail works. 24 hours from gate row F17 (2026-11-19); 30 days from plan 127
+     *  (2026-12-16): a buyer who pays two days after the letter must not be stranded. The pass still opens nothing
+     *  without a fresh payment for the same address, made by an account that did not exist before it. */
+    const INBOX_PASS_HOURS = 720;
 
     /** v0.48.85 (plan 2k) — how long the browser pass from the lead reply works (Stripe and back fits well inside). */
     const BROWSER_PASS_MINUTES = 60;
@@ -65,6 +73,12 @@ class HDLV2_Offer {
         'timeline_alone_url'     => '',
         'timeline_video_url'     => '',
         'timeline_offer_days'    => 7,
+        // v0.49.37 (plan 118) — the free check's result goes by e-mail only (EMAIL_ONLY_FLAG): the letter's buttons
+        // open these two Stripe payment links (the Full Report; the Full Report with the Timeline already in the
+        // order), and the thank-you card's "Use another e-mail address" opens start_url. Empty link = the road is off.
+        'buy_url'                => '',
+        'buy_timeline_url'       => '',
+        'start_url'              => 'https://altituding.com/report',
     );
 
     /** The defaults with the saved option laid over them, cleaned. Unknown keys are dropped. */
@@ -82,7 +96,7 @@ class HDLV2_Offer {
                 $out[ $k ] = absint( $v );
             } elseif ( is_bool( self::DEFAULTS[ $k ] ) ) {
                 $out[ $k ] = (bool) $v && 'false' !== $v && '0' !== $v;
-            } elseif ( in_array( $k, array( 'url', 'video_url', 'challenge_url', 'timeline_upgrade_url', 'timeline_alone_url', 'timeline_video_url' ), true ) ) {
+            } elseif ( in_array( $k, array( 'url', 'video_url', 'challenge_url', 'timeline_upgrade_url', 'timeline_alone_url', 'timeline_video_url', 'buy_url', 'buy_timeline_url', 'start_url' ), true ) ) {
                 $out[ $k ] = esc_url_raw( (string) $v );
             } elseif ( substr( $k, -6 ) === '_price' ) {
                 $out[ $k ] = preg_match( '/^\d{1,6}(\.\d{1,2})?$/', (string) $v ) ? (string) $v : self::DEFAULTS[ $k ];
@@ -252,7 +266,7 @@ class HDLV2_Offer {
             return array();
         }
         $o = self::get();
-        return array( 'result_offer' => array(
+        $fields = array(
             'today'     => self::money( $o['full_today_price'], $o ),
             'band_urls' => array(
                 'green' => self::band_url( 'green' ),
@@ -260,7 +274,61 @@ class HDLV2_Offer {
                 'red'   => self::band_url( 'red' ),
             ),
             'video_url' => $o['video_url'],
-        ) );
+        );
+        // v0.49.37 (plan 118) — the page thanks instead of showing the result. No link or price goes to the page.
+        if ( self::email_only( $practitioner_id ) ) {
+            $fields['email_only'] = true;
+            $fields['again_url']  = $o['start_url'];
+        }
+        return array( 'result_offer' => $fields );
+    }
+
+    /**
+     * v0.49.37 (plan 118) — whether this practitioner's free check sends its result by e-mail only: the switch,
+     * the result offer (whose card it replaces), the offer's practitioner, and both buy links as https addresses,
+     * so a letter button is never empty. One answer for the page, the server's reply and the Make payload.
+     */
+    public static function email_only( $practitioner_id ) {
+        if ( ! get_option( self::EMAIL_ONLY_FLAG, false ) || ! get_option( 'hdlv2_ff_result_offer', false ) || ! self::applies_to( $practitioner_id ) ) {
+            return false;
+        }
+        $o = self::get();
+        return '' !== self::locked_link( $o['buy_url'], '' ) && '' !== self::locked_link( $o['buy_timeline_url'], '' );
+    }
+
+    /**
+     * v0.49.37 (plan 118) — the five payload keys of the e-mail-only letter. Strings only (Make's type cache).
+     * The links go straight to Stripe with the reader's e-mail locked; the Timeline's prices come from the settings.
+     */
+    public static function email_only_keys( $email, $practitioner_id = 0 ) {
+        $o       = self::get();
+        $buy     = self::locked_link( $o['buy_url'], $email );
+        $buy_tl  = self::locked_link( $o['buy_timeline_url'], $email );
+        // v0.49.41 (plan 127) — with the switch on, both buttons pass the shop's page first, with the same address and
+        // inbox pass as the film link (personal()). Without a pass in the link (no good address or practitioner, or the
+        // straight-to-form switch off) the page could not open the form: then today's Stripe links stay.
+        if ( get_option( self::LETTER_VIA_SHOP_FLAG, false ) && '' !== $buy && '' !== $buy_tl ) {
+            $base = self::personal( $email, '', $practitioner_id )['offer_url'];
+            if ( false !== strpos( $base, '&own=' ) && preg_match( '#^https://#i', $base ) ) {
+                $buy    = $base . '&buy=report';
+                $buy_tl = $base . '&buy=both';
+            }
+        }
+        return array(
+            'email_only'             => '1',
+            'offer_buy_url'          => $buy,
+            'offer_buy_timeline_url' => $buy_tl,
+            'offer_timeline_today'   => self::money( $o['timeline_upgrade_price'], $o ),
+            'offer_timeline_list'    => self::money( $o['timeline_alone_price'], $o ),
+        );
+    }
+
+    /** A Stripe payment link with the e-mail locked at checkout ('' for anything but https; the bare link for a bad e-mail). */
+    public static function locked_link( $url, $email ) {
+        if ( ! preg_match( '#^https://#i', (string) $url ) ) {
+            return '';
+        }
+        return is_email( $email ) ? add_query_arg( 'locked_prefilled_email', rawurlencode( $email ), $url ) : $url;
     }
 
     /**

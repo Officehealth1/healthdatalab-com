@@ -17,7 +17,7 @@ const t = (l, fn) => { let c = false; try { c = !!fn(); } catch (e) { l += '  ['
 const js = fs.readFileSync(new URL('../../widget/hdl-lead-magnet.js', import.meta.url), 'utf8');
 const cut = (head, end) => { const at = js.indexOf(head); return at < 0 ? '' : js.slice(at, js.indexOf(end, at) + end.length); };
 const count = (needle) => js.split(needle).length - 1;
-const tellSrc = cut('    function tell(type) {', '\n    }\n');
+const tellSrc = cut('    function tell(type, pass) {', '\n    }\n'); // plan 127: tell(type, pass)
 
 /** Runs the real tell() with a host element that records what it is sent. */
 const tell = (type, apiUrl, withEvent = true) => {
@@ -34,12 +34,12 @@ const tell = (type, apiUrl, withEvent = true) => {
 const API = 'https://site.test/wp-json/hdl-v2/v1/widget/lead';
 
 console.log('── 1. tell() ──');
-ok(tellSrc !== '', '1.0 the widget has a tell(type) function');
+ok(tellSrc !== '', '1.0 the widget has a tell(type, pass) function');
 t('1.1 one event of the asked type, on the widget\u2019s own element only (it does not bubble to other listeners)', () => {
   const e = tell('hdlw:finished', API);
   return e.length === 1 && e[0].type === 'hdlw:finished' && e[0].bubbles === false;
 });
-t('1.2 its detail holds the typed e-mail and nothing else (no name, phone, answer or safety tick)', () => {
+t('1.2 its detail holds the typed e-mail and nothing else (no name, phone, answer or safety tick); with no pass given, no pass key either (plan 127: tests/after-paying covers the pass)', () => {
   const d = tell('hdlw:finished', API)[0].detail;
   return JSON.stringify(d) === JSON.stringify({ email: 'person@example.test' });
 });
@@ -52,15 +52,15 @@ t('1.5 the safety-check event has the same shape', () => {
 
 console.log('── 2. where it is called ──');
 // v0.48.91 (plan 7, Push B): saved( and held( call finished(), which wipes the kept answers and then tells.
-const FINISHED = /\n    function finished\(\) \{\n      kept\.drop\(\);\n      tell\('hdlw:finished'\);\n    \}\n/;
-t('2.1 saved( tells "finished" first thing (the answers are on our server)', () =>
-  /\n      function saved\(data\) \{\n        finished\(\);/.test(js) && FINISHED.test(js));
+const FINISHED = /\n    function finished\(data\) \{\n      kept\.drop\(\);\n      tell\('hdlw:finished', data && data\.buy_pass\);\n    \}\n/; // plan 127: finished(data) hands the reply's pass on
+t('2.1 saved( tells "finished" first thing (the answers are on our server), with the reply', () =>
+  /\n      function saved\(data\) \{\n        finished\(data\);/.test(js) && FINISHED.test(js));
 t('2.2 held( tells "finished" first thing (the answers are safely held and saved later)', () =>
   /\n      function held\(\) \{\n        finished\(\);/.test(js) && FINISHED.test(js));
 t('2.3 the safety check tells "safety-check" just before it is drawn, and only on that branch', () =>
   /if \(cfg\.safetyScreen && !answers\._safetyDone\) \{\n          tell\('hdlw:safety-check'\);\n          \(cfg\.safetyNotice \? renderSafetyScreenV2 : renderSafetyScreen\)\(\);/.test(js));
 t('2.4 three calls and one definition, nothing else sends these events', () =>
-  count("tell('hdlw:finished')") === 1 && count('finished();') === 2 && count("tell('hdlw:safety-check')") === 2
+  count("tell('hdlw:finished', data && data.buy_pass)") === 1 && count('finished();') === 1 && count('finished(data);') === 1 && count("tell('hdlw:safety-check')") === 2
   && count('hdlw:finished') === 1 && count('hdlw:safety-check') === 2 && count('function tell(') === 1);
 t('2.4b plan 98: the information step (hdlv2_ff_safety_acknowledge) tells "safety-check" when it is drawn, as the old step did', () =>
   /\n    function renderSafetyInfo\(\) \{[^}]*contentEl\.innerHTML = ackInfoHtml\([^\n]*\n      tell\('hdlw:safety-check'\);/.test(js));
