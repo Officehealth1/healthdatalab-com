@@ -1081,66 +1081,6 @@ class HDLV2_Widget_Config {
         return $row ?: null;
     }
 
-    /**
-     * The eleven stored answers a widget may be handed back, cleaned; null when there are none.
-     * Whitelisted to the 11 known keys so arbitrary stored JSON is never echoed to a public endpoint.
-     */
-    private static function clean_prefill( $json ) {
-        $decoded = ! empty( $json ) ? json_decode( $json, true ) : null;
-        if ( ! is_array( $decoded ) ) {
-            return null;
-        }
-        $allowed = array( 'q1_age', 'q1_sex', 'q2a', 'q2b', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9' );
-        $prefill = array();
-        foreach ( $allowed as $key ) {
-            if ( ! array_key_exists( $key, $decoded ) ) {
-                continue;
-            }
-            $val = $decoded[ $key ];
-            if ( $key === 'q1_age' || $key === 'q2a' ) {
-                $prefill[ $key ] = (int) $val;
-            } elseif ( $key === 'q1_sex' ) {
-                $sex = strtolower( (string) $val );
-                if ( $sex === 'male' || $sex === 'female' ) {
-                    $prefill[ $key ] = $sex;
-                }
-            } else {
-                // q2b ('apple'|'pear'|'even') or q3-q9 letter answers.
-                $prefill[ $key ] = sanitize_text_field( (string) $val );
-            }
-        }
-        return $prefill ? $prefill : null;
-    }
-
-    /**
-     * Plan 135 (K2) — a paid Full Report ticket holds no snapshot, but the buyer's nine answers wait in widget_leads
-     * (status pending) when they closed the tab before the form opened. Read-only: the newest lead of the same
-     * practitioner and address, saved after the ticket was made, still waiting. Returns its stage1_data JSON or null.
-     * Ages, not dates: invites.created_at is the database clock, leads.created_at the site clock, so the cut-off is
-     * the ticket's age in seconds taken from the site's own now.
-     */
-    private static function paid_lead_answers( $invite ) {
-        if ( 'full_report' !== ( $invite->source ?? '' ) || empty( $invite->practitioner_id ) || empty( $invite->client_email ) ) {
-            return null;
-        }
-        global $wpdb;
-        $age = $wpdb->get_var( $wpdb->prepare(
-            "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d",
-            (int) $invite->id
-        ) );
-        if ( null === $age || false === $age ) {
-            return null;
-        }
-        $since = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - max( 0, (int) $age ) );
-        $lead  = $wpdb->get_row( $wpdb->prepare(
-            "SELECT status, stage1_data FROM {$wpdb->prefix}hdlv2_widget_leads
-             WHERE practitioner_user_id = %d AND visitor_email = %s AND created_at >= %s
-             ORDER BY id DESC LIMIT 1",
-            (int) $invite->practitioner_id, (string) $invite->client_email, $since
-        ) );
-        return $lead && 'pending' === $lead->status && ! empty( $lead->stage1_data ) ? $lead->stage1_data : null;
-    }
-
     // ──────────────────────────────────────────────────────────────
     //  HELPERS — verification flow (private static so handle_verification_click
     //  in the init hook can call them without instantiating the class)
@@ -3430,7 +3370,34 @@ class HDLV2_Widget_Config {
         // keys to avoid echoing arbitrary stored JSON to a public endpoint
         // (defence in depth — even though the data only got into invites
         // via our own rest_create_invite snapshot path).
-        $prefill = self::clean_prefill( ! empty( $invite->prefill_stage1 ) ? $invite->prefill_stage1 : self::paid_lead_answers( $invite ) );
+        $prefill = null;
+        if ( ! empty( $invite->prefill_stage1 ) ) {
+            $decoded = json_decode( $invite->prefill_stage1, true );
+            if ( is_array( $decoded ) ) {
+                $allowed = array( 'q1_age', 'q1_sex', 'q2a', 'q2b', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9' );
+                $prefill = array();
+                foreach ( $allowed as $key ) {
+                    if ( ! array_key_exists( $key, $decoded ) ) {
+                        continue;
+                    }
+                    $val = $decoded[ $key ];
+                    if ( $key === 'q1_age' || $key === 'q2a' ) {
+                        $prefill[ $key ] = (int) $val;
+                    } elseif ( $key === 'q1_sex' ) {
+                        $sex = strtolower( (string) $val );
+                        if ( $sex === 'male' || $sex === 'female' ) {
+                            $prefill[ $key ] = $sex;
+                        }
+                    } else {
+                        // q2b ('apple'|'pear'|'even') or q3-q9 letter answers.
+                        $prefill[ $key ] = sanitize_text_field( (string) $val );
+                    }
+                }
+                if ( empty( $prefill ) ) {
+                    $prefill = null;
+                }
+            }
+        }
 
         // v0.48.34 — a Healthspan Timeline link: its client_name is the inviter's label for the
         // person, not their name, so it is not handed over; link_from = the inviter's first name.
