@@ -3511,6 +3511,27 @@ class HDLV2_Widget_Config {
         wp_send_json_success( $config ?: array() );
     }
 
+    /**
+     * v0.49.38 (plan 123) — the stored logo's name is ours alone: the time, a random part and
+     * the ending of the picture type read from the file's content. The visitor's file name is
+     * never used. False when the content is not one of the four pictures.
+     *
+     * v0.29.1 — SVG removed: SVG can carry inline <script> and would execute on the
+     * practitioner's host site when rendered as an <img>. Practitioner logos render inside a
+     * 36-42px pill on every surface; raster handles that perfectly.
+     */
+    public static function logo_file_name( $tmp_path ) {
+        $endings = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp' );
+        $finfo   = finfo_open( FILEINFO_MIME_TYPE );
+        $mime    = finfo_file( $finfo, $tmp_path );
+        finfo_close( $finfo );
+
+        if ( ! isset( $endings[ $mime ] ) ) {
+            return false;
+        }
+        return time() . '-' . bin2hex( random_bytes( 8 ) ) . '.' . $endings[ $mime ];
+    }
+
     public function ajax_upload_logo() {
         check_ajax_referer( 'hdlv2_widget_config', 'nonce' );
 
@@ -3525,16 +3546,9 @@ class HDLV2_Widget_Config {
 
         $file = $_FILES['logo'];
 
-        // Validate type. v0.29.1 — SVG removed: SVG can carry inline <script>
-        // and would execute on the practitioner's host site when rendered as
-        // an <img>. Practitioner logos render inside a 36-42px pill on every
-        // surface; raster handles that perfectly.
-        $allowed = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
-        $finfo   = finfo_open( FILEINFO_MIME_TYPE );
-        $mime    = finfo_file( $finfo, $file['tmp_name'] );
-        finfo_close( $finfo );
-
-        if ( ! in_array( $mime, $allowed, true ) ) {
+        // Validate type by content; the name we store under comes from that type.
+        $filename = self::logo_file_name( $file['tmp_name'] );
+        if ( false === $filename ) {
             wp_send_json_error( 'Only image files are allowed (JPG, PNG, GIF, WebP)' );
         }
 
@@ -3548,10 +3562,7 @@ class HDLV2_Widget_Config {
         $logo_dir   = $upload_dir['basedir'] . '/hdlv2-logos/' . $user_id;
         wp_mkdir_p( $logo_dir );
 
-        $filename = sanitize_file_name( $file['name'] );
-        // Prevent overwrites by prefixing with timestamp
-        $filename = time() . '-' . $filename;
-        $dest     = $logo_dir . '/' . $filename;
+        $dest = $logo_dir . '/' . $filename;
 
         if ( ! move_uploaded_file( $file['tmp_name'], $dest ) ) {
             wp_send_json_error( 'Failed to save file' );
