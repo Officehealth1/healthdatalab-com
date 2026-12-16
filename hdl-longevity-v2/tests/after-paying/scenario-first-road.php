@@ -242,4 +242,23 @@ check( 'S4.1 another person\'s answers arrive between the pass check and the con
 check( 'S4.2 the ticket is not claimed', 'pending' === st( $w ) );
 $w = setup( 120, lead_row() );
 check( 'S4.3 the honest road still opens (same answers, same name)', true === ( ask( bpass() )['open'] ?? null ) && 1 === count( keys() ) );
+echo "── S5. a repeat mint leaves a lead saved after the ticket waiting ──\n";
+function mint_again() {
+    return HDL_Stage1_Ticket::handle( new FakeRequest( array( 'practitioner_id' => PRAC, 'email' => EMAIL, 'name' => 'New Buyer', 'external_ref' => REF, 'product' => 'full_report' ), array( 'X-HDL-Stage1-Ticket-Key' => 'k-test-key' ) ) );
+}
+$w = setup( 120, lead_row( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 30 ) ) ) );
+$r = mint_again();
+check( 'S5.1 a repeat mint, lead saved after the ticket: the lead stays pending, nothing confirmed', is_array( $r ) && true === $r['idempotent'] && 'pending' === $w->leads[ LEAD ]->status && ! $w->inserts_into( 'hdlv2_form_progress' ) && true === $r['stage1_found'] && false === $r['auto_confirmed'] );
+$GLOBALS['email_users'][ strtolower( EMAIL ) ] = 55; $w->registered_ago[55] = 99999; // someone else makes an account in between
+check( 'S5.2 then the open: no, code account/known, no key', $NO === ask( bpass() ) && ! keys() && 'pending' === $w->leads[ LEAD ]->status && log_has( 'known' ) );
+$w = setup( 120, lead_row( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 30 ) ) ) );
+mint_again();
+check( 'S5.3 the honest paid-first road through the repeat mint and then the open: yes', true === ( ask( bpass() )['open'] ?? null ) && 'confirmed' === $w->leads[ LEAD ]->status && 1 === count( keys() ) );
+$w = setup( 120, lead_row( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 600 ) ) ) );
+$r = mint_again();
+check( 'S5.4 a lead that already existed when the ticket was made (first mint failed, Stripe sent again): confirmed by the repeat', 'confirmed' === $w->leads[ LEAD ]->status && 4401 === (int) $w->leads[ LEAD ]->invite_id && true === $r['auto_confirmed'] );
+$w = setup( 120, lead_row( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 30 ) ) ) );
+$w->tickets[ REF ]->external_ref = REF; unset( $w->tickets[ REF ] ); // a first mint (new ticket row): unchanged, confirms a waiting lead
+$r = mint_again();
+check( 'S5.5 a first mint with a lead waiting: confirmed as before', is_array( $r ) && false === $r['idempotent'] && 'confirmed' === $w->leads[ LEAD ]->status );
 done();

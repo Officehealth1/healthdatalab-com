@@ -387,12 +387,8 @@ class HDL_Stage1_Ticket {
         // written. The first-time lock then allows 60 minutes instead of 15.
         $minutes = 15;
         if ( 'pending' === $lead->status ) {
-            $ticket_age = $wpdb->get_var( $wpdb->prepare(
-                "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d",
-                (int) $ticket->id
-            ) );
-            $lead_age = strtotime( current_time( 'mysql' ) ) - strtotime( (string) $lead->created_at );
-            if ( null === $ticket_age || false === $ticket_age || $lead_age > (int) $ticket_age + 5 ) {
+            $after = self::lead_after_ticket( $lead, (int) $ticket->id );
+            if ( null === $after || $after < -5 ) {
                 return self::open_no( 'lead' );
             }
             if ( ! get_option( 'hdlv2_full_report_auto_confirm', 1 ) ) {
@@ -446,6 +442,22 @@ class HDL_Stage1_Ticket {
         error_log( '[HDL full-report-open] yes invite=' . (int) $ticket->id . ' browser' );
         $slug = trim( apply_filters( 'hdlv2_assessment_slug', 'assessment' ), '/' );
         return rest_ensure_response( array( 'open' => true, 'url' => home_url( '/' . $slug . '/?token=' . $key ) ) );
+    }
+
+    /**
+     * v0.49.41 (plan 127) — how many seconds after the ticket was made the lead was saved (negative: before it);
+     * null when the ticket cannot be read. Both ages are read against now, so the two clocks never meet.
+     */
+    private static function lead_after_ticket( $lead, $ticket_id ) {
+        global $wpdb;
+        $ticket_age = $wpdb->get_var( $wpdb->prepare(
+            "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d",
+            (int) $ticket_id
+        ) );
+        if ( null === $ticket_age || false === $ticket_age ) {
+            return null;
+        }
+        return (int) $ticket_age - ( strtotime( current_time( 'mysql' ) ) - strtotime( (string) $lead->created_at ) );
     }
 
     /**
@@ -786,7 +798,15 @@ class HDL_Stage1_Ticket {
         $auto = (bool) get_option( 'hdlv2_full_report_auto_confirm', 1 ) && empty( $ticket['revoked'] );
         // A repeat call (same external_ref) confirms a lead the first call
         // could not; confirm_lead_for_purchase() only reports otherwise.
-        if ( $auto ) {
+        // A lead saved after the ticket was made is left waiting on a repeat: only open_browser() confirms it,
+        // with its checks on who holds the address (plan 127).
+        $waits = false;
+        if ( $auto && $ticket['idempotent'] ) {
+            $newest = HDLV2_Widget_Config::newest_lead( $practitioner_id, $ticket['email'] );
+            $after  = $newest && 'pending' === $newest->status ? self::lead_after_ticket( $newest, (int) $ticket['id'] ) : null;
+            $waits  = null !== $after && $after > 0;
+        }
+        if ( $auto && ! $waits ) {
             $lead = HDLV2_Widget_Config::confirm_lead_for_purchase( $practitioner_id, $ticket['email'], $ticket['id'] );
         } else {
             $lead = HDLV2_Widget_Config::purchase_lead_state( $practitioner_id, $ticket['email'], $ticket['id'] );
