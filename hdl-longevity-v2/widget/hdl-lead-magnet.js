@@ -1295,6 +1295,46 @@
     // before the result has been passed.
     var ackBack = 0, infoSeen = false;
 
+    // Plan 135 (K1) — the answers are boxes: give each one a button's role, a tab stop and its chosen state, Enter or Space
+    // chooses it (Tab only moves). One click/keydown listener on contentEl serves every step, so no render binds its own.
+    var CHOICE = '.hdlw-sex-opt,.hdlw-sil,.hdlw-fat,.hdlw-opt';
+    function armChoices(refocus) {
+      if (!document.getElementById('hdlw-choice-styles')) { // own tag: the card's pinned style block stays as it was
+        var st = document.createElement('style');
+        st.id = 'hdlw-choice-styles';
+        st.textContent = '.hdlw-sex-opt:focus-visible,.hdlw-sil:focus-visible,.hdlw-fat:focus-visible,.hdlw-opt:focus-visible{outline:2px solid var(--hdl-accent,#3d8da0);outline-offset:2px;}.hdlw-q-title:focus{outline:none;}';
+        document.head.appendChild(st);
+      }
+      var nums = contentEl.querySelectorAll('.hdlw-opt-num');
+      for (var n = 0; n < nums.length; n++) nums[n].setAttribute('aria-hidden', 'true'); // "01" is not part of the answer's name
+      var boxes = contentEl.querySelectorAll(CHOICE);
+      for (var i = 0; i < boxes.length; i++) {
+        boxes[i].setAttribute('role', 'button');
+        boxes[i].setAttribute('tabindex', '0');
+        boxes[i].setAttribute('aria-pressed', boxes[i].classList.contains('hdlw-selected') ? 'true' : 'false');
+      }
+      var head = refocus && contentEl.querySelector('.hdlw-q-title, h2, h3');
+      if (head) { head.setAttribute('tabindex', '-1'); head.focus({ preventScroll: true }); }
+    }
+    if (typeof MutationObserver === 'function') {
+      // A step is drawn by replacing contentEl's children: arm the new boxes then, and when the focused one was just
+      // removed, put focus on the step's heading (a keyboard or click user is not dropped onto the page body).
+      var lastFocused = null;
+      contentEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+      new MutationObserver(function () {
+        var refocus = !!lastFocused && !lastFocused.isConnected;
+        lastFocused = null;
+        armChoices(refocus);
+      }).observe(contentEl, { childList: true });
+      contentEl.addEventListener('click', function () { // runs after the box's own listener has set .hdlw-selected
+        var boxes = contentEl.querySelectorAll(CHOICE);
+        for (var i = 0; i < boxes.length; i++) boxes[i].setAttribute('aria-pressed', boxes[i].classList.contains('hdlw-selected') ? 'true' : 'false');
+      });
+      contentEl.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(CHOICE)) { e.preventDefault(); e.target.click(); }
+      });
+    }
+
     function goTo(step) {
       if (cfg.safetyAck) {
         if (step > 0 && !answers._safetyAck) { ackBack = step; step = 0; }
@@ -2641,13 +2681,13 @@
   // — that wiring is unchanged from prior versions.
   function silOpt(id, sex, n, label) {
     return '<div id="' + id + '-sil-' + n + '" class="hdlw-sil">'
-      + '<img src="' + IMG_BASE + sex + '-' + n + '.svg" alt="' + escHtml(label) + '">'
+      + '<img src="' + IMG_BASE + sex + '-' + n + '.svg" alt="">'
       + '<span class="hdlw-sil-label">' + escHtml(label) + '</span></div>';
   }
 
   function fatOpt(id, val, label, sex) {
     return '<div id="' + id + '-fat-' + val + '" class="hdlw-fat">'
-      + '<img src="' + IMG_BASE + 'fat-' + val + '-' + (sex || 'male') + '.svg" alt="' + escHtml(label) + '">'
+      + '<img src="' + IMG_BASE + 'fat-' + val + '-' + (sex || 'male') + '.svg" alt="">'
       + '<span class="hdlw-fat-label">' + escHtml(label) + '</span></div>';
   }
 
