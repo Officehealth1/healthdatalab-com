@@ -96,8 +96,9 @@ $code = file_get_contents( $src );
 preg_match( '/public function ajax_upload_logo\(\)\s*\{(.*?)\n    public function /s', $code, $m );
 $body = isset( $m[1] ) ? $m[1] : '';
 ok( '(f) ajax_upload_logo was found', '' !== $body );
-ok( '(f) ajax_upload_logo names the file with self::logo_file_name()', false !== strpos( $body, 'self::logo_file_name(' ) );
-ok( "(f) ajax_upload_logo never reads \$file['name'] or \$_FILES['logo']['name']", ! preg_match( "/\\[\\s*'name'\\s*\\]/", $body ) );
+ok( '(f) ajax_upload_logo takes $filename from self::logo_file_name() and refuses on false', (bool) preg_match( '/\$filename\s*=\s*self::logo_file_name\(\s*\$file\[\s*\'tmp_name\'\s*\]\s*\);\s*if\s*\(\s*false\s*===\s*\$filename\s*\)\s*\{\s*wp_send_json_error\(/', $body ) );
+ok( '(f) the stored path is the logo folder plus that $filename, and $filename is set nowhere else', (bool) preg_match( '/\$dest\s*=\s*\$logo_dir\s*\.\s*\'\/\'\s*\.\s*\$filename\s*;/', $body ) && 1 === preg_match_all( '/\$filename\s*=[^=]/', $body ) );
+ok( "(f) ajax_upload_logo never reads a 'name' key, in either quote style", ! preg_match( '/\[\s*[\'"]name[\'"]\s*\]/', $body ) );
 
 array_map( 'unlink', glob( $dir . '/*' ) ?: array() );
 @rmdir( $dir );
