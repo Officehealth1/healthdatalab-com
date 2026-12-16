@@ -417,13 +417,18 @@ class HDL_Stage1_Ticket {
             return self::open_no( 'account' );
         }
         $form = $wpdb->get_row( $wpdb->prepare(
-            "SELECT id FROM {$wpdb->prefix}hdlv2_form_progress WHERE client_user_id = %d AND practitioner_user_id = %d AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1",
+            "SELECT id, stage1_data, client_name FROM {$wpdb->prefix}hdlv2_form_progress WHERE client_user_id = %d AND practitioner_user_id = %d AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1",
             $user_id,
             $practitioner_id
         ) );
         $form_id = $form ? (int) $form->id : 0;
         if ( ! $form_id ) {
             return self::open_no( 'form' );
+        }
+        // The key is given only for the answers and the name this pass was signed over: the form's own, read now.
+        $held = (object) array( 'stage1_data' => $form->stage1_data, 'visitor_name' => $form->client_name, 'visitor_phone' => (string) ( $lead->visitor_phone ?? '' ) );
+        if ( ! HDLV2_Offer::browser_pass_ok( $own, $email, $practitioner_id, (int) $lead->id, HDLV2_Widget_Config::lead_digest( $held ) ) ) {
+            return self::open_no( 'answers' );
         }
         // The claim first: a failed claim mints nothing, so a second ask never touches the first one's key.
         if ( ! self::claim( (int) $ticket->id, $minutes ) ) {

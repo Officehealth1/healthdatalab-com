@@ -33,6 +33,8 @@ class FirstRoadWpdb extends FakeWpdb {
     public $other_tickets = 0;    // other tickets under the same address
     public $forms = array();
     public $claim_minutes = array();
+    public $swap_on_read = 0;     // S4: on this read of the lead, a stranger's answers replace the row's
+    private $lead_reads = 0;
     public function get_row( $sql ) {
         if ( false !== strpos( $sql, 'hdlv2_widget_leads' ) ) {
             $this->queries[] = $sql;
@@ -41,12 +43,13 @@ class FirstRoadWpdb extends FakeWpdb {
             foreach ( $this->leads as $l ) {
                 if ( (int) $l->practitioner_user_id === (int) $p[1] && 0 === strcasecmp( $l->visitor_email, $e[1] ) && ( ! $best || $l->id > $best->id ) ) $best = $l;
             }
+            if ( $best && $this->swap_on_read && ++$this->lead_reads === $this->swap_on_read ) { $best->stage1_data = json_encode( array( 'q1_age' => 61, 'q1_sex' => 'female', 'q9' => 'z' ) ); $best->visitor_name = 'A Stranger'; }
             return $best ? clone $best : null;
         }
         if ( false !== strpos( $sql, 'hdlv2_form_progress' ) ) {
             $this->queries[] = $sql;
             foreach ( array_reverse( $this->forms ) as $f ) {
-                if ( preg_match( '/client_user_id = (\d+)/', $sql, $c ) && (int) $c[1] === $f['client_user_id'] ) return (object) array( 'id' => 371, 'token' => $f['token'] );
+                if ( preg_match( '/client_user_id = (\d+)/', $sql, $c ) && (int) $c[1] === $f['client_user_id'] ) return (object) array( 'id' => 371, 'token' => $f['token'], 'stage1_data' => $f['stage1_data'] ?? answers(), 'client_name' => $f['client_name'] ?? 'New Buyer' );
             }
             return null;
         }
@@ -83,7 +86,7 @@ class FirstRoadWpdb extends FakeWpdb {
         if ( substr( $table, -19 ) === 'hdlv2_form_progress' ) { // complete_signup made the account and the record
             $GLOBALS['email_users'][ strtolower( EMAIL ) ] = 901;
             $this->registered_ago[901] = 3;
-            $this->forms[] = array( 'client_user_id' => 901, 'token' => str_repeat( 'd', 64 ) );
+            $this->forms[] = array( 'client_user_id' => 901, 'token' => str_repeat( 'd', 64 ), 'stage1_data' => (string) ( $data['stage1_data'] ?? '' ), 'client_name' => (string) ( $data['client_name'] ?? '' ) );
         }
         return $r;
     }
@@ -231,4 +234,12 @@ check( 'F.17 automatic opening off (the practitioner sends the link): no, not co
 $w = setup( 120, lead_row() ); $GLOBALS['options']['hdlv2_ff_straight_in_result_page'] = '';
 check( 'F.18 the browser-road switch off: no', $NO === ask( bpass() ) && 'pending' === $w->leads[ LEAD ]->status );
 
+
+echo "── S4. the key is given only for the answers it was signed over ──\n";
+$w = setup( 120, lead_row() ); $w->swap_on_read = 2; // a stranger's answers arrive between the pass check and the confirm
+$r = ask( bpass() );
+check( 'S4.1 another person\'s answers arrive between the pass check and the confirm: no, no key', $NO === $r && ! keys() && log_has( 'answers' ) );
+check( 'S4.2 the ticket is not claimed', 'pending' === st( $w ) );
+$w = setup( 120, lead_row() );
+check( 'S4.3 the honest road still opens (same answers, same name)', true === ( ask( bpass() )['open'] ?? null ) && 1 === count( keys() ) );
 done();

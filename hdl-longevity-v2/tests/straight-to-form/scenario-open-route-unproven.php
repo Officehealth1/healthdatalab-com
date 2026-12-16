@@ -52,7 +52,7 @@ class UnprovenWpdb extends FakeWpdb {
                     && preg_match( '/practitioner_user_id = (\d+)/', $sql, $p ) && (int) $p[1] === $f['practitioner_user_id']
                     && false !== strpos( $sql, 'deleted_at IS NULL' ) && ! $f['deleted']
                     && false !== strpos( $sql, 'token_expires_at > UTC_TIMESTAMP()' ) && $f['expires_in'] > 0;
-                if ( $holds ) return (object) array( 'id' => $f['id'] ?? 371, 'token' => $f['token'] );
+                if ( $holds ) return (object) array( 'id' => $f['id'] ?? 371, 'token' => $f['token'], 'stage1_data' => $f['stage1_data'] ?? answers(), 'client_name' => $f['client_name'] ?? 'Buyer' );
             }
             return null;
         }
@@ -113,8 +113,8 @@ $CAN = method_exists( 'HDLV2_Offer', 'browser_pass' ) && method_exists( 'HDLV2_W
 function bpass( $over = array(), $time = null ) {
     global $CAN;
     if ( ! $CAN ) return 'b' . time() . '.' . str_repeat( 'a', 64 );
-    $o = array_merge( array( 'email' => EMAIL, 'prac' => PRAC, 'lead' => LEAD, 'answers' => answers() ), $over );
-    return HDLV2_Offer::browser_pass( $o['email'], $o['prac'], $o['lead'], HDLV2_Widget_Config::lead_digest( lead_row( array( 'id' => $o['lead'], 'stage1_data' => $o['answers'] ) ) ), $time );
+    $o = array_merge( array( 'email' => EMAIL, 'prac' => PRAC, 'lead' => LEAD, 'answers' => answers(), 'name' => 'Buyer' ), $over );
+    return HDLV2_Offer::browser_pass( $o['email'], $o['prac'], $o['lead'], HDLV2_Widget_Config::lead_digest( lead_row( array( 'id' => $o['lead'], 'stage1_data' => $o['answers'], 'visitor_name' => $o['name'] ) ) ), $time );
 }
 function ask( $own = null ) {
     return HDL_Stage1_Ticket::handle_open( new FakeRequest( array( 'external_ref' => REF, 'own' => null === $own ? bpass() : $own ), array( 'X-HDL-Stage1-Ticket-Key' => 'k-test-key' ) ) );
@@ -174,6 +174,12 @@ $w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array() ); no_w
 $w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array( array( 'client_user_id' => UID, 'practitioner_user_id' => PRAC, 'token' => FTOK, 'expires_in' => 0, 'deleted' => false ) ) ); no_with( '2.19 the form token ran out', 'form', $w, ask() );
 $w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array( array( 'client_user_id' => UID, 'practitioner_user_id' => 122, 'token' => FTOK, 'expires_in' => 90, 'deleted' => false ) ) ); no_with( '2.20 the only form record is another practitioner\'s', 'form', $w, ask() );
 $w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array( array( 'client_user_id' => UID, 'practitioner_user_id' => PRAC, 'token' => FTOK, 'expires_in' => 90, 'deleted' => true ) ) ); no_with( '2.21 the form record is deleted', 'form', $w, ask() );
+// Plan 127 S4: the key is given only for the answers and the name the pass was signed over.
+$form = array( 'client_user_id' => UID, 'practitioner_user_id' => PRAC, 'token' => FTOK, 'expires_in' => 90, 'deleted' => false );
+$w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array( $form + array( 'stage1_data' => answers( 'd' ) ) ) ); no_with( '2.25 the form holds other answers than the pass was signed over', 'answers', $w, ask() );
+$w = setup( array(), array(), array( 'id' => UID, 'ago' => 60 ), array( $form + array( 'client_name' => 'Somebody Else' ) ) ); no_with( '2.26 the form holds another name', 'answers', $w, ask() );
+$w = setup( array(), array( 'stage1_data' => answers( 'd' ) ) ); no_with( '2.27 the lead was sent again with other answers after the purchase confirmed it (pass over the new row, form from the old)', 'answers', $w, ask( bpass( array( 'answers' => answers( 'd' ) ) ) ) );
+$w = setup( array(), array( 'visitor_name' => 'Payer Typed This' ) ); no_with( '2.28 the same answers sent again under another name', 'answers', $w, ask( bpass( array( 'name' => 'Payer Typed This' ) ) ) );
 // G4: the claim comes first; a failed claim mints no key and writes no mark (this replaces fix F3's order).
 $w = setup( array( 'status' => 'opened' ) ); no_with( '2.22 the ticket already opened', 'claim', $w, ask(), 'opened' );
 $w = setup( array( 'made_ago' => 16 * 60 ), array(), array( 'id' => UID, 'ago' => 16 * 60 ) ); no_with( '2.23 a ticket made 16 minutes ago', 'claim', $w, ask() );
