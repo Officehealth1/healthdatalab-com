@@ -1000,6 +1000,12 @@ class HDLV2_Widget_Config {
         }
         $email  = (string) $row->visitor_email;
         $stage1 = json_decode( (string) $row->stage1_data, true );
+        // v0.49.41 (plan 127) — a lead this person's own Full Report purchase confirmed is not sold the report again.
+        global $wpdb;
+        $paid_first = ! empty( $row->invite_id ) && 'full_report' === $wpdb->get_var( $wpdb->prepare(
+            "SELECT source FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d",
+            (int) $row->invite_id
+        ) );
         self::dispatch_post_signup_artifacts( array(
             'practitioner_id'          => $practitioner_id,
             'visitor_name'             => (string) $row->visitor_name,
@@ -1018,6 +1024,7 @@ class HDLV2_Widget_Config {
             // v0.49.37 (plan 118) — only the public free check's letter can be the e-mail-only one; a ticket's
             // lead (paid Stage 1, a Timeline link) saw its result on the page and keeps today's letter.
             'email_only_road'          => empty( $row->invite_id ),
+            'offer_show'               => ! $paid_first,
         ) );
         return true;
     }
