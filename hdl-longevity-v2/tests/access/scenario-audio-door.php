@@ -161,4 +161,14 @@ check( 'E.9 the practitioner: every context goes on to the AI step', $ok );
 $row = ad_stored( $w );
 check( 'E.9 the practitioner\'s stored row carries no form (as today)', $row && null === $row['form_progress_id'] );
 $GLOBALS['current_user'] = 0;
+
+// E.10 (F2) the AI company's own words never reach a client; a practitioner's answer is as today
+$GLOBALS['remote_reply'] = array( 'code' => 500, 'body' => json_encode( array( 'error' => array( 'message' => 'Overloaded: vendor says no' ) ) ) );
+$w = ad_world(); ac_switch( null );
+$r = $ext( $tok['finn'] );
+check( 'E.10 client by link, AI fails → 502 summary_failed', 'summary_failed' === ad_code( $r ) && 502 === ( $r->get_error_data()['status'] ?? 0 ) );
+check( 'E.10 our own sentence, none of the vendor\'s words', $r instanceof WP_Error && false !== strpos( $r->get_error_message(), 'Your words are still here' ) && false === stripos( $r->get_error_message(), 'vendor' ) );
+$GLOBALS['current_user'] = 3;
+check( 'E.10 the practitioner keeps today\'s answer (claude_error, the vendor\'s text)', 'claude_error' === ad_code( $ext( null ) ) );
+$GLOBALS['current_user'] = 0;
 done();

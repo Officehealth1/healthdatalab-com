@@ -1234,6 +1234,8 @@ window.HDLAudioComponent = (function () {
     }
 
     var self = this;
+    // Plan 108 F1 — keep the words: showError() puts them back if the summary fails.
+    this._savedTextDuringAsync = text;
     this.showProcessing('Extracting key themes...');
 
     var payload = {
@@ -1258,6 +1260,7 @@ window.HDLAudioComponent = (function () {
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.success && data.summary) {
+          self._savedTextDuringAsync = null;
           self.currentSummary = data.summary;
           self.renderSummary(data.summary);
         } else {
@@ -1531,6 +1534,7 @@ window.HDLAudioComponent = (function () {
       return;
     }
 
+    this._savedTextDuringAsync = this.rawTranscript; // Plan 108 F1 — as in submitText()
     this.showProcessing('Extracting themes with AI...');
 
     var payload = {
@@ -1551,6 +1555,7 @@ window.HDLAudioComponent = (function () {
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.success && data.summary) {
+          self._savedTextDuringAsync = null;
           self.currentSummary = data.summary;
           self.renderSummary(data.summary);
         } else {

@@ -432,7 +432,12 @@ class HDLV2_Audio_Service {
 
         $summary = $this->extract_summary( $text, $context_type, $meta );
         if ( is_wp_error( $summary ) ) {
-            return $summary;
+            if ( $is_practitioner ) {
+                return $summary;
+            }
+            // Plan 108 F2 — a client gets our own sentence, never the AI company's; the log keeps the cause.
+            error_log( '[HDLV2 Audio] summary failed by link: ' . $summary->get_error_code() );
+            return new WP_Error( 'summary_failed', "We couldn't make your summary just now. Your words are still here, so please try again.", array( 'status' => 502 ) );
         }
 
         return rest_ensure_response( array(
