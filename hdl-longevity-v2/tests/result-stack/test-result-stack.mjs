@@ -122,7 +122,9 @@ for (const name of Object.keys(STATES)) {
   ok(bOn === bOff.replace(ROOT, ROOT_ON) && bOn !== bOff && sOn === sOff.slice(0, -8) + extra + '</style>', 'K.4 ' + name + ': the class, the same new rules, and nothing else');
 }
 // sha256 of renderResult from its send to its end at 1f948ac: a save, a refusal and the holding list are untouched.
-ok(sha(after) === '81b8a3ed040fc38ea2f0d1e64a769bf14a32b7dc0f1085f53798c222f46c513f', 'K.4 the send and what its answer shows (saved, refused, held) are 1f948ac\'s');
+// Plan 127 (0.49.41) changed exactly one line in it: saved(data) calls finished(data) (was finished()), so the page can be handed the
+// reply's pass; the older value, 81b8a3ed040f…, is this region at 3ba89bc.
+ok(sha(after) === '3be4d71575623d149904607f01fcb35b3b7c2008227cb5bebfca82f377c519f6', 'K.4 the send and what its answer shows (saved, refused, held) are 1f948ac\'s');
 ok(rr.split('cfg.resultStack').length === 3, 'K.4 renderResult reads the setting twice: for the class and for the rules');
 
 console.log('── K.5 a phone sees no change ──');

@@ -1088,7 +1088,11 @@
       // v0.48.16 — name + email handed over by the host page (a sign-up page
       // that already asked for them). Prefill only; both stay editable.
       prefillName: (el.getAttribute('data-prefill-name') || '').trim().slice(0, 200),
-      prefillEmail: (el.getAttribute('data-prefill-email') || '').trim().slice(0, 254)
+      prefillEmail: (el.getAttribute('data-prefill-email') || '').trim().slice(0, 254),
+      // v0.49.41 (plan 127) — a buyer who paid first answers under the address they paid with: the host page says so
+      // with data-lock-email="1" and the address cannot be edited. A page nicety only; the server ties the form's key
+      // to the ticket's own address whatever is typed.
+      lockEmail: el.getAttribute('data-lock-email') === '1'
     };
 
     // v0.35.0 (Phase O) — public-config overlay. The init layer fetches
@@ -1655,7 +1659,11 @@
 
       if (!isInv) {
         if (cfg.prefillName) document.getElementById(id + '-name').value = cfg.prefillName;
-        if (cfg.prefillEmail) document.getElementById(id + '-email').value = cfg.prefillEmail;
+        if (cfg.prefillEmail) {
+          var emailBox = document.getElementById(id + '-email');
+          emailBox.value = cfg.prefillEmail;
+          if (cfg.lockEmail) { emailBox.readOnly = true; emailBox.setAttribute('aria-readonly', 'true'); }
+        }
       }
 
       document.getElementById(id + '-submit').addEventListener('click', function () {
@@ -1991,17 +1999,21 @@
     // nothing about what was ticked. The detail is the e-mail typed at the contact step, nothing else.
     // It stays on the widget's own element (no bubbling): Altituding listens there to stop its one reminder
     // e-mail; other scripts on a partner's page are not told, and a host that does not listen sees no change.
-    function tell(type) {
+    // v0.49.41 (plan 127): the finished signal also carries the lead reply's buy_pass (when well shaped), for a buyer who paid
+    // first and whose page asks the shop to open the form. On this element only, like the e-mail.
+    function tell(type, pass) {
       if (!cfg.apiUrl || typeof CustomEvent !== 'function') return;
-      el.dispatchEvent(new CustomEvent(type, { bubbles: false, detail: { email: answers._email } }));
+      var detail = { email: answers._email };
+      if (typeof pass === 'string' && /^b\d{10}\.[a-f0-9]{64}$/.test(pass)) detail.buy_pass = pass;
+      el.dispatchEvent(new CustomEvent(type, { bubbles: false, detail: detail }));
     }
 
     // v0.48.80 (2f) — the answers are saved, or safely held: nothing waits in this browser any more, and the page
     // that hosts the widget is told, so it can mark its own sign-up as finished. Neither asks the switch: with it
     // off a person who finished must still be marked.
-    function finished() {
+    function finished(data) {
       kept.drop();
-      tell('hdlw:finished');
+      tell('hdlw:finished', data && data.buy_pass);
     }
 
     // v0.48.91 (plan 7, F12) — answers kept in this browser may be another person's (a shared computer), so
@@ -2499,7 +2511,7 @@
       // stay on the page (payload) for the resend.
       var statusEl = document.getElementById(id + '-status') || document.getElementById(id + '-continue');
       function saved(data) {
-        finished();
+        finished(data);
         var sent = document.getElementById(id + '-sent');
         if (sent) sent.hidden = false;
         // Invite-fast-path: pre-trusted, immediate magic link.

@@ -1648,7 +1648,7 @@ class HDLV2_Widget_Config {
             // v0.49.37 (plan 118) — the e-mail-only letter: Make sends no client PDF and the new letter, whose
             // buttons open Stripe. Off (or another road): no new key, so the payload is byte for byte today's.
             if ( $offer_show && ! empty( $args['email_only_road'] ) && HDLV2_Offer::email_only( $practitioner_id ) ) {
-                $pdf_payload = array_merge( $pdf_payload, HDLV2_Offer::email_only_keys( $visitor_email ) );
+                $pdf_payload = array_merge( $pdf_payload, HDLV2_Offer::email_only_keys( $visitor_email, $practitioner_id ) );
             }
 
             $stage1_webhook = defined( 'HDLV2_MAKE_STAGE1_PDF' ) ? HDLV2_MAKE_STAGE1_PDF : '';

@@ -82,7 +82,7 @@ check( 'H2.3 an address without a pass → holds false', NO === data_of( holder(
 check( 'H2.4 a pass without an address → holds false', NO === data_of( holder( array( 'own' => pass_for( EMAIL ) ) ) ) );
 check( 'H2.5 a wrong pass (right shape) → holds false', NO === data_of( by_pass( array( 'own' => time() . '.' . str_repeat( 'a', 64 ) ) ) ) );
 check( 'H2.6 a pass made for another address → holds false', NO === data_of( by_pass( array( 'own' => pass_for( 'someone@example.test' ) ) ) ) );
-check( 'H2.7 a pass 25 hours old → holds false', NO === data_of( by_pass( array( 'own' => pass_for( EMAIL, 25 * HOUR_IN_SECONDS ) ) ) ) );
+check( 'H2.7 a pass 31 days old (plan 127: they live 30) → holds false', NO === data_of( by_pass( array( 'own' => pass_for( EMAIL, 31 * DAY_IN_SECONDS ) ) ) ) );
 check( 'H2.8 a pass 23 hours old → holds true', YES === data_of( by_pass( array( 'own' => pass_for( EMAIL, 23 * HOUR_IN_SECONDS ) ) ) ) );
 check( 'H2.9 the browser pass (b…) is not proof here → holds false', NO === data_of( by_pass( array( 'own' => 'b' . pass_for( EMAIL ) ) ) ) );
 check( 'H2.10 a pass for another practitioner → holds false', NO === data_of( by_pass( array( 'own' => HDLV2_Offer::inbox_pass( EMAIL, 206 ) ) ) ) );

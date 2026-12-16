@@ -67,6 +67,9 @@ class HDL_Stage1_Ticket {
     /** v0.48.87 (plan 2k, G4) — how long a browser key opens its one form. One place; Matthew may change it. */
     const BROWSER_KEY_LIFE = DAY_IN_SECONDS;
 
+    /** v0.49.41 (plan 127) — how long after paying a buyer who had no Stage 1 may finish it and still get the form's key. */
+    const FIRST_ROAD_MINUTES = 60;
+
     /** v0.48.87 (plan 2k, G4 step 7) — what a browser whose key ended sees, on the page and at a refused save. Draft words on Matthew's sheet. */
     const ENDED_TITLE = "This browser's access has ended";
     const ENDED_TEXT  = 'Open the link in your purchase e-mail to carry on. Your answers are saved.';
@@ -254,10 +257,15 @@ class HDL_Stage1_Ticket {
 
         $external_ref = $request->get_param( 'external_ref' );
         $own          = $request->get_param( 'own' );
+        // v0.49.41 (plan 127) — a third kind: no pass, `first: true`, from a buyer who paid with no Stage 1 behind them.
+        $first = true === $request->get_param( 'first' ) && ( null === $own || '' === $own );
+        if ( $first ) {
+            $own = '';
+        }
         // v0.48.85 (plan 2k) — two kinds: the inbox pass, or a browser pass from the lead reply.
         $browser = HDLV2_Offer::is_browser_pass( $own );
         if ( ! is_string( $external_ref ) || ! preg_match( '/^[A-Za-z0-9_.:\-]{1,128}$/', $external_ref )
-             || ! is_string( $own ) || ( ! $browser && ! preg_match( '/^\d{10}\.[a-f0-9]{64}$/', $own ) ) ) {
+             || ! is_string( $own ) || ( ! $first && ! $browser && ! preg_match( '/^\d{10}\.[a-f0-9]{64}$/', $own ) ) ) {
             return self::open_no( 'shape' );
         }
 
@@ -275,6 +283,9 @@ class HDL_Stage1_Ticket {
         if ( $user_id && hdlv2_is_staff_account( $user_id ) ) {
             return self::open_no( 'staff' );
         }
+        if ( $first ) {
+            return self::open_first( $ticket, $email, $user_id );
+        }
         if ( $browser ) {
             return self::open_browser( $own, $ticket, $email, $user_id );
         }
@@ -289,6 +300,61 @@ class HDL_Stage1_Ticket {
         }
         error_log( '[HDL full-report-open] yes invite=' . (int) $ticket->id );
         return rest_ensure_response( array( 'open' => true ) );
+    }
+
+    /**
+     * v0.49.41 (plan 127) — a buyer who paid with no Stage 1 behind them asks, with no pass, whether the nine
+     * questions open for them. Yes ({ open: false, start: true }) only for this payment's own pending ticket under
+     * 15 minutes old, and an address nobody holds anything under (address_is_new). Nothing is claimed, minted or
+     * signed in here; the answer is given once per ticket. The shop adds the address only after its own tab check.
+     */
+    private static function open_first( $ticket, $email, $user_id ) {
+        global $wpdb;
+        if ( ! get_option( 'hdlv2_ff_straight_in_result_page', false ) ) {
+            return self::open_no( 'flag_off' );
+        }
+        if ( $user_id ) {
+            return self::open_no( 'account' );
+        }
+        $fresh = $wpdb->get_var( $wpdb->prepare(
+            "SELECT 1 FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d AND source = 'full_report' AND status = 'pending' AND created_at >= NOW() - INTERVAL 15 MINUTE",
+            (int) $ticket->id
+        ) );
+        if ( ! $fresh ) {
+            return self::open_no( 'claim' );
+        }
+        if ( ! self::address_is_new( $email, (int) $ticket->id, 0 ) ) {
+            return self::open_no( 'known' );
+        }
+        $once = 'hdlv2_first_' . (int) $ticket->id;
+        if ( get_transient( $once ) ) {
+            return self::open_no( 'again' );
+        }
+        set_transient( $once, 1, HOUR_IN_SECONDS );
+        error_log( '[HDL full-report-open] start invite=' . (int) $ticket->id );
+        return rest_ensure_response( array( 'open' => false, 'start' => true ) );
+    }
+
+    /**
+     * v0.49.41 (plan 127) — nobody holds anything under this address except this payment's own ticket (and, with
+     * $lead_id, the lead this browser just saved): no account, no other ticket, no other lead of any practitioner.
+     * A form record needs an account, so no account means no form.
+     */
+    private static function address_is_new( $email, $ticket_id, $lead_id ) {
+        global $wpdb;
+        if ( email_exists( $email ) ) {
+            return false;
+        }
+        $mail = strtolower( $email );
+        $others_t = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->prefix}hdlv2_widget_invites WHERE LOWER(client_email) = %s AND id <> %d",
+            $mail, (int) $ticket_id
+        ) );
+        $others_l = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->prefix}hdlv2_widget_leads WHERE LOWER(visitor_email) = %s AND id <> %d",
+            $mail, (int) $lead_id
+        ) );
+        return 0 === $others_t && 0 === $others_l;
     }
 
     /**
@@ -315,6 +381,34 @@ class HDL_Stage1_Ticket {
         if ( ! HDLV2_Offer::browser_pass_ok( $own, $email, $practitioner_id, (int) $lead->id, HDLV2_Widget_Config::lead_digest( $lead ) ) ) {
             return self::open_no( 'pass' );
         }
+        // v0.49.41 (plan 127) — a buyer who paid first, then answered the nine questions in this browser: the lead is
+        // still pending and was saved after the ticket. Before the purchase confirms it, the address must still be
+        // nobody's but this ticket's and this lead's (no account, no other ticket, no other lead); else nothing is
+        // written. The first-time lock then allows 60 minutes instead of 15.
+        $minutes = 15;
+        if ( 'pending' === $lead->status ) {
+            $ticket_age = $wpdb->get_var( $wpdb->prepare(
+                "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) FROM {$wpdb->prefix}hdlv2_widget_invites WHERE id = %d",
+                (int) $ticket->id
+            ) );
+            $lead_age = strtotime( current_time( 'mysql' ) ) - strtotime( (string) $lead->created_at );
+            if ( null === $ticket_age || false === $ticket_age || $lead_age > (int) $ticket_age + 5 ) {
+                return self::open_no( 'lead' );
+            }
+            if ( ! get_option( 'hdlv2_full_report_auto_confirm', 1 ) ) {
+                return self::open_no( 'manual' );
+            }
+            if ( $user_id || ! self::address_is_new( $email, (int) $ticket->id, (int) $lead->id ) ) {
+                return self::open_no( 'known' );
+            }
+            HDLV2_Widget_Config::confirm_lead_for_purchase( $practitioner_id, $email, (int) $ticket->id );
+            $lead    = HDLV2_Widget_Config::newest_lead( $practitioner_id, $email );
+            $user_id = (int) email_exists( $email );
+            $minutes = self::FIRST_ROAD_MINUTES;
+            if ( ! $lead ) {
+                return self::open_no( 'lead' );
+            }
+        }
         if ( 'confirmed' !== $lead->status || (int) ( $lead->invite_id ?? 0 ) !== (int) $ticket->id ) {
             return self::open_no( 'lead' );
         }
@@ -332,7 +426,7 @@ class HDL_Stage1_Ticket {
             return self::open_no( 'form' );
         }
         // The claim first: a failed claim mints nothing, so a second ask never touches the first one's key.
-        if ( ! self::claim( (int) $ticket->id ) ) {
+        if ( ! self::claim( (int) $ticket->id, $minutes ) ) {
             return self::open_no( 'claim' );
         }
         $key  = self::browser_token();
@@ -453,10 +547,10 @@ class HDL_Stage1_Ticket {
      * ticket, and a ticket the e-mailed link already opened is no longer pending. created_at is the
      * database's own clock (DEFAULT CURRENT_TIMESTAMP), so NOW(); the end date is stored in UTC.
      */
-    private static function claim( $ticket_id ) {
+    private static function claim( $ticket_id, $minutes = 15 ) {
         global $wpdb;
         return 1 === (int) $wpdb->query( $wpdb->prepare(
-            "UPDATE {$wpdb->prefix}hdlv2_widget_invites SET status = 'opened', opened_at = %s WHERE id = %d AND source = 'full_report' AND status = 'pending' AND created_at >= NOW() - INTERVAL 15 MINUTE AND expires_at > UTC_TIMESTAMP()",
+            "UPDATE {$wpdb->prefix}hdlv2_widget_invites SET status = 'opened', opened_at = %s WHERE id = %d AND source = 'full_report' AND status = 'pending' AND created_at >= NOW() - INTERVAL " . (int) $minutes . " MINUTE AND expires_at > UTC_TIMESTAMP()",
             current_time( 'mysql' ),
             (int) $ticket_id
         ) );

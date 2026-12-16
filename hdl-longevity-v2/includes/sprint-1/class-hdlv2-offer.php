@@ -31,9 +31,14 @@ class HDLV2_Offer {
     /** v0.49.37 (plan 118) — absent = off = today's result page, answer and letter. */
     const EMAIL_ONLY_FLAG = 'hdlv2_ff_stage1_email_only';
 
-    /** How long the inbox pass in a results e-mail works. Gate row F17 (secure default, 2026-11-19): 24 hours, so a
-     *  forwarded e-mail stops opening the form the next day. Was 3 days (v0.48.81). */
-    const INBOX_PASS_HOURS = 24;
+    /** v0.49.41 (plan 127) — absent = off = the letter's buy buttons go straight to Stripe (plan 118). On: they pass
+     *  the shop's /full-report first, which sets the two marks the jump to the form needs. */
+    const LETTER_VIA_SHOP_FLAG = 'hdlv2_ff_letter_via_shop';
+
+    /** How long the inbox pass in a results e-mail works. 24 hours from gate row F17 (2026-11-19); 30 days from plan 127
+     *  (2026-12-16): a buyer who pays two days after the letter must not be stranded. The pass still opens nothing
+     *  without a fresh payment for the same address, made by an account that did not exist before it. */
+    const INBOX_PASS_HOURS = 720;
 
     /** v0.48.85 (plan 2k) — how long the browser pass from the lead reply works (Stripe and back fits well inside). */
     const BROWSER_PASS_MINUTES = 60;
@@ -295,12 +300,24 @@ class HDLV2_Offer {
      * v0.49.37 (plan 118) — the five payload keys of the e-mail-only letter. Strings only (Make's type cache).
      * The links go straight to Stripe with the reader's e-mail locked; the Timeline's prices come from the settings.
      */
-    public static function email_only_keys( $email ) {
-        $o = self::get();
+    public static function email_only_keys( $email, $practitioner_id = 0 ) {
+        $o       = self::get();
+        $buy     = self::locked_link( $o['buy_url'], $email );
+        $buy_tl  = self::locked_link( $o['buy_timeline_url'], $email );
+        // v0.49.41 (plan 127) — with the switch on, both buttons pass the shop's page first, with the same address and
+        // inbox pass as the film link (personal()). Without a pass in the link (no good address or practitioner, or the
+        // straight-to-form switch off) the page could not open the form: then today's Stripe links stay.
+        if ( get_option( self::LETTER_VIA_SHOP_FLAG, false ) && '' !== $buy && '' !== $buy_tl ) {
+            $base = self::personal( $email, '', $practitioner_id )['offer_url'];
+            if ( false !== strpos( $base, '&own=' ) && preg_match( '#^https://#i', $base ) ) {
+                $buy    = $base . '&buy=report';
+                $buy_tl = $base . '&buy=both';
+            }
+        }
         return array(
             'email_only'             => '1',
-            'offer_buy_url'          => self::locked_link( $o['buy_url'], $email ),
-            'offer_buy_timeline_url' => self::locked_link( $o['buy_timeline_url'], $email ),
+            'offer_buy_url'          => $buy,
+            'offer_buy_timeline_url' => $buy_tl,
             'offer_timeline_today'   => self::money( $o['timeline_upgrade_price'], $o ),
             'offer_timeline_list'    => self::money( $o['timeline_alone_price'], $o ),
         );
