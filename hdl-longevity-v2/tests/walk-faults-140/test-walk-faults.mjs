@@ -45,9 +45,13 @@ async function load(resp) {
   vm.runInNewContext(ini + ';init()', sb); await new Promise((r) => setTimeout(r, 10)); return { root, calls };
 }
 const bad = (s) => ({ ok: false, status: s, json: async () => ({ code: 'x' }) });
-for (const s of [401, 404, 500]) {
+for (const s of [401, 404, 410]) {
   const r = await load(bad(s));
   ok(r.calls.length === 0 && r.root.innerHTML.includes('We could not find this check-in. Please use the link in your most recent e-mail.'), 'B3 ' + s + ': sentence, no form');
+}
+for (const s of [429, 500, 503]) {
+  const r = await load(bad(s));
+  ok(r.calls.length === 0 && r.root.innerHTML.includes('Connection error. Please try again.') && !r.root.innerHTML.includes('could not find'), 'B3 ' + s + ': connection-error sentence, no form');
 }
 const g = await load({ ok: true, status: 200, json: async () => ({ week_number: 2 }) });
 ok(g.calls.join() === 'input', 'B3 good answer draws the form as before');

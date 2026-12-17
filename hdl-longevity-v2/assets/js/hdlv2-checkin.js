@@ -44,7 +44,12 @@
     // real content replaces it in place.
     root.innerHTML = HDLV2Loading.skeleton('checkin');
     fetch(CFG.api_base + '/load?token=' + encodeURIComponent(token), { headers: { 'X-WP-Nonce': CFG.nonce } })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        // 401/404/410 = the link is wrong or ended; any other answer is a fault, handled as a connection error.
+        if (r.status === 401 || r.status === 404 || r.status === 410) return null;
+        throw new Error('status ' + r.status);
+      })
       .then(function (data) {
         if (!data) {
           root.innerHTML = '<div class="hdlv2-card"><p style="padding:24px;">We could not find this check-in. Please use the link in your most recent e-mail.</p></div>';
