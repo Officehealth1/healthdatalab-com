@@ -67,6 +67,13 @@ window.HDLAudioComponent = (function () {
       '.hdlv2-ac-review-label { font-size:13px; font-weight:600; color:#3d8da0; margin:0 0 8px; display:block; }',
       '.hdlv2-ac-consent { font-size:11px; color:#888; margin-top:8px; font-style:italic; }',
       '.hdlv2-ac-error { color:#dc2626; font-size:13px; margin-top:8px; }',
+      // v0.49.42 (plan 126) — the frame owns the border; the buttons sit in their own row under the words, never over them.
+      '.hdlv2-ac-frame { border:1px solid #e4e6ea; border-radius:8px; background:#f8f9fb; overflow:hidden; }',
+      '.hdlv2-ac-frame:focus-within { border-color:#3d8da0; }',
+      '.hdlv2-ac-frame .hdlv2-ac-text { border:0; border-radius:0; background:transparent; display:block; }',
+      '.hdlv2-ac-tools { display:flex; gap:8px; align-items:center; padding:6px 8px; }',
+      '.hdlv2-ac-tools .hdlv2-ac-icon-btn { width:44px; height:44px; border-radius:50%; border:1px solid #e4e6ea; background:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; transition:all 0.15s; }',
+      '.hdlv2-ac-tools .hdlv2-ac-icon-btn:focus-visible { outline:2px solid #3d8da0; outline-offset:2px; }',
       '.hdlv2-ac-icon-btn:hover { border-color:#3d8da0; background:rgba(61,141,160,0.06); }',
       '.hdlv2-ac-icon-btn:hover svg { stroke:#3d8da0; }',
       '.hdlv2-ac-icon-btn.recording { border-color:#dc2626; background:#fef2f2; animation:hdlv2-pulse 1s infinite; }',
@@ -322,14 +329,14 @@ window.HDLAudioComponent = (function () {
     }
     var self = this;
     var html = '<div class="hdlv2-ac">'
-      + '<div style="position:relative;">'
-      + '<textarea class="hdlv2-ac-text" style="padding-bottom:44px;" placeholder="Type your thoughts here..."></textarea>'
-      + '<div style="position:absolute;bottom:8px;left:8px;display:flex;gap:4px;align-items:center;z-index:2;">'
-      + '<button type="button" class="hdlv2-ac-icon-btn" data-action="record" title="Record audio" style="width:32px;height:32px;border-radius:50%;border:1px solid #e4e6ea;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">'
-      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>'
+      + '<div class="hdlv2-ac-frame">'
+      + '<textarea class="hdlv2-ac-text" placeholder="Type your thoughts here..."></textarea>'
+      + '<div class="hdlv2-ac-tools">'
+      + '<button type="button" class="hdlv2-ac-icon-btn" data-action="record" title="Record audio" aria-label="Record audio">'
+      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>'
       + '</button>'
-      + '<button type="button" class="hdlv2-ac-icon-btn" data-action="upload" title="Upload audio file" style="width:32px;height:32px;border-radius:50%;border:1px solid #e4e6ea;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">'
-      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>'
+      + '<button type="button" class="hdlv2-ac-icon-btn" data-action="upload" title="Upload an audio file" aria-label="Upload an audio file">'
+      + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>'
       + '</button>'
       + '</div>'
       + '</div>'
@@ -1234,6 +1241,8 @@ window.HDLAudioComponent = (function () {
     }
 
     var self = this;
+    // Plan 108 F1 — keep the words: showError() puts them back if the summary fails.
+    this._savedTextDuringAsync = text;
     this.showProcessing('Extracting key themes...');
 
     var payload = {
@@ -1258,6 +1267,7 @@ window.HDLAudioComponent = (function () {
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.success && data.summary) {
+          self._savedTextDuringAsync = null;
           self.currentSummary = data.summary;
           self.renderSummary(data.summary);
         } else {
@@ -1531,6 +1541,7 @@ window.HDLAudioComponent = (function () {
       return;
     }
 
+    this._savedTextDuringAsync = this.rawTranscript; // Plan 108 F1 — as in submitText()
     this.showProcessing('Extracting themes with AI...');
 
     var payload = {
@@ -1551,6 +1562,7 @@ window.HDLAudioComponent = (function () {
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.success && data.summary) {
+          self._savedTextDuringAsync = null;
           self.currentSummary = data.summary;
           self.renderSummary(data.summary);
         } else {
