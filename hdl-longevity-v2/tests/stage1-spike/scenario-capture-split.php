@@ -25,6 +25,14 @@ class LeadWpdb extends FakeWpdb {
         }
         return parent::get_var( $sql );
     }
+    // plan 138: the update branch reads the old answers and the old sent stamp in one row
+    public function get_row( $sql, $output = 'OBJECT' ) {
+        if ( false !== strpos( $sql, 'SELECT stage1_data, stage1_fired_at' ) ) {
+            $this->queries[] = $sql;
+            return $this->lead ? (object) array( 'stage1_data' => $this->lead->stage1_data, 'stage1_fired_at' => $this->lead->stage1_fired_at ?? null ) : null;
+        }
+        return parent::get_row( $sql );
+    }
     private function bad( $data ) {
         return $this->missing_cols && ( array_key_exists( 'visitor_phone', $data ) || array_key_exists( 'stage1_fired_at', $data ) );
     }
