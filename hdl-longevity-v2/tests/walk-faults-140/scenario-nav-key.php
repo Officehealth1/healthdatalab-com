@@ -1,0 +1,28 @@
+<?php
+/**
+ * Plan 140 B4: a buyer's form key opened where another client is signed in shows none of that client's menu.
+ *   php tests/walk-faults-140/scenario-nav-key.php
+ */
+require dirname( __DIR__ ) . '/dashboard-products/stubs.php';
+function wp_unslash( $x ) { return $x; }
+class HDL_Stage1_Ticket {
+    public static function browser_row( $t ) { return 'live' === $t ? (object) array( 'client_user_id' => 802 ) : null; }
+}
+require_once dirname( __DIR__, 2 ) . '/includes/sprint-4/class-hdlv2-client-dashboard.php';
+$GLOBALS['users'][801] = array( 'a@stby.test', 'A', array( 'um_client' ) );
+$GLOBALS['users'][802] = array( 'b@stby.test', 'B', array( 'um_client' ) );
+$wpdb = fresh();
+function menu_count( $uid, $token ) {
+    $GLOBALS['current_user'] = $uid;
+    $_GET = null === $token ? array() : array( 'token' => $token );
+    return count( HDLV2_Client_Dashboard::get_instance()->filter_client_nav( array(
+        (object) array( 'url' => 'https://stby.test/clients/', 'title' => 'Dashboard' ),
+        (object) array( 'url' => 'https://stby.test/account/', 'title' => 'My Profile' ),
+    ), null ) );
+}
+check( 'B4.1 A signed in, B\'s key: no items', 0 === menu_count( 801, 'live' ) );
+check( 'B4.2 A signed in, A\'s own form (a row token, not a key): menu as today', 2 === menu_count( 801, str_repeat( 'a', 64 ) ) );
+check( 'B4.3 the key\'s own person signed in: menu as today', 2 === menu_count( 802, 'live' ) );
+check( 'B4.4 signed in, no token: menu as today', 2 === menu_count( 801, null ) );
+check( 'B4.5 nobody signed in: untouched', 2 === menu_count( 0, 'live' ) );
+done();

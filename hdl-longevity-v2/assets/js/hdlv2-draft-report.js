@@ -128,7 +128,8 @@
         var data = r.body;
 
         if (data.status === 'incomplete') {
-          renderError('One more step to go', data.message || 'Complete your full assessment to see your ' + rn('paid', 'Full Report') + '.');
+          renderError('One more step to go', data.message || 'Complete your full assessment to see your ' + rn('paid', 'Full Report') + '.',
+            { href: '/assessment/?token=' + encodeURIComponent(token), label: 'Continue my form' });
           return;
         }
 
@@ -211,13 +212,14 @@
   }
 
   // ── States ──
-  function renderError(title, body) {
+  function renderError(title, body, action) {
     // v0.37.0 — tear down the progress controller before the DOM swap.
     if (progressCtl) { progressCtl.cancel(); progressCtl = null; }
     ROOT.innerHTML =
       '<div class="hdlv2-dr-error" data-hdlv2-state="error">' +
       '<h3>' + escape(title) + '</h3>' +
       '<p>' + escape(body) + '</p>' +
+      (action ? '<a class="hdlv2-dr-error-btn" href="' + escape(action.href) + '">' + escape(action.label) + '</a>' : '') +
       '</div>';
   }
 

@@ -209,12 +209,21 @@ class HDLV2_Client_Dashboard {
         return $cache[ $user_id ] = false;
     }
 
+    /** A form opened by a buyer's key while someone else is signed in here: the menu would be theirs. */
+    private function form_key_belongs_to_another() {
+        $key = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
+        if ( '' === $key || ! class_exists( 'HDL_Stage1_Ticket' ) ) return false;
+        $row = HDL_Stage1_Ticket::browser_row( $key );
+        return $row && (int) $row->client_user_id !== get_current_user_id();
+    }
+
     /**
      * Repoint / prune the client header menu (WP menu 66) for V2 clients.
      * Matched by URL path so it survives menu-id changes between STBY ↔ LIVE.
      */
     public function filter_client_nav( $items, $args ) {
         if ( is_admin() || ! is_user_logged_in() || empty( $items ) ) return $items;
+        if ( $this->form_key_belongs_to_another() ) return array();
         if ( ! $this->is_v2_client( get_current_user_id() ) ) {
             // v0.48.36 — one door: every signed-in client's Dashboard item opens /my-dashboard/,
             // not only V2-stamped ones (a client on /clients/ is bounced there anyway).
