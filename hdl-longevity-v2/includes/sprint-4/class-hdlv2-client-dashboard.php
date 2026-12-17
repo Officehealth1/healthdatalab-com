@@ -223,7 +223,13 @@ class HDLV2_Client_Dashboard {
      */
     public function filter_client_nav( $items, $args ) {
         if ( is_admin() || ! is_user_logged_in() || empty( $items ) ) return $items;
-        if ( $this->form_key_belongs_to_another() ) return array();
+        if ( $this->form_key_belongs_to_another() ) {
+            // One neutral Home item: an empty menu would make the theme list every page instead.
+            $home = clone reset( $items );
+            $home->title = 'Home'; $home->url = home_url( '/' ); $home->menu_item_parent = 0;
+            $home->classes = array( 'menu-item' ); $home->current = false;
+            return array( $home );
+        }
         if ( ! $this->is_v2_client( get_current_user_id() ) ) {
             // v0.48.36 — one door: every signed-in client's Dashboard item opens /my-dashboard/,
             // not only V2-stamped ones (a client on /clients/ is bounced there anyway).
