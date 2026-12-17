@@ -46,7 +46,8 @@ class HDLV2_Rate_Limit_Middleware {
      * Resolve the magic-link token from the request, if any.
      */
     public static function get_token( $request ) {
-        $tok = $request->get_header( 'x_hdlv2_token' );
+        // The header is identity only where its one reader is (the timeline's links); elsewhere the value the handlers read.
+        $tok = 0 === strpos( self::route_of( $request ), '/hdl-v2/v1/timeline/links' ) ? $request->get_header( 'x_hdlv2_token' ) : null;
         if ( ! $tok ) $tok = $request->get_param( 'token' );
         if ( ! $tok && ! empty( $_GET['token'] ) ) $tok = $_GET['token'];
         if ( ! $tok ) return null;

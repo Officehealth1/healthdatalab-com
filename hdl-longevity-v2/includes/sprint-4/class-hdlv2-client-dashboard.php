@@ -213,8 +213,13 @@ class HDLV2_Client_Dashboard {
     private function form_key_belongs_to_another() {
         $key = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
         if ( '' === $key || ! class_exists( 'HDL_Stage1_Ticket' ) ) return false;
-        $row = HDL_Stage1_Ticket::browser_row( $key );
-        return $row && (int) $row->client_user_id !== get_current_user_id();
+        static $seen = array(); // once per request: a page prints several menus
+        $id = get_current_user_id() . '|' . $key;
+        if ( ! isset( $seen[ $id ] ) ) {
+            $row         = HDL_Stage1_Ticket::browser_row( $key );
+            $seen[ $id ] = $row && (int) $row->client_user_id !== get_current_user_id();
+        }
+        return $seen[ $id ];
     }
 
     /**

@@ -137,6 +137,12 @@ check( 'E.6 over the limit: no AI call, nothing written', ! ad_paid() && ! $w->w
 check( 'E.6 at the limit → goes on', ad_reached( $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 40000 ) ) ) );
 $r = $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 39990 ), array( 'previous_summary' => str_repeat( 'b', 100 ) ) );
 check( 'E.6 "Add more": the earlier summary counts → 413', 'too_long' === ad_code( $r ) );
+$r = $ext( $tok['finn'], 'weekly_checkin', 'short words', array( 'previous_summary' => array( 'x', 'y' ) ) );
+check( 'E.6 an array as the earlier summary is treated as none: goes on', ad_reached( $r ) );
+$r = $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 20000 ), array( 'previous_summary' => str_repeat( 'b', 20001 ) ) );
+check( 'E.6 text and earlier summary together over the limit → 413', 'too_long' === ad_code( $r ) );
+$r = $ext( $tok['finn'], 'weekly_checkin', str_repeat( 'a', 20000 ), array( 'previous_summary' => str_repeat( 'b', 20000 ) ) );
+check( 'E.6 together exactly the limit → goes on', ad_reached( $r ) );
 $GLOBALS['current_user'] = 3;
 check( 'E.6 the practitioner signed in, same long text → goes on as today', ad_reached( $ext( null, 'weekly_checkin', str_repeat( 'a', 40001 ) ) ) );
 $GLOBALS['current_user'] = 0;

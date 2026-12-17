@@ -6,7 +6,8 @@
 require dirname( __DIR__ ) . '/dashboard-products/stubs.php';
 function wp_unslash( $x ) { return $x; }
 class HDL_Stage1_Ticket {
-    public static function browser_row( $t ) { return 'live' === $t ? (object) array( 'client_user_id' => 802 ) : null; }
+    public static $calls = 0;
+    public static function browser_row( $t ) { self::$calls++; return in_array( $t, array( 'live', 'live2' ), true ) ? (object) array( 'client_user_id' => 802 ) : null; }
 }
 require_once dirname( __DIR__, 2 ) . '/includes/sprint-4/class-hdlv2-client-dashboard.php';
 $GLOBALS['users'][801] = array( 'a@stby.test', 'A', array( 'um_client' ) );
@@ -31,4 +32,8 @@ check( 'B4.2 A signed in, A\'s own form (a row token, not a key): menu as today'
 check( 'B4.3 the key\'s own person signed in: menu as today', 2 === menu_count( 802, 'live' ) );
 check( 'B4.4 signed in, no token: menu as today', 2 === menu_count( 801, null ) );
 check( 'B4.5 nobody signed in: untouched', 2 === menu_count( 0, 'live' ) );
+HDL_Stage1_Ticket::$calls = 0;
+$GLOBALS['current_user'] = 801; $_GET = array( 'token' => 'live2' );
+for ( $i = 0; $i < 3; $i++ ) HDLV2_Client_Dashboard::get_instance()->filter_client_nav( array( (object) array( 'url' => 'https://stby.test/clients/', 'title' => 'Dashboard' ) ), null );
+check( 'B4.6 three menus on one page ask the key once', 1 === HDL_Stage1_Ticket::$calls, 'calls=' . HDL_Stage1_Ticket::$calls );
 done();
