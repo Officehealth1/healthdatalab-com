@@ -15,6 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class HDLV2_Widget_Config {
 
+    /** Seconds after a Stage 1 letter before the same check, sent again, sends it again (plan 138; long enough that a double press or a retry never does). */
+    const REPEAT_LETTER_AFTER = 600;
+
     /**
      * Register all hooks for widget config + invites.
      */
@@ -941,8 +944,13 @@ class HDLV2_Widget_Config {
             $update_row['created_at'] = current_time( 'mysql' );
             // v0.48.16 — new answers send a new Stage 1 PDF (the drain picks
             // the row up again); the same answers posted twice do not.
-            $old_answers = json_decode( (string) $wpdb->get_var( $wpdb->prepare( "SELECT stage1_data FROM $table WHERE id = %d", $existing_id ) ), true );
-            if ( self::stage1_answers( $old_answers ) !== self::stage1_answers( $args['stage1_data'] ?? array() ) ) {
+            // Plan 138 — the same answers again, once the first letter is REPEAT_LETTER_AFTER old, send it again:
+            // the page says "check your e-mail", so the person must get one. Both times are on the site clock.
+            $old = $wpdb->get_row( $wpdb->prepare( "SELECT stage1_data, stage1_fired_at FROM $table WHERE id = %d", $existing_id ) );
+            $old_answers = json_decode( (string) ( $old->stage1_data ?? '' ), true );
+            $sent_ago    = ! empty( $old->stage1_fired_at ) ? strtotime( current_time( 'mysql' ) . ' UTC' ) - strtotime( $old->stage1_fired_at . ' UTC' ) : null;
+            if ( self::stage1_answers( $old_answers ) !== self::stage1_answers( $args['stage1_data'] ?? array() )
+                || ( null !== $sent_ago && $sent_ago >= self::REPEAT_LETTER_AFTER ) ) {
                 $update_row['stage1_fired_at'] = null;
             }
             $ok = $wpdb->update( $table, $update_row, array( 'id' => $existing_id ) );
