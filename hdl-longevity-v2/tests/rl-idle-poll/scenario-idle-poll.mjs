@@ -120,6 +120,7 @@ function makeEnv() {
     'injectStyles', 'mountActionQueueShell', 'mountIrisCard', 'bindDeleteV2Client',
     'enhanceMatchedRows', 'appendV2OnlyRows', 'defaultSortByLatestActivity',
     'decorateActionIcons', 'bindResendLink', 'bindProgressOpen', 'bindMessageIntegration',
+    'markQueueLoadFailed', // plan 87 F2: init's failed-first-answer line
     code + '\nreturn { startPolling: startPolling, stopPolling: stopPolling, pollVersion: pollVersion, pollNow: pollNow, init: init };'
   );
   const noop = function () {};
@@ -128,7 +129,7 @@ function makeEnv() {
     fetchV2ClientsStub, fetchPendingLeadsStub,
     function () { env.reconcileCalls++; }, function () { env.renderQueueCalls++; },
     noop, noop, noop, noop, noop,
-    noop, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop
+    noop, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop, noop
   );
   return env;
 }

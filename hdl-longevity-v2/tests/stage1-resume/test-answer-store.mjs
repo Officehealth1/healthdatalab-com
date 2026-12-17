@@ -211,7 +211,7 @@ const finish = (apiUrl, withEvent = true) => {
     answers: Object.assign({}, NINE, { _name: 'Test Person', _email: 'person@example.test', _phone: '+44 7700 900000', _safety: { symptoms: ['chest'] } }),
     el: { dispatchEvent: (e) => { seen.events.push(e); } } };
   if (withEvent) ctx.CustomEvent = function (type, init) { this.type = type; this.bubbles = !!(init && init.bubbles); this.detail = init && init.detail; };
-  vm.runInNewContext(tellSrc + '\n' + finishedSrc + '\nfinished();', ctx);
+  vm.runInNewContext(tellSrc + '\n' + finishedSrc + '\nfinished();', ctx); // plan 127: finished(data), called with none here
   return seen;
 };
 t('8.1 the kept answers are wiped and the page is told once, on the widget\u2019s own element (no bubbling)', () => {
@@ -226,7 +226,7 @@ t('8.3 no API (the practitioner’s preview): wiped, no signal', () => { const s
 t('8.4 a browser without CustomEvent: wiped, no signal, no error', () => { const s = finish('https://site.test/x', false); return s.drops === 1 && s.events.length === 0; });
 t('8.5 the wipe and the signal do not ask the switch', () => finishedSrc && !/cfg\.resume/.test(finishedSrc));
 t('8.6 saved( and held( both call it, first thing', () =>
-  /\n      function saved\(data\) \{\n        finished\(\);/.test(js) && /\n      function held\(\) \{\n        finished\(\);/.test(js) && count('finished();') === 2);
+  /\n      function saved\(data\) \{\n        finished\(data\);/.test(js) && /\n      function held\(\) \{\n        finished\(\);/.test(js) && count('finished();') === 1 && count('finished(data);') === 1);
 
 console.log('── 9. the choice screen (F12) ──');
 // v0.48.91 (plan 7, Push B) — the 2f box under a question becomes a screen of its own, before any question.

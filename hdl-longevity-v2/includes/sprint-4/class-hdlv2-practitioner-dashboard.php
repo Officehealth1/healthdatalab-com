@@ -28,6 +28,29 @@ class HDLV2_Practitioner_Dashboard {
 
     private static $instance = null;
 
+    /** v0.49.24 (plan 82) — the client's record in the client's order and the practitioner's words; absent = off. */
+    const FLAG_RECORD_JOURNEY = 'hdlv2_ff_record_journey';
+
+    public static function record_journey_on() {
+        return (bool) get_option( self::FLAG_RECORD_JOURNEY, false );
+    }
+
+    /** Plan 100 — the client page in the new layout; absent, empty or 0 = today's page. */
+    const FLAG_DASHBOARD_LAYOUT = 'hdlv2_ff_dashboard_layout';
+
+    /** The new layout draws plan 82's six steps, so it needs hdlv2_ff_record_journey on as well. */
+    public static function dashboard_layout_on() {
+        return '1' === (string) get_option( self::FLAG_DASHBOARD_LAYOUT, '' ) && self::record_journey_on();
+    }
+
+    /**
+     * Plan 100 — red flags hidden from the practitioner. The same option, read the same way, also hides them on
+     * the consultation page (HDLV2_Live_Listen), so one setting covers both pages.
+     */
+    public static function redflags_hidden() {
+        return '1' === (string) get_option( 'hdlv2_ff_practitioner_redflags_hidden', '' );
+    }
+
     public static function get_instance() {
         if ( null === self::$instance ) self::$instance = new self();
         return self::$instance;
@@ -189,6 +212,14 @@ class HDLV2_Practitioner_Dashboard {
         // Skeleton CSS for the detail tabs + flight-notes button, enqueued
         // directly so it never depends on which page registered hdlv2-flight-plan first.
         wp_enqueue_style( 'hdlv2-loading-css' );
+        // Plan 87 — Inter + Poppins web fonts, loaded the way the consultation page loads them (same handle, so a
+        // page with both gets one copy). DESIGN.md: Poppins for headings and large numbers, Inter for the rest.
+        wp_enqueue_style(
+            'hdlv2-draft-fonts',
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap',
+            array(),
+            null
+        );
         // v0.48.36 — the client's product tiles at the top of their panel (the tiles' own small
         // stylesheet, not the whole client dashboard one).
         $products_on = class_exists( 'HDLV2_Products' ) && HDLV2_Products::enabled();
@@ -197,7 +228,6 @@ class HDLV2_Practitioner_Dashboard {
         }
 
         $consultation_slug = apply_filters( 'hdlv2_consultation_slug', 'consultation' );
-        $flight_plan_slug  = apply_filters( 'hdlv2_flight_plan_slug', 'my-flight-plan' );
 
         // Iridology add-on (IrisMapper) — entitlement booleans for the enhancer.
         // One cached (5-min), fail-closed HTTP call per render, ONLY when the
@@ -229,14 +259,8 @@ class HDLV2_Practitioner_Dashboard {
         wp_localize_script( 'hdlv2-client-list-enhance', 'hdlv2_client_enhance', HDLV2_Report_Names::config( array(
             'api_base'         => rest_url( 'hdl-v2/v1' ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
-            // v0.41.14 — separate nonce for the V1 wp_ajax_health_tracker_delete_client
-            // endpoint, which expects health_tracker_nonce (not wp_rest). Lets the V2
-            // splicer's delete-client button reuse V1's battle-tested soft-delete handler
-            // without duplicating backend logic. Endpoint URL is admin-ajax.php.
-            'delete_nonce'     => wp_create_nonce( 'health_tracker_nonce' ),
-            'ajax_url'         => admin_url( 'admin-ajax.php' ),
+            // Plan 87 — delete_nonce, ajax_url and flight_plan_url went: no script reads them.
             'consultation_url' => home_url( '/' . trim( $consultation_slug, '/' ) . '/' ),
-            'flight_plan_url'  => home_url( '/' . trim( $flight_plan_slug, '/' ) . '/' ),
             // W11 (v0.41.32) — automation-tier UI gate. JS reads this and
             // skips ALL new code paths (badge injection, filter chips, the
             // self-reported Consultation tab) when false. With flag off the
@@ -245,6 +269,14 @@ class HDLV2_Practitioner_Dashboard {
             'redflag_scan_enabled'       => (bool) get_option( 'hdlv2_ff_redflag_scan', false ),
             'stalled_filter_enabled'     => (bool) get_option( 'hdlv2_ff_stalled_filter', false ),
             'products_enabled'           => $products_on,
+            // v0.49.24 (plan 82) — the record's tabs and the lead's words (hdlv2_ff_record_journey).
+            'record_journey'             => self::record_journey_on(),
+            // Plan 100 — the new layout (hdlv2_ff_dashboard_layout) and the red-flag hide switch.
+            'dashboard_layout'           => self::dashboard_layout_on(),
+            'redflags_hidden'            => self::redflags_hidden(),
+            // v0.49.24 (plan 82, Story 6) — the site's clock in minutes from UTC, for times the server writes
+            // with no zone (current_time( 'mysql' )).
+            'site_utc_offset_min'        => (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 ),
             'automation_hold_for_review' => (bool) get_option( 'hdlv2_automation_hold_for_review', false ),
             // Iridology add-on (IrisMapper) — Rule-0 booleans. No email here.
             'iris_feature_enabled'       => $iris_on,
@@ -423,6 +455,32 @@ class HDLV2_Practitioner_Dashboard {
 
         } // end if ( ! $has_clients ) — hero + paths
 
+        $help  = '<div class="hdlv2-pdt-help">';
+        $help .= '<span>New to the platform? <strong>Open the ' . self::guide_words() . '</strong> &mdash; covers the widget, invites, and your first consultation.</span>';
+        $help .= '<a href="' . esc_url( $help_url ) . '" target="_blank" rel="noopener noreferrer">Read guide &rarr;</a>';
+        $help .= '</div>';
+
+        // Plan 100, Story 12 — in the new layout the foot is one line that opens on a press, and its steps say
+        // what happens today: one form, no stage the practitioner releases.
+        // Plan 106 R1: the same fold for a practitioner with no client, after their "Customize your widget" box;
+        // the older heading and four steps are drawn only with the layout off.
+        $layout = self::dashboard_layout_on();
+        $fold   = '';
+        if ( $layout ) {
+            $paid = HDLV2_Report_Names::say( 'paid', 'Full Report' );
+            $fold .= '<details class="hdlv2-pdt-unfold"><summary>How the assessment unfolds <span class="hdlv2-pdt-summary-sub">&middot; and the ' . self::guide_words() . '</span></summary>';
+            $fold .= '<ul class="hdlv2-pdt-steps">';
+            $fold .= '<li><strong>Stage 1 &middot; Quick insight</strong>9 questions, about two minutes. Pace-of-ageing gauge sent by email.</li>';
+            $fold .= '<li><strong>' . $paid . ' &middot; one form</strong>The client picks what matters to them, then 21 measurements in 5 sections. Writes the ' . $paid . ' by itself, for your review.</li>';
+            $fold .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
+            $fold .= '</ul>' . $help . '</details>';
+        }
+        if ( $has_clients && $layout ) {
+            return $t . $fold . '</section>';
+        }
+
+        if ( ! $layout ) {
+
         // ── Always visible: 4 steps reference grid ──
         // v0.35.3 (Quim 2026-05-07) — switched <ol> to <ul> because some
         // host themes (Divi, UM) override `list-style:none` with higher
@@ -439,6 +497,7 @@ class HDLV2_Practitioner_Dashboard {
         $t .= '<li><strong>' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' &middot; form</strong>21 measurements, 5 sections. Writes the ' . HDLV2_Report_Names::say( 'paid', 'Full Report' ) . ' by itself, for your review.</li>';
         $t .= '<li><strong>Consultation &middot; ' . HDLV2_Report_Names::say( 'consultation', 'Trajectory Plan' ) . '</strong>You edit, add notes, finalise. PDF + Flight Plan delivered to the client.</li>';
         $t .= '</ul>';
+        } // end if ( ! $layout ) — 4 steps grid
 
         // ── Customize collapsible — empty state only ──
         if ( ! $has_clients ) {
@@ -461,11 +520,8 @@ class HDLV2_Practitioner_Dashboard {
 
         } // end if ( ! $has_clients ) — customize collapsible
 
-        // ── Always visible: Help footer ──
-        $t .= '<div class="hdlv2-pdt-help">';
-        $t .= '<span>New to the platform? <strong>Open the 5-minute getting-started guide</strong> &mdash; covers the widget, invites, and your first consultation.</span>';
-        $t .= '<a href="' . esc_url( $help_url ) . '" target="_blank" rel="noopener noreferrer">Read guide &rarr;</a>';
-        $t .= '</div>';
+        // ── Always visible: Help footer (in the new layout, inside the fold) ──
+        $t .= $layout ? $fold : $help;
 
         $t .= '</section>';
 
@@ -476,5 +532,10 @@ class HDLV2_Practitioner_Dashboard {
         // matches what active practitioners see when clicking Client Tools.
 
         return $t;
+    }
+
+    /** The getting-started guide's name, said twice in the page foot (its line and, in plan 100's layout, the fold's title). */
+    private static function guide_words() {
+        return '5-minute getting-started guide';
     }
 }

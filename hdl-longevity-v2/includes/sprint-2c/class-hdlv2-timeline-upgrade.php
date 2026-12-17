@@ -160,9 +160,6 @@ class HDLV2_Timeline_Upgrade {
 
     /** A Stripe payment link with the buyer's address locked; '' unless the link is https. */
     private static function link( $url, $email ) {
-        if ( ! preg_match( '#^https://#i', (string) $url ) ) {
-            return '';
-        }
-        return is_email( $email ) ? add_query_arg( 'locked_prefilled_email', rawurlencode( $email ), $url ) : $url;
+        return HDLV2_Offer::locked_link( $url, $email ); // v0.49.37 (plan 118): one helper with the e-mail-only letter
     }
 }

@@ -131,6 +131,30 @@ export const EDITS = [
 `, String.raw`        +       ( awakenP3 ? '<p>' + escapeHtml(awakenP3) + '</p>' : '' )
 `],
   [String.raw`answers._email, !inviteToken)`, String.raw`answers._email, !inviteToken, cfg.resultWords)`],
+  // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the public free check's result goes by e-mail only: one road
+  // line, and the result's markup becomes the else side of one choice with the thank-you card
+  // (tests/stage1-email-only/test-email-only-card.mjs). Nothing else in renderResult moved.
+  [String.raw`
+      var offerHref = fastInvite ? '' : resultOfferHref(cfg.resultOffer, bandKey, answers._email);
+`, String.raw`
+      var offerHref = fastInvite ? '' : resultOfferHref(cfg.resultOffer, bandKey, answers._email);
+      // v0.49.37 (plan 118; hdlv2_ff_stage1_email_only) — the public free check: the result goes by e-mail only.
+      var emailOnly = !!(offerHref && !inviteToken && cfg.resultOffer.email_only);
+`],
+  [String.raw`        + '</style>'
+        + '<div class="hdlw-r' + ( cfg.resultStack`, String.raw`        + '</style>'
+        + ( emailOnly ? emailOnlyCardHtml(answers._name, answers._email, cfg.resultOffer.again_url, escapeHtml, id) : ''
+        + '<div class="hdlw-r' + ( cfg.resultStack`],
+  [String.raw`        + '</div>'; // close .hdlw-r wrapper`, String.raw`        + '</div>' ); // close .hdlw-r wrapper (plan 118: and the e-mail-only choice)`],
+  // v0.49.41 (plan 127) — the reply is handed to finished(), which tells the host page the lead reply's browser pass
+  // (tests/after-paying/test-widget-finished-pass.mjs). One word moved: saved(data) calls finished(data).
+  [String.raw`
+      function saved(data) {
+        finished();
+`, String.raw`
+      function saved(data) {
+        finished(data);
+`],
 ];
 
 /** The base renderResult with the 2c edits applied, or null when a piece is missing. */

@@ -33,6 +33,9 @@ class HDLV2_Audio_Service {
     // NOTE: also requires php.ini upload_max_filesize/post_max_size >= 60M.
     const MAX_FILE_SIZE = 60 * 1024 * 1024; // 60MB upload cap
 
+    // Plan 108: most text one client may send to the summary step (the joined text, "Add more" included).
+    const MAX_LINK_TEXT_CHARS = 40000;
+
     /** Claude model per context type.
      *  v0.46.24 — unified to Opus 4.8 (claude-opus-4-8) (was Sonnet 4.6). weekly_checkin was Haiku
      *  4.5 before the 2026-05-07 promotion; now Opus 4.8 like everything else.
@@ -167,10 +170,28 @@ class HDLV2_Audio_Service {
     }
 
     /**
+     * Plan 108 — a client's link read to its live form: 64 hex, mapped from a browser key when that class is
+     * loaded, form not deleted, link not expired. The row (id, client_user_id, practitioner_user_id) or null.
+     */
+    private function link_to_live_form( $token ) {
+        if ( ! is_string( $token ) || ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
+            return null;
+        }
+        if ( class_exists( 'HDL_Stage1_Ticket' ) ) {
+            $token = HDL_Stage1_Ticket::form_token( $token );
+        }
+        global $wpdb;
+        return $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, client_user_id, practitioner_user_id FROM {$wpdb->prefix}hdlv2_form_progress WHERE token = %s AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP()",
+            $token
+        ) ) ?: null;
+    }
+
+    /**
      * v0.49.02 (plan 14 fix A1, C13) — check-in sound sent by link asks the check-in door before anything
      * is stored, queued or paid: a client the access gate locks gets 403 `locked`; with the six-week switch,
      * a week whose check-in is confirmed gets 409 `checkin_sent`. null = go on. A practitioner, every other
-     * context and both switches absent: null, nothing read. (/audio/extract takes no link: see its callback.)
+     * context and both switches absent: null, nothing read. /audio/extract by link asks it too (plan 108).
      */
     private function checkin_door( $context, $token ) {
         $uid = get_current_user_id();
@@ -182,14 +203,7 @@ class HDLV2_Audio_Service {
         if ( ( ! $gate && ! $cycle ) || ! is_string( $token ) || ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
             return null; // a bad link is refused by check_audio_permission, as today
         }
-        if ( class_exists( 'HDL_Stage1_Ticket' ) ) {
-            $token = HDL_Stage1_Ticket::form_token( $token );
-        }
-        global $wpdb;
-        $row = $wpdb->get_row( $wpdb->prepare(
-            "SELECT id, client_user_id, practitioner_user_id FROM {$wpdb->prefix}hdlv2_form_progress WHERE token = %s AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP()",
-            $token
-        ) );
+        $row = $this->link_to_live_form( $token );
         if ( ! $row ) {
             return null;
         }
@@ -359,7 +373,7 @@ class HDLV2_Audio_Service {
         $params     = $request->get_json_params();
         $tok        = is_array( $params ) ? ( $params['token'] ?? '' ) : '';
         $idem_scope = $tok ? 'tok:' . substr( hash( 'sha256', (string) $tok ), 0, 16 ) : 'anon-' . get_current_user_id();
-        return HDLV2_Idempotency::wrap( $request, $idem_scope, function () use ( $request, $params ) {
+        return HDLV2_Idempotency::wrap( $request, $idem_scope, function () use ( $request, $params, $tok ) {
         $text         = sanitize_textarea_field( $params['text'] ?? '' );
         $context_type = sanitize_text_field( $params['context_type'] ?? '' );
 
@@ -378,27 +392,25 @@ class HDLV2_Audio_Service {
         }
 
         // v0.46.20 (F23) — bind the work to the caller before burning Claude.
-        // check_audio_permission() only proves the caller is a practitioner OR
-        // holds *a* valid token; it does not bind the token to the work. Resolve
-        // the token to its own (non-deleted) form_progress here and require EITHER
-        // a practitioner OR a token-bound progress. A token that no longer maps to
-        // a live progress (or no caller identity at all) is rejected, so an
-        // authenticated-but-unbound caller can't spend the AI budget on junk.
-        global $wpdb;
+        // check_audio_permission() only proves the caller is a practitioner OR holds *a* valid token; it
+        // does not bind the token to the work. A practitioner goes on as today. A client by link (plan 108:
+        // the check-in's summary step) may send only `weekly_checkin`, and the link must read to its own live
+        // form; then the check-in door is asked (locked 403, week already sent 409) and the text length is
+        // limited. Order: context, link, door, length, then the AI step; nothing is stored or paid before.
         $is_practitioner = ( ( $uid = (int) get_current_user_id() ) && HDLV2_Compatibility::is_practitioner( $uid ) );
         $progress        = null;
-        // Plan 14 fix A1 (2026-11-24): $tok is not in this callback's `use`, so this branch never runs and
-        // every caller by link gets the 403 below; no page script calls this route. Pinned by
-        // tests/access/scenario-audio-door.php E.1: hand it the link only together with checkin_door().
-        if ( $tok ) {
-            // v0.47.53 (B4) — expired tokens must not bind AI-burn work.
-            $progress = $wpdb->get_row( $wpdb->prepare(
-                "SELECT id, client_user_id FROM {$wpdb->prefix}hdlv2_form_progress WHERE token = %s AND deleted_at IS NULL AND token_expires_at > UTC_TIMESTAMP() LIMIT 1",
-                $tok
-            ) );
-        }
-        if ( ! $is_practitioner && ! $progress ) {
-            return new WP_Error( 'forbidden', 'You do not have access to this resource.', array( 'status' => 403 ) );
+        if ( ! $is_practitioner ) {
+            $progress = 'weekly_checkin' === $context_type ? $this->link_to_live_form( $tok ) : null;
+            if ( ! $progress ) {
+                return new WP_Error( 'forbidden', 'You do not have access to this resource.', array( 'status' => 403 ) );
+            }
+            $door = $this->checkin_door( $context_type, $tok );
+            if ( $door ) {
+                return $door;
+            }
+            if ( mb_strlen( $text, 'UTF-8' ) > self::MAX_LINK_TEXT_CHARS ) {
+                return new WP_Error( 'too_long', 'That is too long for one check-in. Please shorten it and try again.', array( 'status' => 413 ) );
+            }
         }
 
         // Build persistence metadata so the extraction survives in hdlv2_audio_extractions
@@ -420,7 +432,12 @@ class HDLV2_Audio_Service {
 
         $summary = $this->extract_summary( $text, $context_type, $meta );
         if ( is_wp_error( $summary ) ) {
-            return $summary;
+            if ( $is_practitioner ) {
+                return $summary;
+            }
+            // Plan 108 F2 — a client gets our own sentence, never the AI company's; the log keeps the cause.
+            error_log( '[HDLV2 Audio] summary failed by link: ' . $summary->get_error_code() );
+            return new WP_Error( 'summary_failed', "We couldn't make your summary just now. Your words are still here, so please try again.", array( 'status' => 502 ) );
         }
 
         return rest_ensure_response( array(

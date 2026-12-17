@@ -67,7 +67,7 @@ ok(/shouldHold\(res\.status, res\.body, !!inviteToken, holdUrl\)/.test(src) && /
 ok(/\.hdlw-r-notsaved, \.hdlw-r-held\{/.test(src), 'the held block reuses the not-saved style (no new colour)');
 ok(/data-prefill-name/.test(src) && /data-prefill-email/.test(src), 'prefill reads data-prefill-name / data-prefill-email');
 ok(/if \(cfg\.prefillName\) document\.getElementById\(id \+ '-name'\)\.value = cfg\.prefillName;/.test(src), 'prefill sets the name input value after renderContact');
-ok(/if \(cfg\.prefillEmail\) document\.getElementById\(id \+ '-email'\)\.value = cfg\.prefillEmail;/.test(src), 'prefill sets the email input value after renderContact');
+ok(/if \(cfg\.prefillEmail\) \{\n          var emailBox = document\.getElementById\(id \+ '-email'\);\n          emailBox\.value = cfg\.prefillEmail;/.test(src), 'prefill sets the email input value after renderContact (plan 127: through emailBox, which data-lock-email makes read-only)');
 const rc = src.slice(src.indexOf('function renderContact()'), src.indexOf("document.getElementById(id + '-submit').addEventListener('click'"));
 ok(/if \(!isInv\) \{\s*if \(cfg\.prefillName\)/.test(rc), 'prefill is skipped on an invite (locked fields untouched)');
 

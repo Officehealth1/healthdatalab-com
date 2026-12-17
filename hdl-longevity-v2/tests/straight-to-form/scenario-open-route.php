@@ -142,7 +142,7 @@ check( 'OR6.1 a pass for another e-mail: no', $NO === ask( array( 'own' => own_f
 check( 'OR6.2 a pass for another practitioner: no', $NO === ask( array( 'own' => own_for( EMAIL, 206 ) ) ) && 'pending' === status_after( $w ) );
 $o = own_for();
 check( 'OR6.3 one character changed: no', $NO === ask( array( 'own' => substr( $o, 0, -1 ) . ( 'a' === substr( $o, -1 ) ? 'b' : 'a' ) ) ) && 'pending' === status_after( $w ) );
-check( 'OR6.4 out of date (4 days): no', $NO === ask( array( 'own' => method_exists( 'HDLV2_Offer', 'inbox_pass' ) ? HDLV2_Offer::inbox_pass( EMAIL, PRAC, time() - 4 * DAY_IN_SECONDS ) : 'x' ) ) );
+check( 'OR6.4 out of date (31 days; plan 127: the pass lives 30): no', $NO === ask( array( 'own' => method_exists( 'HDLV2_Offer', 'inbox_pass' ) ? HDLV2_Offer::inbox_pass( EMAIL, PRAC, time() - 31 * DAY_IN_SECONDS ) : 'x' ) ) );
 $w = setup( array( 'client_email' => 'Buyer+2H@Example.TEST' ) );
 check( 'OR6.5 the ticket\'s e-mail in other letter case: the pass still matches (yes)', $YES === ask() );
 

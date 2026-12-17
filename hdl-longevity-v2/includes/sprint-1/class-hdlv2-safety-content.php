@@ -16,7 +16,8 @@
  * opened on its official page before it goes in, with the link and the date.
  *
  * Plan 83 adds the acknowledgement that replaces the check when
- * hdlv2_ff_safety_acknowledge is on (see ACKNOWLEDGE below).
+ * hdlv2_ff_safety_acknowledge is on (see ACKNOWLEDGE below). Plan 111 adds its
+ * one-list box, whose numbers come from this table (ACK_CONTACTS below).
  *
  * @package HDL_Longevity_V2
  * @since 0.48.66
@@ -138,8 +139,15 @@ class HDLV2_Safety_Content {
 			'appointment'   => 'a GP appointment',
 			'crisis'        => 'Samaritans, call 116 123, free, any time',
 			'crisis_number' => '116 123',
-			'sources'       => array( 'https://www.nhs.uk/conditions/stroke/symptoms/', 'https://www.samaritans.org/how-we-can-help/contact-samaritan/' ),
-			'checked'       => '2026-11-13',
+			'text'          => 'Shout, text 85258', // plan 111: the one-list box only
+			'sources'       => array(
+				'https://www.nhs.uk/conditions/stroke/symptoms/',
+				'https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/',
+				'https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-use-111/',
+				'https://www.samaritans.org/how-we-can-help/contact-samaritan/',
+				'https://giveusashout.org/',
+			),
+			'checked'       => '2026-12-14',
 		),
 		'US' => array(
 			'name'          => 'United States',
@@ -147,7 +155,7 @@ class HDLV2_Safety_Content {
 			'crisis'        => 'call or text 988, free, any time',
 			'crisis_number' => '988',
 			'sources'       => array( 'https://transition.fcc.gov/pshs/services/911-services/consumer.html', 'https://988lifeline.org/' ),
-			'checked'       => '2026-11-13',
+			'checked'       => '2026-12-14',
 		),
 	);
 
@@ -165,8 +173,11 @@ class HDLV2_Safety_Content {
 	 * d2 (addendum 2): the box says it once. The tick's sentence travels as three
 	 * plain parts so the widget can show the middle one in red without any HTML
 	 * in the words; answers ticked under d1 are still taken (acknowledge_record).
+	 *
+	 * d3 (plan 111): the one-list box's words (ACK_CONTACTS). The keys below are
+	 * kept as they are: the form LIVE served before 0.49.35 reads every one of them.
 	 */
-	const ACK_VERSION = '2026-12-11.d2';
+	const ACK_VERSION = '2026-12-14.d3';
 	const ACKNOWLEDGE = array(
 		'label_start' => 'I understand this longevity report is',
 		'label_key'   => 'not a replacement for a health assessment',
@@ -181,6 +192,21 @@ class HDLV2_Safety_Content {
 		'info_week'   => 'Worth a GP visit this week',
 		'info_small'  => 'This is information only. We do not ask you to tick anything here and we do not record it.',
 		'info_button' => 'Show my result',
+	);
+
+	/**
+	 * Plan 111 (hdlv2_ff_safety_one_list) — Matthew's call of 2026-12-12: on the
+	 * information step the signs are one list, then ONE box says the numbers
+	 * differ by country, gives the UK's and the US's, and asks everyone else to
+	 * check their own. DRAFT, NOT SIGNED (ACK_VERSION's "d"). Labels only: each
+	 * value is the country row's own, and a line shows only where the row
+	 * carries that field (the US row has no doctor).
+	 */
+	const ACK_CONTACTS = array(
+		'intro'     => 'Emergency and health numbers are different in every country. Please look up the ones for your country.',
+		'countries' => array( 'GB' => 'In the UK', 'US' => 'In the US' ),
+		'fields'    => array( 'emergency' => 'Emergency', 'doctor' => 'Urgent advice', 'crisis' => 'To talk to someone', 'text' => 'By text' ),
+		'other'     => 'Anywhere else, please check the numbers for your own country.',
 	);
 
 	/** The country is unknown or not in the table. */
@@ -207,7 +233,10 @@ class HDLV2_Safety_Content {
 		return (bool) get_option( 'hdlv2_ff_safety_acknowledge', false );
 	}
 
-	/** The widget's share of the acknowledgement: the words, their version, and the warning signs' keys by urgency. */
+	/**
+	 * The widget's share of the acknowledgement: the words, their version, and the warning signs' keys by urgency;
+	 * plan 111 adds 'contacts' (the one box) only when hdlv2_ff_safety_one_list is on, so the form draws one list.
+	 */
 	public static function acknowledge_payload() {
 		$groups = array( 'today' => array(), 'week' => array() );
 		foreach ( HDLV2_Safety_Screen::SYMPTOM_FLAGS as $k => $def ) {
@@ -217,7 +246,27 @@ class HDLV2_Safety_Content {
 				$groups['week'][] = $k;
 			}
 		}
-		return array( 'version' => self::ACK_VERSION, 'words' => self::ACKNOWLEDGE, 'groups' => $groups );
+		$out = array( 'version' => self::ACK_VERSION, 'words' => self::ACKNOWLEDGE, 'groups' => $groups );
+		if ( (bool) get_option( 'hdlv2_ff_safety_one_list', false ) ) {
+			$out['contacts'] = self::contacts_block();
+		}
+		return $out;
+	}
+
+	/** Plan 111 — the one box: for each country in ACK_CONTACTS, the fields its own row carries, valued by resolve(). */
+	private static function contacts_block() {
+		$countries = array();
+		foreach ( self::ACK_CONTACTS['countries'] as $cc => $title ) {
+			$row   = self::resolve( $cc );
+			$lines = array();
+			foreach ( self::ACK_CONTACTS['fields'] as $field => $label ) {
+				if ( isset( self::COUNTRIES[ $cc ][ $field ] ) ) {
+					$lines[] = array( 'label' => $label, 'value' => $row[ $field ] );
+				}
+			}
+			$countries[] = array( 'title' => $title, 'lines' => $lines );
+		}
+		return array( 'intro' => self::ACK_CONTACTS['intro'], 'countries' => $countries, 'other' => self::ACK_CONTACTS['other'] );
 	}
 
 	/**

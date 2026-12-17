@@ -34,7 +34,10 @@ const CALL_NEW = '          (cfg.safetyNotice ? renderSafetyScreenV2 : renderSaf
 const rcOld = cutIn(old, '    function renderContact() {', '\n    }\n'), rcNew = cutIn(js, '    function renderContact() {', '\n    }\n');
 // v0.48.90 (plan 7, Push A): the host page is told the visitor reached the check (tests/stage1-finished); that one line too.
 const TELL_LINE = "          tell('hdlw:safety-check');\n";
-ok(rcOld.indexOf(CALL_OLD) > 0 && rcNew === rcOld.replace(CALL_OLD, TELL_LINE + CALL_NEW), 'renderContact changed by the one dispatch line and the one safety-check signal only');
+// v0.49.41 (plan 127): the prefilled address goes through emailBox, which data-lock-email makes read-only (tests/after-paying).
+const PREFILL_OLD = "        if (cfg.prefillEmail) document.getElementById(id + '-email').value = cfg.prefillEmail;\n";
+const PREFILL_NEW = "        if (cfg.prefillEmail) {\n          var emailBox = document.getElementById(id + '-email');\n          emailBox.value = cfg.prefillEmail;\n          if (cfg.lockEmail) { emailBox.readOnly = true; emailBox.setAttribute('aria-readonly', 'true'); }\n        }\n";
+ok(rcOld.indexOf(CALL_OLD) > 0 && rcNew === rcOld.replace(CALL_OLD, TELL_LINE + CALL_NEW).replace(PREFILL_OLD, PREFILL_NEW), 'renderContact changed by the one dispatch line, the one safety-check signal and the locked-address prefill only');
 const cfgLine = '    cfg.safetyNotice = (publicCfg && publicCfg.safety_notice) || (invite && invite.safety_notice) || null; // v0.48.66\n';
 ok(js.indexOf(cfgLine) > 0, 'cfg.safetyNotice read from the public config or the invite payload');
 const ACK_LINE = '      if (answers._safetyAck) payload.safety_ack = answers._safetyAck; // v0.48.66\n';
