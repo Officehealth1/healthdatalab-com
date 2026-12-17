@@ -76,6 +76,13 @@
 @keyframes hdlv2-dr-dots { 0% { content: '.'; } 33% { content: '..'; } 66% { content: '...'; } }
 
 .hdlv2-dr-error h3 { color: #d97706; margin: 0 0 8px; }
+.hdlv2-dr-error-btn {
+  display: inline-block; margin-top: 14px; padding: 13px 28px;
+  background: #3d8da0; color: #fff; border-radius: 48px;
+  font-size: 16px; font-weight: 600; text-decoration: none;
+}
+.hdlv2-dr-error-btn:hover { opacity: 0.85; }
+.hdlv2-dr-error-btn:focus-visible { outline: 2px solid #004F59; outline-offset: 2px; }
 
 /* ── Hero ── */
 .hdlv2-dr-hero {

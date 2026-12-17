@@ -31,14 +31,14 @@ class LeadRowWpdb extends FakeWpdb {
     }
 }
 const ANS = array( 'q1_age' => 47, 'q1_sex' => 'female', 'q2a' => 3, 'q2b' => 'pear', 'q3' => 'b', 'q4' => 'c', 'q5' => 'a', 'q6' => 'd', 'q7' => 'b', 'q8' => 'a', 'q9' => 'e' );
-function again( $fired_ago_seconds, $answers = ANS, $status = 'pending' ) {
+function again( $fired_ago_seconds, $answers = ANS, $status = 'pending', $email = 'again@example.test' ) {
     global $wpdb;
     $wpdb = new LeadRowWpdb();
     $stamp = null === $fired_ago_seconds ? null : gmdate( 'Y-m-d H:i:s', time() - $fired_ago_seconds );
     $wpdb->row = array( 'stage1_data' => json_encode( ANS ), 'stage1_fired_at' => $stamp, 'status' => $status );
     $m = new ReflectionMethod( 'HDLV2_Widget_Config', 'record_widget_lead' );
     $m->setAccessible( true );
-    $m->invoke( null, array( 'practitioner_id' => 206, 'visitor_name' => 'T', 'visitor_email' => 'again@example.test', 'visitor_age' => 47, 'rate' => 1.02, 'stage1_data' => $answers ) );
+    $m->invoke( null, array( 'practitioner_id' => 206, 'visitor_name' => 'T', 'visitor_email' => $email, 'visitor_age' => 47, 'rate' => 1.02, 'stage1_data' => $answers ) );
     $upd = null;
     foreach ( $wpdb->updates as $u ) { if ( false !== strpos( $u['table'], 'hdlv2_widget_leads' ) ) $upd = $u['data']; }
     return array( $upd, $wpdb );
@@ -75,6 +75,17 @@ foreach ( array( 'rejected', 'confirmed', 'pending' ) as $st ) {
     $touch = array_filter( $w->queries, function ( $q ) { return false !== strpos( $q, "SET status" ); } );
     check( "L4 $st: no status query (no invite, no requeue)", 0 === count( $touch ) );
 }
+
+echo "── S2 a cap on repeat letters: five a day to one address ──\n";
+$GLOBALS['transients'] = array();
+$sent = 0; for ( $i = 1; $i <= 7; $i++ ) { list( $u ) = again( 11 * 60, ANS, 'pending', 'capped@example.test' ); if ( $cleared( $u ) ) $sent++; }
+check( 'S2.1 seven repeats to one address: five send, the sixth and seventh do not', 5 === $sent, "sent=$sent" );
+list( $u ) = again( 11 * 60, ANS, 'pending', 'capped@example.test' );
+check( 'S2.2 past the cap the write still goes through without the stamp', $untouched( $u ) && is_array( $u ) );
+list( $u ) = again( 11 * 60, ANS, 'pending', 'CAPPED@example.test' );
+check( 'S2.3 capitals are the same address', $untouched( $u ) );
+list( $u ) = again( 11 * 60, ANS, 'pending', 'other@example.test' );
+check( 'S2.4 another address is untouched by it', $cleared( $u ) );
 
 echo "── one read ──\n";
 list( , $w ) = again( 11 * 60 );

@@ -374,10 +374,11 @@ class HDLV2_Audio_Service {
         $tok        = is_array( $params ) ? ( $params['token'] ?? '' ) : '';
         $idem_scope = $tok ? 'tok:' . substr( hash( 'sha256', (string) $tok ), 0, 16 ) : 'anon-' . get_current_user_id();
         return HDLV2_Idempotency::wrap( $request, $idem_scope, function () use ( $request, $params, $tok ) {
-        $text         = sanitize_textarea_field( $params['text'] ?? '' );
+        $raw_text     = is_array( $params ) && is_string( $params['text'] ?? '' ) ? ( $params['text'] ?? '' ) : '';
+        $raw_prev     = is_array( $params ) && is_scalar( $params['previous_summary'] ?? '' ) ? (string) ( $params['previous_summary'] ?? '' ) : '';
         $context_type = sanitize_text_field( $params['context_type'] ?? '' );
 
-        if ( ! $text ) {
+        if ( '' === trim( $raw_text ) ) {
             return new WP_Error( 'no_text', 'Text input is required.', array( 'status' => 400 ) );
         }
 
@@ -385,18 +386,13 @@ class HDLV2_Audio_Service {
             return new WP_Error( 'invalid_context', 'Invalid context_type. Must be: why_collection, consultation_notes, or weekly_checkin.', array( 'status' => 400 ) );
         }
 
-        // If previous_summary provided, merge context for "Add more" flow
-        $previous = $params['previous_summary'] ?? '';
-        if ( $previous ) {
-            $text = "PREVIOUS SUMMARY:\n" . $previous . "\n\nADDITIONAL INPUT:\n" . $text;
-        }
-
         // v0.46.20 (F23) — bind the work to the caller before burning Claude.
         // check_audio_permission() only proves the caller is a practitioner OR holds *a* valid token; it
         // does not bind the token to the work. A practitioner goes on as today. A client by link (plan 108:
         // the check-in's summary step) may send only `weekly_checkin`, and the link must read to its own live
-        // form; then the check-in door is asked (locked 403, week already sent 409) and the text length is
-        // limited. Order: context, link, door, length, then the AI step; nothing is stored or paid before.
+        // form; then the check-in door is asked (locked 403, week already sent 409) and the length of the text
+        // and the earlier summary together is checked on the raw values, before they are cleaned. Order: context,
+        // link, door, length, then the AI step; nothing is stored or paid before.
         $is_practitioner = ( ( $uid = (int) get_current_user_id() ) && HDLV2_Compatibility::is_practitioner( $uid ) );
         $progress        = null;
         if ( ! $is_practitioner ) {
@@ -408,9 +404,19 @@ class HDLV2_Audio_Service {
             if ( $door ) {
                 return $door;
             }
-            if ( mb_strlen( $text, 'UTF-8' ) > self::MAX_LINK_TEXT_CHARS ) {
+            if ( mb_strlen( $raw_text, 'UTF-8' ) + mb_strlen( $raw_prev, 'UTF-8' ) > self::MAX_LINK_TEXT_CHARS ) {
                 return new WP_Error( 'too_long', 'That is too long for one check-in. Please shorten it and try again.', array( 'status' => 413 ) );
             }
+        }
+
+        $text = sanitize_textarea_field( $raw_text );
+        if ( ! $text ) {
+            return new WP_Error( 'no_text', 'Text input is required.', array( 'status' => 400 ) );
+        }
+        // If previous_summary provided, merge context for "Add more" flow
+        $previous = sanitize_textarea_field( $raw_prev );
+        if ( $previous ) {
+            $text = "PREVIOUS SUMMARY:\n" . $previous . "\n\nADDITIONAL INPUT:\n" . $text;
         }
 
         // Build persistence metadata so the extraction survives in hdlv2_audio_extractions

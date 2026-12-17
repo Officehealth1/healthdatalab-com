@@ -949,8 +949,10 @@ class HDLV2_Widget_Config {
             $old = $wpdb->get_row( $wpdb->prepare( "SELECT stage1_data, stage1_fired_at FROM $table WHERE id = %d", $existing_id ) );
             $old_answers = json_decode( (string) ( $old->stage1_data ?? '' ), true );
             $sent_ago    = ! empty( $old->stage1_fired_at ) ? strtotime( current_time( 'mysql' ) . ' UTC' ) - strtotime( $old->stage1_fired_at . ' UTC' ) : null;
-            if ( self::stage1_answers( $old_answers ) !== self::stage1_answers( $args['stage1_data'] ?? array() )
-                || ( null !== $sent_ago && $sent_ago >= self::REPEAT_LETTER_AFTER ) ) {
+            // A cap on repeat letters: five a day to one address; past it the answers are saved and no letter goes.
+            if ( ( self::stage1_answers( $old_answers ) !== self::stage1_answers( $args['stage1_data'] ?? array() )
+                || ( null !== $sent_ago && $sent_ago >= self::REPEAT_LETTER_AFTER ) )
+                && HDLV2_Rate_Limiter::consume( HDLV2_Rate_Limiter::bucket_key( array( 'stage1-repeat', hash( 'sha256', strtolower( (string) $visitor_email ) ) ) ), 5, DAY_IN_SECONDS )['allowed'] ) {
                 $update_row['stage1_fired_at'] = null;
             }
             $ok = $wpdb->update( $table, $update_row, array( 'id' => $existing_id ) );

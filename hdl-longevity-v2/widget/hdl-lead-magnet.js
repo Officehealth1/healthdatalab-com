@@ -1123,7 +1123,7 @@
       cfg.logo = invite.logo_url || cfg.logo;
       cfg.logoShape = invite.logo_shape || cfg.logoShape;
       cfg.ctaText = invite.cta_text || cfg.ctaText;
-      cfg.ctaLink = invite.cta_link || cfg.ctaLink;
+      cfg.ctaLink = invite.cta_link || '#'; // an invite never borrows the host page's booking link
       cfg.color = invite.theme_color || cfg.color;
       cfg.apiUrl = invite.api_url || cfg.apiUrl;
       cfg.showBookOnPublic = invite.show_book_button_after_widget !== undefined

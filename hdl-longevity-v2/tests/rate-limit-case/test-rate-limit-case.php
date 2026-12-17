@@ -74,8 +74,10 @@ class FakeRequest {
     }
     public function get_route() { return $this->route; }
     public function get_method() { return $this->method; }
-    public function get_header( $name ) { return ( 'x_hdlv2_token' === $name ) ? $this->token : null; }
-    public function get_param( $name ) { return null; }
+    public $hdr = null; // a header sent on its own, whatever the route
+    private function timeline() { return false !== stripos( $this->route, '/timeline/links' ); }
+    public function get_header( $name ) { return 'x_hdlv2_token' !== $name ? null : ( null !== $this->hdr ? $this->hdr : ( $this->timeline() ? $this->token : null ) ); }
+    public function get_param( $name ) { return ( 'token' === $name && ! $this->timeline() ) ? $this->token : null; }
     public function get_json_params() { return $this->json; }
 }
 
@@ -258,6 +260,26 @@ foreach ( array( '/hdl-v2/v1/form/load', '/hdl-v2/v1/rate-limit/status', '/hdl-v
 }
 $same = array_filter( $seen, function ( $p ) { return $p['GET'] === $p['HEAD']; } );
 ok( '(H4) HEAD answers as GET on five routes (read, read, bypass, bypass, POST-only)', count( $same ) === count( $seen ), json_encode( $seen ) );
+
+// ═══ (S1) the limiter counts the link the handler reads, not a header ═══
+function call_hdr( $route, $param_token, $hdr ) {
+    $req = new FakeRequest( 'POST', $route, $param_token ); $req->hdr = $hdr;
+    return null === HDLV2_Rate_Limit_Middleware::check_request( null, null, $req );
+}
+foreach ( array( '/hdl-v2/v1/audio/extract', '/hdl-v2/v1/audio/transcribe-async', '/HDL-V2/v1/Audio/Extract' ) as $rt ) {
+    reset_world(); $n = 0;
+    for ( $i = 0; $i < 9; $i++ ) { if ( call_hdr( $rt, $link, bin2hex( random_bytes( 32 ) ) ) ) $n++; }
+    ok( "(S1a) $rt: one link, a new header each call: 8 pass, the 9th is refused", 8 === $n, "allowed=$n" );
+}
+reset_world(); $n = 0;
+for ( $i = 0; $i < 9; $i++ ) { if ( call_hdr( '/hdl-v2/v1/audio/extract', null, bin2hex( random_bytes( 32 ) ) ) ) $n++; }
+ok( '(S1b) a header alone on an ordinary route counts as no link: the address bucket holds the calls (8 pass)', 8 === $n && 8 <= bucket_count( array( 'ai-burn', 'ip-anon', IP ) ) && 9 === bucket_count( array( 'ip-backstop', IP ) ), "allowed=$n" );
+reset_world(); $n = 0;
+for ( $i = 0; $i < 201; $i++ ) { $r = new FakeRequest( 'GET', '/hdl-v2/v1/timeline/links', $link ); if ( null === HDLV2_Rate_Limit_Middleware::check_request( null, null, $r ) ) $n++; }
+ok( '(S1c) the timeline links page: the header is the identity as before (200 an hour per link)', 200 === $n && 0 === bucket_count( array( 'read', 'ip-anon', IP ) ) && 0 === bucket_count( array( 'ip-backstop', IP ) ), "allowed=$n" );
+reset_world( 9, array( 'um_practitioner' ) ); $n = 0;
+for ( $i = 0; $i < 9; $i++ ) { if ( call_hdr( '/hdl-v2/v1/audio/extract', null, bin2hex( random_bytes( 32 ) ) ) ) $n++; }
+ok( '(S1d) a signed-in user with a stray header: counted by user, 8 pass', 8 === $n, "allowed=$n" );
 
 // ═══ (c) Story 2 — a lowercase call is today's ═══
 
