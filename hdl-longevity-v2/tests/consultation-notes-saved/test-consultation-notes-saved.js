@@ -447,8 +447,8 @@ function addendumPage(text, replies) {
     const c = phpSrc.match(/define\(\s*'HDLV2_VERSION',\s*'([0-9.]+)'\s*\)/);
     const h = phpSrc.match(/\* Version: ([0-9.]+)/);
     // plan 92 Addendum 8: this branch carries the notes fix (0.49.23) on main's 0.49.29, as 0.49.30; Addendum 9: 0.49.31
-    // plan 106: the release that carries this fix with the practitioner client page is 0.49.33; plan 109: 0.49.34; plan 111: 0.49.35; plan 118: 0.49.37; plan 123: 0.49.38; plan 127: 0.49.41
-    ok(c && c[1] === '0.49.41', 'HDLV2_VERSION is 0.49.41 (got ' + (c && c[1]) + ')');
+    // plan 106: the release that carries this fix with the practitioner client page is 0.49.33; plan 109: 0.49.34; plan 111: 0.49.35; plan 118: 0.49.37; plan 123: 0.49.38; plan 127: 0.49.41; plan 139 pack: 0.49.45
+    ok(c && c[1] === '0.49.45', 'HDLV2_VERSION is 0.49.45 (got ' + (c && c[1]) + ')');
     ok(c && h && c[1] === h[1], 'plugin header Version in sync with the constant');
   }
 
